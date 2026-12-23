@@ -44,6 +44,11 @@
     <string name="gps">GPS</string>
     <string name="demo">Demo %d km/jam</string>
     <string name="still">Diam</string>
+    <string name="s_graphics">Grafis</string>
+    <string name="lite">Ringan</string>
+    <string name="full">Penuh</string>
+    <string name="graphics_info">Latar: %1$s, %2$s, %3$d fps</string>
+    <string name="graphics_idle">Latar: %1$s, %2$s, fps diukur saat mobil bergerak</string>
     <string name="show">Tampil</string>
     <string name="hide">Sembunyi</string>
     <string name="a_launcher">Jadikan launcher utama</string>

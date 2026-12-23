@@ -3,6 +3,7 @@ package com.ekatama.carlauncher
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.AlertDialog
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -134,7 +135,13 @@ class MainActivity : Activity() {
             showStatus()
         }
 
-        scene = SceneView(this)
+        scene = SceneView(this, wantsLite())
+        scene.onTooSlow = {
+            if (prefs.getString("graphics", null) == null) {
+                prefs.edit().putBoolean("measured_slow", true).apply()
+                applyGraphics()
+            }
+        }
         ui = FrameLayout(this)
         sheet = FrameLayout(this).apply {
             visibility = View.GONE
@@ -354,6 +361,7 @@ class MainActivity : Activity() {
         ui.addView(title, box(363f, my + 40f, 240f, 42f))
         ui.addView(artist, box(363f, my + 84f, 240f, 40f))
         equalizer = EqualizerView(this)
+        equalizer.animated = !scene.lite
         ui.addView(equalizer, box(619f, my + 60f, 37f, 41f))
         ui.addView(button(R.drawable.ic_prev, R.string.prev, 20f, media::previous), box(253f, my + 148f, 90f, 90f))
         playButton = button(R.drawable.ic_play, R.string.play_pause, 20f, media::toggle)
@@ -538,7 +546,7 @@ class MainActivity : Activity() {
             "still" -> 0f
             else -> gpsSpeed
         }
-        scene.update { targetSpeed = v }
+        if (v != scene.renderer.targetSpeed) scene.update { targetSpeed = v }   // parked: GPS keeps ticking, the picture rests
         showSpeed()
     }
 
@@ -573,7 +581,9 @@ class MainActivity : Activity() {
     private fun showRoute() {
         if (!built) return
         val r = route
-        scene.update { this.panels = if (r == null) this@MainActivity.panels else this@MainActivity.panels + navPanel }
+        // the distance changes every second; the glass behind it only when the card comes or goes
+        val glass = if (r == null) panels else panels + navPanel
+        if (glass != scene.renderer.panels) scene.update { panels = glass }
         navCard.visibility = if (r == null) View.GONE else View.VISIBLE
         clock.visibility = if (r == null) View.VISIBLE else View.INVISIBLE
         dateRow.translationY = if (r == null) 0f else dateUp * vp.scale
@@ -699,6 +709,15 @@ class MainActivity : Activity() {
             R.string.s_motion, "motion",
             listOf(null to getString(R.string.gps), "demo" to getString(R.string.demo, DEMO_KMH), "still" to getString(R.string.still)), ::applyMotion,
         )
+        choice(
+            R.string.s_graphics, "graphics",
+            listOf(null to getString(R.string.auto), "lite" to getString(R.string.lite), "full" to getString(R.string.full)),
+        ) {
+            // choosing "auto" again gives the full picture another chance
+            prefs.edit().remove("measured_slow").apply()
+            applyGraphics()
+        }
+        body.addView(label(22f, alpha = 0.55f).apply { text = graphicsInfo() }, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
         val shown = prefs.getBoolean("show_speed", true)
         fun setShown(v: Boolean) {
             prefs.edit().putBoolean("show_speed", v).apply()
@@ -745,6 +764,30 @@ class MainActivity : Activity() {
             sheet.animate().cancel()
             sheet.alpha = 1f
         }
+    }
+
+    private fun wantsLite() = when (prefs.getString("graphics", null)) {
+        "lite" -> true
+        "full" -> false
+        else -> prefs.getBoolean("measured_slow", false) || isWeakDevice()
+    }
+
+    private fun isWeakDevice(): Boolean {
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val mem = ActivityManager.MemoryInfo().also(am::getMemoryInfo)
+        return isWeak(am.isLowRamDevice, mem.totalMem, Runtime.getRuntime().availableProcessors())
+    }
+
+    private fun applyGraphics() {
+        scene.lite = wantsLite()
+        equalizer.animated = !scene.lite
+    }
+
+    /** What the background really does on this device; only a head unit itself can tell. */
+    private fun graphicsInfo(): String {
+        val mode = getString(if (scene.lite) R.string.lite else R.string.full)
+        val size = "${scene.surfaceWidth}×${scene.surfaceHeight}"
+        return if (scene.fps > 0) getString(R.string.graphics_info, mode, size, scene.fps) else getString(R.string.graphics_idle, mode, size)
     }
 
     private fun isDefaultLauncher(): Boolean {

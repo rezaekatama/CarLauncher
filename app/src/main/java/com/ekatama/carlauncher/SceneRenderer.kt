@@ -47,6 +47,9 @@ class Viewport(val width: Int, val height: Int) {
 
 /**
  * Draws sky, skyline, road, car and glass. Mirrors tools/preview/index.html, which runs the same shaders in a browser.
+ *
+ * In [lite] mode everything that stays put on screen (car, shadow, headlights, haze, glass) is drawn once into [still];
+ * a frame is then little more than the asphalt, the wheels and that one picture on top.
  */
 class SceneRenderer(private val context: Context, private val onNeedsFrames: (Boolean) -> Unit) : GLSurfaceView.Renderer {
 
@@ -56,8 +59,11 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     @Volatile var glassTarget = 1f
     @Volatile var sheetTarget = 0f
 
-    /** Receives the average frame time of every 120 animated frames, for the adaptive resolution. */
-    @Volatile var onSlow: ((Float) -> Unit)? = null
+    /** Weak hardware: no moving reflections, half the frame rate, most of the picture reused. */
+    @Volatile var lite = false
+
+    /** Receives the average frame time about every two seconds of animation. */
+    @Volatile var onFrameTime: ((Float) -> Unit)? = null
 
     private class Program(val id: Int) {
         private val uniforms = HashMap<String, Int>()
@@ -86,6 +92,9 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private lateinit var pScrim: Program
     private lateinit var pBlur: Program
     private lateinit var pGlass: Program
+    private lateinit var pRoadLite: Program
+    private lateinit var pRoadStill: Program
+    private lateinit var pPlain: Program
     private var cur = Program(0)
 
     private var tFar = 0
@@ -101,6 +110,11 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private var small: Target? = null
     private var blurA: Target? = null
     private var blurB: Target? = null
+    private var still: Target? = null
+    private var stillPanels: List<GlassPanel>? = null   // the panels drawn into it
+    private var stillAge = -1                           // frames since it was drawn; -1 = not valid
+    private var stale = false                           // sky or weather moved on since it was drawn
+    private var changing = true
 
     private var surfW = 1
     private var surfH = 1
@@ -156,6 +170,9 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         pScrim = program("flat", "scrim")
         pBlur = program("flat", "blur")
         pGlass = program("flat", "glass")
+        pRoadLite = program("world", "road_lite")
+        pRoadStill = program("world", "road_still")
+        pPlain = program("flat", "plain")
 
         tFar = upload(bitmap("city_far.png"), GL_REPEAT, GL_CLAMP_TO_EDGE)
         tNear = upload(bitmap("city_near.png"), GL_REPEAT, GL_CLAMP_TO_EDGE)
@@ -168,6 +185,8 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
 
         // the GL context is new: every texture and framebuffer name from before is gone
         small = null
+        still = null
+        stillAge = -1
         skyA = null
         skyB = null
         loadingKey = null
@@ -195,10 +214,9 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         surfW = w
         surfH = h
         vp = Viewport(w, h)
-        listOfNotNull(small, blurA, blurB).forEach {
-            glDeleteFramebuffers(1, intArrayOf(it.fbo), 0)
-            glDeleteTextures(1, intArrayOf(it.tex), 0)
-        }
+        listOfNotNull(small, blurA, blurB, still).forEach(::free)
+        still = null
+        stillAge = -1
         small = target(w / 4, h / 4)
         blurA = target(w / 8, h / 8)
         blurB = target(w / 8, h / 8)
@@ -209,7 +227,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         val now = System.nanoTime()
         val raw = if (lastNs == 0L) 0f else (now - lastNs) / 1e9f
         lastNs = now
-        advance(min(raw, 0.05f))
+        advance(min(raw, 0.1f))
         measure(raw)
 
         val s = small ?: return
@@ -220,7 +238,81 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         viewU[2] = -1f + 2f * vp.offX / vp.dw
         viewU[3] = 1f - 2f * vp.offY / vp.dh
 
-        // 1. small copy of the scene, blurred, to look through the glass
+        if (lite) {
+            drawLite(s, a, b)
+            return
+        }
+        if (still != null) {
+            free(still!!)
+            still = null
+            stillAge = -1
+        }
+        blurScene(s, a, b)
+        screen()
+        scene()
+        over()
+        use(pGlass)
+        tex("uTex", 0, b.tex)
+        if (glass > 0.01f) panes(panels)
+        if (sheet > 0.01f) sheetPane()
+    }
+
+    private fun drawLite(s: Target, a: Target, b: Target) {
+        // panels that are fading, or have rain falling behind them, cannot be part of the still picture
+        val baked = if (glass >= 1f && rain <= 0.01f) panels else emptyList()
+        val covered = sheet >= 1f
+        if (stillAge < 0 || baked !== stillPanels && baked != stillPanels || stale && (!changing || stillAge >= 8)) {
+            blurScene(s, a, b)
+            val t = still ?: target(surfW, surfH).also { still = it }
+            glBindFramebuffer(GL_FRAMEBUFFER, t.fbo)
+            glViewport(0, 0, t.w, t.h)
+            glClearColor(0f, 0f, 0f, 0f)
+            glClear(GL_COLOR_BUFFER_BIT)
+            over()
+            roadStill()
+            car(moving = false)
+            glows()
+            over()
+            scrim()
+            use(pGlass)
+            tex("uTex", 0, b.tex)
+            panes(baked, pressed = false)
+            stillPanels = baked
+            stillAge = 0
+            stale = changing
+        }
+        stillAge++
+
+        screen()
+        if (!covered) {
+            backdrop()
+            glDisable(GL_BLEND)
+            roadLite()
+            walls()
+            over()
+            use(pPlain)
+            f("uRect", -vp.offX, -vp.offY, vp.dw, vp.dh)
+            tex("uTex", 0, still!!.tex)
+            draw()
+            rims()
+            if (rain > 0.01f) rain()
+        }
+        over()
+        use(pGlass)
+        tex("uTex", 0, b.tex)
+        if (!covered && glass > 0.01f) panes(if (baked.isEmpty()) panels else panels.filter { it.press > 0f })
+        if (sheet > 0.01f) sheetPane()
+    }
+
+    private fun screen() {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0)
+        glViewport(0, 0, surfW, surfH)
+        // tells tile-based GPUs that the old picture need not be read back
+        glClear(GL_COLOR_BUFFER_BIT)
+    }
+
+    /** A small copy of the scene, blurred, to look through the glass. */
+    private fun blurScene(s: Target, a: Target, b: Target) {
         glBindFramebuffer(GL_FRAMEBUFFER, s.fbo)
         glViewport(0, 0, s.w, s.h)
         scene()
@@ -240,27 +332,19 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
                 src = dst
             }
         }
+    }
 
-        // 2. the real thing
-        glBindFramebuffer(GL_FRAMEBUFFER, 0)
-        glViewport(0, 0, surfW, surfH)
-        scene()
+    private fun panes(list: List<GlassPanel>, pressed: Boolean = true) {
+        f("uTint", 0.13f, 0.15f, 0.21f, 0.30f)
+        f("uAlpha", glass)
+        for (p in list) pane(p.x, p.y, p.w, p.h, p.radius, if (pressed) p.press else 0f)
+    }
 
-        // 3. glass
-        over()
-        use(pGlass)
-        tex("uTex", 0, b.tex)
-        if (glass > 0.01f) {
-            f("uTint", 0.13f, 0.15f, 0.21f, 0.30f)
-            f("uAlpha", glass)
-            for (p in panels) pane(p.x, p.y, p.w, p.h, p.radius, p.press)
-        }
-        if (sheet > 0.01f) {
-            f("uTint", 0.07f, 0.09f, 0.14f, 0.55f)
-            f("uAlpha", sheet)
-            val m = 60f
-            pane(-vp.offX - m, -vp.offY - m, vp.dw + 2 * m, vp.dh + 2 * m, 20f, 0f)
-        }
+    private fun sheetPane() {
+        f("uTint", 0.07f, 0.09f, 0.14f, 0.55f)
+        f("uAlpha", sheet)
+        val m = 60f
+        pane(-vp.offX - m, -vp.offY - m, vp.dw + 2 * m, vp.dh + 2 * m, 20f, 0f)
     }
 
     private fun pane(x: Float, y: Float, w: Float, h: Float, r: Float, press: Float) {
@@ -334,22 +418,26 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
             nextFlash = clock + if (Random.nextFloat() < 0.4f) 0.18 else Random.nextDouble(5.0, 14.0)
         }
 
-        val busy = speed > 0f || targetSpeed > 0f || rain > 0f || flash > 0f || thunder || skyB != null || loadingKey != null ||
-            (want != null && (skyA?.key != want.key || rain != want.rain || fog != want.sky.fog)) ||
-            glass != glassTarget || sheet != sheetTarget
+        changing = skyB != null || loadingKey != null ||
+            (want != null && (skyA?.key != want.key || rain != want.rain || fog != want.sky.fog))
+        if (changing) stale = true
+        // an open sheet hides everything that moves
+        val hidden = lite && sheet >= 1f && sheetTarget >= 1f && !stale
+        val busy = !hidden && (speed > 0f || targetSpeed > 0f || rain > 0f || flash > 0f || thunder || changing ||
+            lite && stale || glass != glassTarget || sheet != sheetTarget)
         if (busy != animating) {
             animating = busy
-            if (!busy) lastNs = 0
             onNeedsFrames(busy)
         }
+        if (!busy) lastNs = 0   // the pause until the next frame is not a slow frame
     }
 
     private fun measure(raw: Float) {
         if (raw <= 0f || raw > 0.4f) return
         frames++
         frameTime += raw
-        if (frames >= 120) {
-            onSlow?.invoke(frameTime / frames)
+        if (frameTime >= 2f) {
+            onFrameTime?.invoke(frameTime / frames)
             frames = 0
             frameTime = 0f
         }
@@ -357,20 +445,36 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
 
     // ---------------------------------------------------------------- drawing
 
-    private fun scene() {
-        val a = skyA!!
-        val b = skyB ?: a
-        val m = if (skyB == null) 0f else mix * mix * (3 - 2 * mix)
-        val x0 = -vp.offX
-        val step = speed / 60f
-        val lamp = look[LAMP]
+    private val lamp get() = look[LAMP]
+    private val skyMix get() = if (skyB == null) 0f else mix * mix * (3 - 2 * mix)
 
+    /** Metres per frame, for motion blur. */
+    private val step get() = speed / if (lite) 30f else 60f
+
+    private fun scene() {
+        backdrop()
+        glDisable(GL_BLEND)
+        road()
+        walls()
+        over()
+        car(moving = true)
+        rims()
+        glows()
+        over()
+        if (rain > 0.01f) rain()
+        scrim()
+    }
+
+    /** Sky and skyline. */
+    private fun backdrop() {
+        val a = skyA!!
+        val x0 = -vp.offX
         glDisable(GL_BLEND)
         use(pSky)
         f("uRect", x0, -vp.offY, vp.dw, 297f + vp.offY + 16f)
         tex("uSkyA", 0, a.id)
-        tex("uSkyB", 1, b.id)
-        f("uMix", m)
+        tex("uSkyB", 1, (skyB ?: a).id)
+        f("uMix", skyMix)
         f("uPan", panSky.toFloat())
         f("uSpan", vp.dw / 1827f)
         rgb("uHaze", HAZE)
@@ -394,15 +498,48 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         f("uPan", panNear.toFloat())
         tex("uTex", 0, tNear)
         draw()
-        glDisable(GL_BLEND)
+    }
 
-        val d = dist.toFloat()
-        use(pRoad)
-        f("uDist", d)
+    private fun roadQuad() {
+        f("uOrg", -14f, -9f, 0f)
+        f("uAxA", 214f, 0f, 0f)
+        f("uAxB", 0f, 18f, 0f)
+        draw()
+    }
+
+    private fun roadLite() {
+        use(pRoadLite)
+        f("uDist", dist.toFloat())
         tex("uTex", 0, tRoad)
+        rgb("uTint", ROAD)
+        f("uSmear", min(1f, speed / 7f))
+        f("uStep", step)
+        f("uLamp", lamp)
+        roadQuad()
+    }
+
+    private fun roadStill() {
+        use(pRoadStill)
+        roadLook()
+        roadQuad()
+    }
+
+    private fun road() {
+        use(pRoad)
+        f("uDist", dist.toFloat())
+        tex("uTex", 0, tRoad)
+        roadLook()
+        f("uSmear", min(1f, speed / 7f))
+        f("uStep", step)
+        f("uFlash", flash)
+        roadQuad()
+    }
+
+    private fun roadLook() {
+        val a = skyA!!
         tex("uSkyA", 1, a.id)
-        tex("uSkyB", 2, b.id)
-        f("uMix", m)
+        tex("uSkyB", 2, (skyB ?: a).id)
+        f("uMix", skyMix)
         f("uPan", panSky.toFloat())
         rgb("uHaze", HAZE)
         rgb("uTint", ROAD)
@@ -410,14 +547,11 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         f("uWet", min(1f, rain * 1.2f))
         f("uShadow", look[SHADOW])
         f("uLamp", lamp)
-        f("uSmear", min(1f, speed / 7f))
-        f("uStep", step)
-        f("uFlash", flash)
-        f("uOrg", -14f, -9f, 0f)
-        f("uAxA", 214f, 0f, 0f)
-        f("uAxB", 0f, 18f, 0f)
-        draw()
+    }
 
+    /** Kerb, pavement, barrier and lamp posts. */
+    private fun walls() {
+        val d = dist.toFloat()
         use(pWall)
         f("uDist", d)
         tex("uTex", 0, tRoad)
@@ -437,8 +571,9 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
             f("uOrg", -12f + 24f * k + d, 10.4f, 0f)
             draw()
         }
+    }
 
-        over()
+    private fun car(moving: Boolean) {
         use(pCar)
         f("uRect", CAR_X, CAR_Y, 900f, 559.5f)
         tex("uTex", 0, tCar)
@@ -449,13 +584,17 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         tex("uGloss", 1, tGloss)
         tex("uEnv", 2, tEnv)
         // one street light every 24 m, in step with the posts
-        f("uShine", panShine.toFloat(), d / 24f)
+        f("uShine", if (moving) panShine.toFloat() else 0f, dist.toFloat() / 24f)
         rgb("uHaze", HAZE)
-        f("uLamp", lamp)
+        f("uLamp", if (moving) lamp else 0f)
         draw()
+    }
 
-        // Wheels: real rolling angle. Past a few km/h the eight spokes would strobe on a 60 Hz screen,
-        // so blend towards pre-blurred copies the way a camera shutter would.
+    /**
+     * Wheels: real rolling angle. Past a few km/h the eight spokes would strobe on a 60 Hz screen,
+     * so blend towards pre-blurred copies the way a camera shutter would.
+     */
+    private fun rims() {
         use(pRim)
         tex("uTex", 0, tRim)
         val g = min(45f, step / WHEEL_RADIUS.toFloat() * 57.3f * 0.75f)
@@ -466,29 +605,33 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         f("uRot", cos(angle).toFloat(), sin(angle).toFloat())
         rim(1050f, 848f, 77.4f, 144.9f, 0f, 1f)
         rim(1671.5f, 696f, 35.5f, 102.5f, 0.03f, 0.86f)
+    }
 
+    private fun glows() {
         glBlendFunc(GL_ONE, GL_ONE)
         use(pGlow)
         glow(810f, 497f, 150f, 1f, 0.95f, 0.84f, lamp)
         glow(145f, 490f, 95f, 1f, 0.95f, 0.84f, lamp * 0.8f)
         glow(478f, 832f, 30f, 0.9f, 0.96f, 1f, 0.25f + 0.5f * lamp)
         glow(210f, 798f, 26f, 0.9f, 0.96f, 1f, 0.25f + 0.5f * lamp)
+    }
 
-        over()
-        if (rain > 0.01f) {
-            use(pRain)
-            f("uRect", x0, -vp.offY, vp.dw, vp.dh)
-            tex("uTex", 0, tRain)
-            f("uAspect", vp.dw / vp.dh)
-            f("uAmount", min(1f, rain * 1.1f))
-            f("uSlant", 0.06f + min(speed, 30f) * 0.012f)
-            f("uFallA", 0f, (clock * 1.9 % 1.0).toFloat())
-            f("uFallB", 0.37f, (clock * 2.6 % 1.0).toFloat())
-            f("uColor", 0.35f + 0.65f * look[HAZE], 0.35f + 0.65f * look[HAZE + 1], 0.35f + 0.65f * look[HAZE + 2])
-            draw()
-        }
+    private fun rain() {
+        use(pRain)
+        f("uRect", -vp.offX, -vp.offY, vp.dw, vp.dh)
+        tex("uTex", 0, tRain)
+        f("uAspect", vp.dw / vp.dh)
+        f("uAmount", min(1f, rain * 1.1f))
+        f("uSlant", 0.06f + min(speed, 30f) * 0.012f)
+        f("uFallA", 0f, (clock * 1.9 % 1.0).toFloat())
+        f("uFallB", 0.37f, (clock * 2.6 % 1.0).toFloat())
+        f("uColor", 0.35f + 0.65f * look[HAZE], 0.35f + 0.65f * look[HAZE + 1], 0.35f + 0.65f * look[HAZE + 2])
+        draw()
+    }
+
+    private fun scrim() {
         use(pScrim)
-        f("uRect", x0, -vp.offY, vp.dw, vp.dh)
+        f("uRect", -vp.offX, -vp.offY, vp.dw, vp.dh)
         f("uDark", look[SCRIM])
         f("uRail", RAIL_W - vp.offX)
         draw()
@@ -569,6 +712,11 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         }
         bmp.recycle()
         return id[0]
+    }
+
+    private fun free(t: Target) {
+        glDeleteFramebuffers(1, intArrayOf(t.fbo), 0)
+        glDeleteTextures(1, intArrayOf(t.tex), 0)
     }
 
     private fun target(w: Int, h: Int): Target {

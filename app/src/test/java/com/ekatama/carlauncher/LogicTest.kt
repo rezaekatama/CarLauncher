@@ -106,4 +106,19 @@ class LogicTest {
         for (d in listOf("350 m", "1.2 km", "0 m", "٣٥٠ م")) assertTrue(d, isRoute(d))
         for (d in listOf("CarPlay", "DiPlay", "", null)) assertTrue("$d", !isRoute(d))
     }
+
+    @Test
+    fun `light mode starts on weak devices and caps the background size`() {
+        val gb = 1_000_000_000L
+        assertTrue(isWeak(false, 2 * gb, 8))
+        assertTrue(isWeak(false, 4 * gb, 4))
+        assertTrue(isWeak(true, 4 * gb, 8))
+        assertTrue(!isWeak(false, 4 * gb, 8))
+
+        assertEquals(1f, sceneScale(2000, 1200, lite = false, level = 0), 0f)
+        assertEquals(1f, sceneScale(1024, 600, lite = true, level = 0), 0f)
+        val s = sceneScale(2000, 1200, lite = true, level = 0)
+        assertEquals(1280f * 720f, 2000 * s * 1200 * s, 2000f)
+        assertTrue(sceneScale(2000, 1200, lite = true, level = 2) < s)
+    }
 }

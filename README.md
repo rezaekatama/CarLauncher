@@ -43,6 +43,18 @@ adb shell appwidget grantbind --package com.ekatama.carlauncher --user 0
 - **Pengaturan** (roda gigi): kunci waktu atau cuaca tertentu, coba mode demo 60 km/jam, sembunyikan angka km/jam.
 - Pintasan Telepon dan Android Auto mencari aplikasi bawaan head unit yang umum. Kalau tidak ketemu, pilih sendiri.
 
+### Mode ringan
+
+**Pengaturan › Grafis** punya tiga pilihan. Baris kecil di bawahnya menampilkan mode, resolusi latar, dan fps terakhir.
+
+- **Otomatis** (bawaan): mulai dengan mode penuh, lalu pindah ke mode ringan kalau HU terukur tidak kuat. HU dengan RAM di
+  bawah 2,5 GB atau maksimal 4 inti langsung memakai mode ringan.
+- **Ringan**: 30 fps, latar paling besar setara 1280×720, dan pantulan di bodi mobil diam. Mobil, bayangan, dan panel kaca
+  digambar sekali lalu dipakai ulang; yang digambar terus hanya langit, jalan, dan roda.
+- **Penuh**: mengikuti layar (biasanya 60 fps). Kalau tidak kuat, hanya ketajaman latarnya yang turun.
+
+Di semua mode, latar berhenti digambar saat mobil berhenti, kecuali saat hujan atau badai.
+
 ### Batasan kartu musik
 
 Judul dan sampul datang dari aplikasi pemutarnya. Aplikasi radio atau Bluetooth bawaan sebagian head unit tidak
@@ -66,7 +78,7 @@ Perlu JDK 17+ dan Android SDK 35. APK rilis ditandatangani dengan kunci debug me
 `signingConfig` di `app/build.gradle.kts` kalau ingin kunci sendiri.
 
 Pratinjau latar di browser, dengan shader dan gambar yang sama: jalankan `python3 -m http.server` di folder ini, lalu buka
-`http://localhost:8000/tools/preview/index.html?part=sore&wx=rain&v=60`.
+`http://localhost:8000/tools/preview/index.html?part=sore&wx=rain&v=60` (tambahkan `&lite=1` untuk mode ringan).
 
 ## Data dan privasi
 

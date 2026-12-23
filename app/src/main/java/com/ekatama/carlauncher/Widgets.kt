@@ -26,6 +26,13 @@ class EqualizerView(context: Context) : View(context) {
             invalidate()
         }
 
+    /** Off in light mode: the bars keep one pose instead of redrawing all the time. */
+    var animated = true
+        set(v) {
+            field = v
+            invalidate()
+        }
+
     override fun onDraw(c: Canvas) {
         val t = SystemClock.uptimeMillis() / 1000f
         val step = width / 5f
@@ -35,7 +42,7 @@ class EqualizerView(context: Context) : View(context) {
             val h = height * k
             c.drawRoundRect(i * step + step * 0.2f, height - h, i * step + step * 0.75f, height.toFloat(), step * 0.2f, step * 0.2f, paint)
         }
-        if (playing) postInvalidateDelayed(66)
+        if (playing && animated) postInvalidateDelayed(66)
     }
 
     private companion object {
