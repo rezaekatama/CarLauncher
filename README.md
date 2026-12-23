@@ -60,7 +60,7 @@ mengunduh sampul album bila pemutar memberikannya sebagai tautan.
 ## Kredit
 
 - Foto dasar mobil: [Moladin](https://moladin.com/news/daihatsu-ayla-r-2017-bekas/). Latar, pelat, dan roda depannya
-  disunting. **Hak cipta foto milik pemiliknya: untuk pemakaian pribadi, jangan disebarkan tanpa izin.**
+  disunting; pelek dan dinding ban depan dibuat dari foto roda asli kiriman pemilik mobil. **Hak cipta foto milik pemiliknya: untuk pemakaian pribadi, jangan disebarkan tanpa izin.**
 - Langit dan aspal: [Poly Haven](https://polyhaven.com) (CC0).
 - Cuaca: [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
 - Huruf pelat: Barlow Condensed (OFL).
