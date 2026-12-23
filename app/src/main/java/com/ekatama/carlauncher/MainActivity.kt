@@ -1,0 +1,743 @@
+package com.ekatama.carlauncher
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.SharedPreferences
+import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
+import android.os.Bundle
+import android.provider.Settings
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewOutlineProvider
+import android.widget.BaseAdapter
+import android.widget.FrameLayout
+import android.widget.GridView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.Executors
+import kotlin.math.roundToInt
+
+/**
+ * The whole launcher: the animated scene at the back, the UI on top. Every size below is in "design pixels" of the
+ * 1672x941 concept and is converted with [Viewport.scale], so any landscape head unit gets the same layout regardless
+ * of the density its firmware claims.
+ */
+class MainActivity : Activity() {
+    private lateinit var prefs: SharedPreferences
+    private lateinit var root: FrameLayout
+    private lateinit var scene: SceneView
+    private lateinit var ui: FrameLayout
+    private lateinit var sheet: FrameLayout
+    private lateinit var catalog: AppCatalog
+    private lateinit var tracker: DriveTracker
+    private lateinit var weatherRepo: WeatherRepository
+    private lateinit var media: MediaHub
+    private lateinit var statusMonitor: StatusMonitor
+    private val io = Executors.newSingleThreadExecutor()
+
+    private var vp = Viewport(1672, 941)
+    private var built = false
+    private var apps: List<AppEntry>? = null
+    private var weather: Weather? = null
+    private var gpsSpeed = 0f
+    private var playing: NowPlaying? = null
+    private var status = Status()
+    private var sheetOpen = false
+    private var page = 0
+
+    private lateinit var clock: TextView
+    private lateinit var date: TextView
+    private lateinit var weatherIcon: ImageView
+    private lateinit var weatherText: TextView
+    private lateinit var speedText: TextView
+    private lateinit var smallClock: TextView
+    private lateinit var btIcon: ImageView
+    private lateinit var signalIcon: LevelView
+    private lateinit var wifiIcon: LevelView
+    private lateinit var art: ImageView
+    private lateinit var source: ImageView
+    private lateinit var title: TextView
+    private lateinit var artist: TextView
+    private lateinit var equalizer: EqualizerView
+    private lateinit var playButton: ImageView
+    private lateinit var dock: DockPager
+
+    private val timeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) = showTime()
+    }
+    private val packageReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            apps = null
+            loadApps()
+            if (built) fillDock()
+        }
+    }
+
+    // ---------------------------------------------------------------- lifecycle
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        prefs = getSharedPreferences("launcher", MODE_PRIVATE)
+        catalog = AppCatalog(this, prefs)
+        weatherRepo = WeatherRepository(prefs) {
+            weather = it
+            showWeather()
+        }
+        tracker = DriveTracker(this, ::onGpsSpeed, weatherRepo::moved)
+        media = MediaHub(this) {
+            playing = it
+            showMedia()
+        }
+        statusMonitor = StatusMonitor(this) {
+            status = it
+            showStatus()
+        }
+
+        scene = SceneView(this)
+        ui = FrameLayout(this)
+        sheet = FrameLayout(this).apply {
+            visibility = View.GONE
+            isClickable = true
+        }
+        root = FrameLayout(this).apply {
+            addView(scene)
+            addView(ui)
+            addView(sheet)
+        }
+        setContentView(root)
+        root.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
+            val w = r - l
+            val h = b - t
+            if (w > 0 && h > 0 && (!built || w != vp.width || h != vp.height)) root.post { build(w, h) }
+        }
+
+        registerReceiver(
+            packageReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_PACKAGE_ADDED)
+                addAction(Intent.ACTION_PACKAGE_REMOVED)
+                addAction(Intent.ACTION_PACKAGE_CHANGED)
+                addDataScheme("package")
+            },
+        )
+        loadApps()
+        if (!tracker.allowed && !prefs.getBoolean("asked_location", false)) {
+            prefs.edit().putBoolean("asked_location", true).apply()
+            askLocation()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        registerReceiver(
+            timeReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_TIME_TICK)
+                addAction(Intent.ACTION_TIME_CHANGED)
+                addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            },
+        )
+        statusMonitor.start()
+        weatherRepo.start()
+        tracker.start()
+        media.start()
+        applyMotion()
+        if (built) showTime()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        scene.onResume()
+        hideBars()
+        // permissions may have been granted in the system settings meanwhile
+        tracker.start()
+        if (playing == null) media.start()
+    }
+
+    override fun onPause() {
+        scene.onPause()
+        super.onPause()
+    }
+
+    override fun onStop() {
+        unregisterReceiver(timeReceiver)
+        statusMonitor.stop()
+        weatherRepo.stop()
+        tracker.stop()
+        media.stop()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(packageReceiver)
+        super.onDestroy()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // Home pressed while already at home
+        closeSheet()
+        if (built) dock.goTo(0)
+    }
+
+    @Deprecated("A launcher has nowhere to go back to")
+    override fun onBackPressed() = closeSheet()
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideBars()
+    }
+
+    override fun onRequestPermissionsResult(code: Int, names: Array<out String>, results: IntArray) = tracker.start()
+
+    @Suppress("DEPRECATION")
+    private fun hideBars() {
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+    }
+
+    private fun askLocation() = requestPermissions(
+        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 1,
+    )
+
+    private fun loadApps() = io.execute {
+        val list = catalog.load()
+        runOnUiThread { apps = list }
+    }
+
+    // ---------------------------------------------------------------- home screen
+
+    private fun build(w: Int, h: Int) {
+        vp = Viewport(w, h)
+        built = true
+        ui.removeAllViews()
+        if (sheetOpen) closeSheet()
+        val top = vp.offY          // extra height compared to the concept
+        val panels = ArrayList<GlassPanel>()
+        // UI space starts at the screen corner, scene space at the concept's corner
+        fun glass(x: Float, y: Float, w: Float, h: Float, r: Float) =
+            GlassPanel(x - vp.offX, y - vp.offY, w, h, r).also(panels::add)
+
+        // left rail
+        val k = vp.dh / 941f
+        val homePanel = glass(25f, 65f * k, 97f, 177f, 34f)
+        ui.addView(View(this).apply { background = accentBar() }, box(21f, 65f * k + 72f, 9f, 66f))
+        rail(R.drawable.ic_home, R.string.home, 65f * k + 88.5f, 46f, homePanel) { if (::dock.isInitialized) dock.goTo(0) }
+        rail(R.drawable.ic_nav, R.string.navigation, 322f * k, 48f) { openSlot(0) }
+        rail(R.drawable.ic_music, R.string.music, 446f * k, 48f) { openMusic() }
+        rail(R.drawable.ic_phone, R.string.phone, 576f * k, 52f) { openSlot(3) }
+        rail(R.drawable.ic_settings, R.string.settings, 692f * k, 54f) { showSettings() }
+        rail(R.drawable.ic_apps, R.string.apps, vp.dh - 91f, 50f) { showApps(null) }
+
+        // clock, date, weather
+        val lift = top * 0.45f
+        clock = label(150f, light = true).apply { letterSpacing = -0.03f }
+        ui.addView(clock, box(212f, 92f + lift, 520f, 176f))
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        date = label(38f)
+        weatherIcon = ImageView(this)
+        weatherText = label(38f)
+        row.addView(date)
+        row.addView(weatherIcon, LinearLayout.LayoutParams(px(40f), px(40f)).apply { leftMargin = px(30f); rightMargin = px(10f) })
+        row.addView(weatherText)
+        ui.addView(row, box(226f, 262f + lift, 700f, 54f))
+
+        // status row
+        val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END }
+        fun gap(v: View, w: Float, h: Float, left: Float) = bar.addView(v, LinearLayout.LayoutParams(px(w), px(h)).apply { leftMargin = px(left) })
+        speedText = label(32f)
+        btIcon = icon(R.drawable.ic_bluetooth)
+        signalIcon = LevelView(this, wifi = false)
+        wifiIcon = LevelView(this, wifi = true)
+        smallClock = label(40f)
+        bar.addView(speedText)
+        gap(btIcon, 42f, 42f, 26f)
+        gap(signalIcon, 38f, 30f, 24f)
+        gap(wifiIcon, 40f, 28f, 30f)
+        bar.addView(smallClock, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = px(30f) })
+        ui.addView(bar, box(vp.dw - 34f - 760f, 20f, 760f, 56f))
+
+        // now playing
+        val my = top + 377f
+        val card = glass(170f, my, 510f, 243f, 40f)
+        ui.addView(tappable(View(this), card, title = null, click = ::openMusic), box(170f, my, 510f, 243f))
+        art = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(v: View, o: Outline) = o.setRoundRect(0, 0, v.width, v.height, 16f * vp.scale)
+            }
+        }
+        ui.addView(art, box(197f, my + 28f, 133f, 119f))
+        source = ImageView(this)
+        ui.addView(source, box(300f, my + 117f, 42f, 42f))
+        title = label(28f).ellipsized()
+        artist = label(25f, alpha = 0.72f).ellipsized()
+        ui.addView(title, box(363f, my + 40f, 240f, 42f))
+        ui.addView(artist, box(363f, my + 84f, 240f, 40f))
+        equalizer = EqualizerView(this)
+        ui.addView(equalizer, box(619f, my + 60f, 37f, 41f))
+        ui.addView(button(R.drawable.ic_prev, R.string.prev, 20f, media::previous), box(253f, my + 148f, 90f, 90f))
+        playButton = button(R.drawable.ic_play, R.string.play_pause, 20f, media::toggle)
+        ui.addView(playButton, box(395f, my + 143f, 100f, 100f))
+        ui.addView(button(R.drawable.ic_next, R.string.next, 20f, media::next), box(534f, my + 148f, 90f, 90f))
+
+        // dock
+        val dy = top + 664f
+        val dw = vp.dw - 180f - 90f
+        val tile = (dw - 5 * GAP) / 6
+        val tiles = List(6) { glass(180f + it * (tile + GAP), dy, tile, 180f, 38f) }
+        val dots = DotsView(this, PAGES)
+        dock = DockPager(this) {
+            dots.position = it
+            page = it.roundToInt()
+        }
+        ui.addView(dock, box(180f, dy, dw, 180f))
+        ui.addView(dots, box(vp.dw / 2 - 62f, top + 888f, 124f, 16f))
+        dockTiles = tiles
+        dockTile = tile
+        fillDock()
+
+        scene.update {
+            this.panels = panels
+            glassTarget = 1f
+        }
+        showTime()
+        showMedia()
+        showStatus()
+        showSpeed()
+    }
+
+    private var dockTiles: List<GlassPanel> = emptyList()
+    private var dockTile = 0f
+
+    private fun fillDock() {
+        val keep = page
+        dock.removeAllViews()
+        for (p in 0 until PAGES) {
+            val content = FrameLayout(this)
+            for (i in 0 until 6) {
+                val slot = p * 6 + i
+                val preset = catalog.preset(slot)
+                val custom = catalog.custom(slot)?.let(catalog::describe) ?: preset?.let(catalog::describe)
+                val name = custom?.first ?: getString(preset?.label ?: R.string.add)
+                val item = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    val image = ImageView(context).apply {
+                        when {
+                            custom != null -> setImageDrawable(custom.second)
+                            preset != null -> setImageResource(preset.icon)
+                            else -> {
+                                setImageResource(R.drawable.ic_add)
+                                alpha = 0.45f
+                            }
+                        }
+                    }
+                    addView(image, LinearLayout.LayoutParams(px(84f), px(84f)).apply { topMargin = px(26f) })
+                    addView(
+                        label(26f, alpha = if (custom == null && preset == null) 0.5f else 1f).ellipsized().apply {
+                            text = name
+                            gravity = Gravity.CENTER
+                        },
+                        LinearLayout.LayoutParams(-1, px(40f)).apply { topMargin = px(9f); leftMargin = px(8f); rightMargin = px(8f) },
+                    )
+                }
+                tappable(item, dockTiles[i], name, click = { openSlot(slot) }) { showApps(slot) }
+                content.addView(item, box(i * (dockTile + GAP), 0f, dockTile, 180f))
+            }
+            dock.addView(content, FrameLayout.LayoutParams(-1, -1))
+        }
+        dock.goTo(keep, animate = false)
+    }
+
+    // ---------------------------------------------------------------- actions
+
+    private fun openSlot(slot: Int) {
+        val custom = catalog.custom(slot)
+        val preset = catalog.preset(slot)
+        when {
+            custom != null -> if (!catalog.launch(custom)) {
+                toast(R.string.cannot_open)
+                showApps(slot)
+            }
+            preset == Preset.APPS -> showApps(null)
+            preset == null -> showApps(slot)
+            !catalog.launch(preset) -> {
+                toast(R.string.not_found)
+                showApps(slot)
+            }
+        }
+    }
+
+    private fun openMusic() {
+        if (playing == null && !media.allowed) return openMediaAccess()
+        if (!media.open()) openSlot(2)
+    }
+
+    private fun openMediaAccess() {
+        if (!catalog.start(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))) toast(R.string.cannot_open)
+    }
+
+    private fun toast(id: Int) = Toast.makeText(this, id, Toast.LENGTH_SHORT).show()
+
+    // ---------------------------------------------------------------- live data
+
+    private fun showTime() {
+        if (!built) return
+        val now = Date()
+        val hm = SimpleDateFormat("HH:mm", Locale.US).format(now)
+        clock.text = hm
+        smallClock.text = hm
+        date.text = SimpleDateFormat("EEE, d MMM yyyy", Locale("id", "ID")).format(now)
+        showWeather()
+    }
+
+    /** Picks the backdrop from clock + weather, unless the user pinned one in the settings. */
+    private fun sceneState(): SceneState {
+        val part = prefs.getString("part", null)?.let(DayPart::valueOf) ?: DayPart.now()
+        val fixed = prefs.getString("sky", null)?.let(Sky::valueOf)
+        val w = weather
+        return when {
+            fixed != null -> SceneState(part, fixed)
+            w != null -> SceneState(part, w.sky, w.rain)
+            else -> SceneState(part, Sky.CLOUDY)
+        }
+    }
+
+    private fun showWeather() {
+        val s = sceneState()
+        scene.update { setState(s) }
+        if (!built) return
+        val w = weather
+        weatherIcon.visibility = if (w == null) View.GONE else View.VISIBLE
+        weatherText.visibility = weatherIcon.visibility
+        if (w != null) {
+            weatherIcon.setImageResource(if (w.sky == Sky.CLEAR && DayPart.now() == DayPart.MALAM) R.drawable.wx_moon else w.sky.icon)
+            weatherIcon.contentDescription = getString(w.sky.label)
+            weatherText.text = getString(R.string.degrees, w.temperature.roundToInt())
+        }
+    }
+
+    private fun onGpsSpeed(v: Float) {
+        gpsSpeed = v
+        applyMotion()
+    }
+
+    private fun applyMotion() {
+        val v = when (prefs.getString("motion", "gps")) {
+            "demo" -> DEMO_KMH / 3.6f
+            "still" -> 0f
+            else -> gpsSpeed
+        }
+        scene.update { targetSpeed = v }
+        showSpeed()
+    }
+
+    private fun showSpeed() {
+        if (!built) return
+        speedText.visibility = if (prefs.getBoolean("show_speed", true)) View.VISIBLE else View.GONE
+        // always the measured value, never the demo one
+        speedText.text = getString(R.string.speed, (gpsSpeed * 3.6f).roundToInt())
+    }
+
+    private fun showStatus() {
+        if (!built) return
+        btIcon.visibility = if (status.bluetooth) View.VISIBLE else View.GONE
+        signalIcon.visibility = if (status.signal != null) View.VISIBLE else View.GONE
+        signalIcon.level = status.signal ?: 0
+        wifiIcon.visibility = if (status.wifi != null) View.VISIBLE else View.GONE
+        wifiIcon.level = status.wifi ?: 0
+    }
+
+    private fun showMedia() {
+        if (!built) return
+        val p = playing
+        val linked = media.allowed
+        title.text = p?.title ?: getString(if (linked) R.string.no_music else R.string.connect_music)
+        artist.text = p?.artist ?: getString(if (linked) R.string.tap_to_play else R.string.connect_music_hint)
+        if (p?.art != null) art.setImageBitmap(p.art) else art.setImageResource(R.drawable.ic_music_art)
+        source.setImageDrawable(p?.sourceIcon)
+        equalizer.playing = p?.playing == true
+        playButton.setImageResource(if (p?.playing == true) R.drawable.ic_pause else R.drawable.ic_play)
+    }
+
+    // ---------------------------------------------------------------- sheets
+
+    private fun openSheet(heading: CharSequence, content: View, action: Pair<Int, () -> Unit>? = null) {
+        sheetOpen = true
+        sheet.removeAllViews()
+        sheet.addView(label(44f).apply { text = heading }, box(96f, 44f, 1000f, 72f))
+        sheet.addView(button(R.drawable.ic_close, R.string.close, 26f, ::closeSheet), box(vp.dw - 156f, 32f, 96f, 96f))
+        action?.let { (text, run) ->
+            sheet.addView(chip(getString(text), false) { run() }, box(vp.dw - 580f, 48f, 400f, 64f))
+        }
+        sheet.addView(content, box(80f, 144f, vp.dw - 160f, vp.dh - 164f))
+        sheet.animate().cancel()
+        sheet.visibility = View.VISIBLE
+        sheet.alpha = 0f
+        sheet.animate().alpha(1f).setDuration(240).withEndAction(null).start()
+        ui.animate().alpha(0f).setDuration(200).withEndAction { ui.visibility = View.INVISIBLE }.start()
+        scene.update {
+            glassTarget = 0f
+            sheetTarget = 1f
+        }
+    }
+
+    private fun closeSheet() {
+        if (!sheetOpen) return
+        sheetOpen = false
+        ui.animate().cancel()
+        ui.visibility = View.VISIBLE
+        ui.animate().alpha(1f).setDuration(260).withEndAction(null).start()
+        sheet.animate().alpha(0f).setDuration(180).withEndAction {
+            sheet.visibility = View.GONE
+            sheet.removeAllViews()
+        }.start()
+        scene.update {
+            glassTarget = 1f
+            sheetTarget = 0f
+        }
+    }
+
+    /** App drawer; with a [slot] it becomes the picker for that dock shortcut. */
+    private fun showApps(slot: Int?) {
+        val list = apps ?: catalog.load().also { apps = it }
+        val grid = GridView(this).apply {
+            numColumns = (vp.dw / 215f).toInt()
+            verticalSpacing = px(14f)
+            selector = tile(24f, 0x22FFFFFF)
+            isVerticalScrollBarEnabled = false
+            clipToPadding = false
+            setPadding(0, 0, 0, px(30f))
+            adapter = object : BaseAdapter() {
+                override fun getCount() = list.size
+                override fun getItem(i: Int) = list[i]
+                override fun getItemId(i: Int) = i.toLong()
+                override fun getView(i: Int, old: View?, parent: ViewGroup): View {
+                    val cell = old as? LinearLayout ?: LinearLayout(this@MainActivity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        setPadding(px(8f), px(20f), px(8f), px(16f))
+                        addView(ImageView(context), LinearLayout.LayoutParams(px(92f), px(92f)))
+                        addView(label(24f).ellipsized().apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, px(44f)).apply { topMargin = px(8f) })
+                    }
+                    (cell.getChildAt(0) as ImageView).setImageDrawable(list[i].icon)
+                    (cell.getChildAt(1) as TextView).text = list[i].label
+                    return cell
+                }
+            }
+            setOnItemClickListener { _, _, i, _ ->
+                if (slot == null) {
+                    if (!catalog.launch(list[i].component)) toast(R.string.cannot_open)
+                } else {
+                    catalog.assign(slot, list[i].component)
+                    fillDock()
+                    closeSheet()
+                }
+            }
+        }
+        val reset = if (slot == null) null else R.string.reset_slot to {
+            catalog.assign(slot, null)
+            fillDock()
+            closeSheet()
+        }
+        openSheet(getString(if (slot == null) R.string.apps else R.string.pick_app), grid, reset)
+    }
+
+    private fun showSettings() {
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val refresh = { showSettings() }
+
+        fun row(name: Int, options: List<Triple<String, Boolean, () -> Unit>>) {
+            val line = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            line.addView(label(30f, alpha = 0.8f).apply { setText(name) }, LinearLayout.LayoutParams(px(270f), -2))
+            for ((text, on, run) in options) {
+                line.addView(chip(text, on, run), LinearLayout.LayoutParams(-2, px(66f)).apply { rightMargin = px(14f) })
+            }
+            body.addView(line, LinearLayout.LayoutParams(-1, px(98f)).apply { leftMargin = px(16f) })
+        }
+
+        /** One preference, one chip per value. */
+        fun choice(name: Int, key: String, values: List<Pair<String?, String>>, apply: () -> Unit) {
+            val now = prefs.getString(key, null)
+            row(name, values.map { (v, text) ->
+                Triple(text, now == v) {
+                    prefs.edit().putString(key, v).apply()
+                    apply()
+                    refresh()
+                }
+            })
+        }
+
+        choice(R.string.s_time, "part", listOf(null to getString(R.string.auto)) + DayPart.entries.map { it.name to getString(it.label) }, ::showWeather)
+        choice(R.string.s_weather, "sky", listOf(null to getString(R.string.auto)) + Sky.entries.map { it.name to getString(it.label) }, ::showWeather)
+        choice(
+            R.string.s_motion, "motion",
+            listOf(null to getString(R.string.gps), "demo" to getString(R.string.demo, DEMO_KMH), "still" to getString(R.string.still)), ::applyMotion,
+        )
+        val shown = prefs.getBoolean("show_speed", true)
+        fun setShown(v: Boolean) {
+            prefs.edit().putBoolean("show_speed", v).apply()
+            showSpeed()
+            refresh()
+        }
+        row(R.string.s_speed, listOf(Triple(getString(R.string.show), shown) { setShown(true) }, Triple(getString(R.string.hide), !shown) { setShown(false) }))
+
+        fun access(text: Int, ok: Boolean?, run: () -> Unit) {
+            val state = when (ok) {
+                null -> ""
+                true -> "  ·  " + getString(R.string.on)
+                false -> "  ·  " + getString(R.string.off)
+            }
+            body.addView(chip(getString(text) + state, false, run), LinearLayout.LayoutParams(px(620f), px(66f)).apply { leftMargin = px(286f); bottomMargin = px(14f) })
+        }
+        body.addView(View(this), LinearLayout.LayoutParams(1, px(16f)))
+        access(R.string.a_launcher, isDefaultLauncher()) {
+            if (!catalog.start(Intent(Settings.ACTION_HOME_SETTINGS))) catalog.start(Intent(Settings.ACTION_SETTINGS))
+        }
+        access(R.string.a_music, media.allowed, ::openMediaAccess)
+        access(R.string.a_location, tracker.allowed) {
+            if (!tracker.allowed && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) && prefs.getBoolean("asked_twice", false)) {
+                catalog.start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
+            } else {
+                prefs.edit().putBoolean("asked_twice", true).apply()
+                askLocation()
+            }
+        }
+        access(R.string.a_system, null) { catalog.start(Intent(Settings.ACTION_SETTINGS)) }
+        body.addView(label(22f, alpha = 0.55f).apply { setText(R.string.credit) }, LinearLayout.LayoutParams(-2, px(50f)).apply { leftMargin = px(286f) })
+
+        val scroll = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            addView(body)
+        }
+        val open = sheetOpen
+        openSheet(getString(R.string.settings), scroll)
+        if (open) {
+            sheet.animate().cancel()
+            sheet.alpha = 1f
+        }
+    }
+
+    private fun isDefaultLauncher(): Boolean {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        return packageManager.resolveActivity(home, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == packageName
+    }
+
+    // ---------------------------------------------------------------- view helpers
+
+    private fun px(v: Float) = (v * vp.scale).roundToInt()
+
+    private fun box(x: Float, y: Float, w: Float, h: Float) = FrameLayout.LayoutParams(px(w), px(h)).apply {
+        leftMargin = px(x)
+        topMargin = px(y)
+    }
+
+    private fun label(size: Float, light: Boolean = false, alpha: Float = 1f) = TextView(this).apply {
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, size * vp.scale)
+        setTextColor(Color.WHITE)
+        typeface = Typeface.create(if (light) "sans-serif-light" else "sans-serif", Typeface.NORMAL)
+        includeFontPadding = false
+        gravity = Gravity.CENTER_VERTICAL
+        maxLines = 1
+        this.alpha = alpha
+    }
+
+    private fun TextView.ellipsized() = apply {
+        setSingleLine()
+        ellipsize = TextUtils.TruncateAt.END
+    }
+
+    private fun icon(res: Int) = ImageView(this).apply { setImageResource(res) }
+
+    private fun tile(radius: Float, color: Int): Drawable = GradientDrawable().apply {
+        cornerRadius = radius * vp.scale
+        setColor(color)
+    }
+
+    private fun accentBar(): Drawable = GradientDrawable().apply {
+        cornerRadius = 5f * vp.scale
+        setColor(getColor(R.color.accent))
+        setStroke(px(2f), 0x5535B4FF)
+    }
+
+    private fun chip(text: String, on: Boolean, run: () -> Unit): TextView = label(27f).apply {
+        this.text = text
+        gravity = Gravity.CENTER
+        setPadding(px(30f), 0, px(30f), 0)
+        setTextColor(if (on) 0xFF10141E.toInt() else Color.WHITE)
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), tile(33f, if (on) 0xCCFFFFFF.toInt() else 0x44FFFFFF))
+            addState(intArrayOf(), tile(33f, if (on) 0xF2FFFFFF.toInt() else 0x1FFFFFFF))
+        }
+        isSelected = on
+        setOnClickListener { run() }
+    }
+
+    private fun button(res: Int, name: Int, pad: Float, run: () -> Unit) = icon(res).apply {
+        val p = px(pad)
+        setPadding(p, p, p, p)
+        contentDescription = getString(name)
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), tile(60f, 0x2EFFFFFF))
+            addState(intArrayOf(), ColorDrawable(Color.TRANSPARENT))
+        }
+        setOnClickListener { run() }
+    }
+
+    private fun rail(res: Int, name: Int, centreY: Float, size: Float, panel: GlassPanel? = null, run: () -> Unit) {
+        val h = 104f
+        val v = button(res, name, (h - size) / 2, run)
+        if (panel != null) v.background = null
+        ui.addView(v, box(73.5f - h / 2, centreY - h / 2, h, h))
+    }
+
+    /** Click handling plus a lit-up glass panel while the finger is down. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun tappable(v: View, panel: GlassPanel, title: CharSequence?, click: () -> Unit, long: (() -> Unit)? = null): View {
+        v.contentDescription = title
+        v.setOnClickListener { click() }
+        if (long != null) v.setOnLongClickListener { long(); true }
+        fun lit(on: Boolean) {
+            panel.press = if (on) 1f else 0f
+            scene.requestRender()
+        }
+        v.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> lit(true)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> lit(false)
+            }
+            false
+        }
+        return v
+    }
+
+    private companion object {
+        const val PAGES = 3
+        const val GAP = 22f
+        const val DEMO_KMH = 60
+    }
+}

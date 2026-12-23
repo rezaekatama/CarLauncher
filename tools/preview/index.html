@@ -1,0 +1,55 @@
+<!DOCTYPE html><meta charset="utf-8"><title>CarLauncher scene preview</title>
+<style>body{margin:0;background:#000}canvas{display:block}</style><canvas id="c"></canvas>
+<script type="module">
+// Desktop preview of the launcher background. Uses the very same shaders, textures and looks.json as the
+// Android app (see SceneRenderer.kt). Serve the repository root, then open
+//   /tools/preview/?part=sore&wx=cloud&v=60&rain=0&fog=0
+const Q=new URLSearchParams(location.search),q=(k,d)=>Q.has(k)?Q.get(k):d,A='../../app/src/main/assets/';
+const W=+q('w',1280),H=+q('h',720),cv=document.getElementById('c');cv.width=W;cv.height=H;
+const gl=cv.getContext('webgl',{antialias:true,alpha:false,preserveDrawingBuffer:true});
+const text=u=>fetch(A+u).then(r=>r.text()),looks=JSON.parse(await text('looks.json'));
+async function prog(v,f){const p=gl.createProgram();for(const[t,n]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const s=gl.createShader(t);gl.shaderSource(s,await text('shaders/'+n));gl.compileShader(s);
+ if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(n+': '+gl.getShaderInfoLog(s));gl.attachShader(p,s)}gl.bindAttribLocation(p,0,'aPos');gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
+ const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){const n=gl.getActiveUniform(p,i).name;u[n]=gl.getUniformLocation(p,n)}return{p,u}}
+async function tex(n,rep,mip,premul){const i=new Image;i.src=A+'tex/'+n;await i.decode();const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,!!premul);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,i);const w=rep?gl.REPEAT:gl.CLAMP_TO_EDGE;gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,w);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,rep===2?w:gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ if(mip){gl.generateMipmap(gl.TEXTURE_2D);const e=gl.getExtension('EXT_texture_filter_anisotropic');if(e)gl.texParameterf(gl.TEXTURE_2D,e.TEXTURE_MAX_ANISOTROPY_EXT,4)}return t}
+const part=q('part','sore'),wx=q('wx','cloud'),key=part+'_'+wx;
+const [sky,city,road,wall,car,rim,glow,rain,scrim,blur,glass]=await Promise.all([['flat','sky'],['flat','city'],['world','road'],['world','wall'],['flat','car'],['rim','rim'],['flat','glow'],['flat','rain'],['flat','scrim'],['flat','blur'],['flat','glass']].map(([v,f])=>prog(v+'.vert',f+'.frag')));
+const T={sky:await tex('sky_'+key+'.webp',1,1),far:await tex('city_far.png',1,1,1),near:await tex('city_near.png',1,1,1),road:await tex('road.png',2,1),car:await tex('car.webp',0,1,1),rim:await tex('rim.png',0,1),rain:await tex('rain.png',2,1)};
+const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+const L=looks[key],DW=Math.max(1672,941*W/H),DH=DW*H/W,ox=DW-1672,oy=DH-941,view=[2/DW,-2/DH,-1+2*ox/DW,1-2*oy/DH];
+const fbo=(w,h)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);for(const[a,b]of[[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]])gl.texParameteri(gl.TEXTURE_2D,a,b);const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);return{t,f,w,h}};
+const S=fbo(W>>2,H>>2),B1=fbo(W>>3,H>>3),B2=fbo(W>>3,H>>3);
+let P;const use=x=>{P=x;gl.useProgram(x.p);if(x.u.uView)gl.uniform4fv(x.u.uView,view)},f=(n,...v)=>{const l=P.u[n];if(l)gl['uniform'+v.length+'f'](l,...v)},samp=(n,i,t)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(P.u[n],i)},draw=()=>gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+const over=()=>{gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)};
+const RIMS=[[1050,848,77.4,144.9,0],[1671.5,696,35.5,102.5,.03]],CELLS=[0,10,24,45];
+const fogA=+q('fog',0),rainA=+q('rain',0),flash=+q('flash',0),wet=Math.min(1,rainA*1.2);
+function scene(m){const v=m.v,step=v/60,haze=L.slice(0,3),lamp=L[19];gl.disable(gl.BLEND);
+ use(sky);f('uRect',-ox,-oy,DW,297+oy+16);samp('uSkyA',0,T.sky);samp('uSkyB',1,T.sky);f('uMix',0);f('uPan',m.sky);f('uSpan',DW/1827);f('uHaze',...haze);f('uFog',fogA);f('uFlash',flash);draw();
+ over();use(city);f('uHaze',...haze);f('uTint',...L.slice(3,6));f('uLights',L[7]);
+ f('uSpan',DW/1800);f('uClear',L[6]*(1-fogA*.85));f('uRect',-ox,130,DW,170);f('uPan',m.far);samp('uTex',0,T.far);draw();
+ f('uClear',Math.min(1,L[6]*1.35)*(1-fogA*.7));f('uRect',-ox,178,DW,134);f('uPan',m.near);samp('uTex',0,T.near);draw();gl.disable(gl.BLEND);
+ use(road);f('uDist',m.d);samp('uTex',0,T.road);samp('uSkyA',1,T.sky);samp('uSkyB',2,T.sky);f('uMix',0);f('uPan',m.sky);f('uHaze',...haze);f('uTint',...L.slice(8,11));f('uFog',fogA);f('uWet',wet);f('uShadow',L[18]);f('uLamp',lamp);f('uSmear',Math.min(1,v/7));f('uStep',step);f('uFlash',flash);
+ f('uOrg',-14,-9,0);f('uAxA',214,0,0);f('uAxB',0,18,0);draw();
+ use(wall);f('uDist',m.d);samp('uTex',0,T.road);f('uHaze',...haze);f('uTint',...L.slice(8,11).map(x=>x*1.15));f('uFog',fogA);f('uLamp',lamp);f('uStep',step);f('uAxA',214,0,0);
+ for(const[k,o,b]of[[1,[-14,9,.18],[0,1.2,0]],[0,[-14,9,0],[0,0,.18]],[2,[-14,10.2,.18],[0,0,.80]]]){f('uKind',k);f('uOrg',...o);f('uAxB',...b);draw()}
+ f('uKind',3);f('uAxA',.16,0,0);f('uAxB',0,0,9);for(let k=-1;k<8;k++){f('uOrg',-12+24*k+m.d,10.4,0);draw()}
+ over();use(car);f('uRect',722,128,900,559.5);samp('uTex',0,T.car);f('uTint',...L.slice(11,14));f('uLift',...L.slice(14,17));f('uSat',L[17]);f('uFlash',flash);draw();
+ use(rim);samp('uTex',0,T.rim);const g=Math.min(45,step/.2915*57.3*.75);let i=0;while(i<2&&g>CELLS[i+1])i++;f('uCellA',i);f('uCellB',i+1);f('uMix',Math.min(1,(g-CELLS[i])/(CELLS[i+1]-CELLS[i])));f('uRot',Math.cos(m.a),Math.sin(m.a));
+ RIMS.forEach(([x,y,a,b,t],n)=>{const k=.5,c=Math.cos(t),s=Math.sin(t),d=n?.86:1;f('uTint',...L.slice(11,14).map(z=>z*d));f('uCentre',722+x*k,128+y*k);f('uMat',a*k*c,a*k*s,-b*k*s,b*k*c);draw()});
+ gl.blendFunc(gl.ONE,gl.ONE);use(glow);const G=(x,y,r,c,i)=>{if(i<=.01)return;f('uRect',722+x*.5-r,128+y*.5-r,2*r,2*r);f('uColor',...c.map(z=>z*i));draw()};
+ G(810,497,150,[1,.95,.84],lamp);G(145,490,95,[1,.95,.84],lamp*.8);G(478,832,30,[.9,.96,1],.25+.5*lamp);G(210,798,26,[.9,.96,1],.25+.5*lamp);
+ if(rainA>0){over();use(rain);f('uRect',-ox,-oy,DW,DH);samp('uTex',0,T.rain);f('uAspect',W/H);f('uAmount',Math.min(1,rainA*1.1));f('uSlant',.06+Math.min(v,30)*.012);f('uFallA',0,m.t*1.9%1);f('uFallB',.37,m.t*2.6%1);f('uColor',...haze.map(x=>.35+.65*x));draw()}
+ over();use(scrim);f('uRect',-ox,-oy,DW,DH);f('uDark',L[20]);f('uRail',148-ox);draw()}
+const TINT=[.13,.15,.21,.30],panels=[[170,377,510,243,40],[180,664,218,180,38],[420,664,214,180,38],[654,664,213,180,38],[887,664,214,180,38],[1122,664,219,180,38],[1364,664,218,180,38],[25,65,97,177,34]];
+function frame(m){gl.bindFramebuffer(gl.FRAMEBUFFER,S.f);gl.viewport(0,0,S.w,S.h);scene(m);gl.disable(gl.BLEND);use(blur);gl.uniform4f(P.u.uView,2,-2,-1,1);f('uRect',0,0,1,1);let src=S;
+ for(let i=0;i<3;i++){for(const[dst,dx,dy]of[[B1,1,0],[B2,0,1]]){gl.bindFramebuffer(gl.FRAMEBUFFER,dst.f);gl.viewport(0,0,dst.w,dst.h);samp('uTex',0,src.t);f('uDir',dx/dst.w,dy/dst.h);draw();src=dst}}
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);scene(m);
+ if(q('glass',1)!=0){over();use(glass);samp('uTex',0,B2.t);f('uAlpha',1);f('uPress',0);f('uTint',...TINT);for(const[x,y,w,h,r]of panels){f('uRect',x,y,w,h);f('uScreen',(x+ox)/DW,1-(y+oy)/DH,w/DW,-h/DH);f('uHalf',w/2/r,h/2/r);f('uPx',DW/W/r);draw()}}}
+const m={v:+q('v',0)/3.6,d:0,a:0,t:0,sky:0,far:0,near:0},adv=dt=>{const s=m.v*dt;m.d=(m.d+s)%24;m.a=(m.a+s/.2915)%(2*Math.PI);m.t+=dt;m.sky=(m.sky+s*2e-5)%1;m.far=(m.far+s*2.5e-4)%1;m.near=(m.near+s*9e-4)%1};
+window.at=t=>{Object.assign(m,{d:0,a:0,t:0,sky:0,far:0,near:0});adv(t);frame(m)};
+window.at(+q('t',0));if(q('run',1)!=0){let l=0;const k=n=>{adv(Math.min(.05,(n-l)/1e3));l=n;frame(m);requestAnimationFrame(k)};requestAnimationFrame(n=>{l=n;requestAnimationFrame(k)})}
+document.title='ready '+gl.getError();
+</script>

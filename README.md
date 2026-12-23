@@ -1,0 +1,66 @@
+# Ayla Launcher
+
+Peluncur (launcher) Android untuk head unit mobil: sederhana, modern, gaya kaca, dengan latar
+Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
+
+- **Latar mengikuti waktu**: pagi (05.00), siang (10.00), sore (15.30), malam (18.15).
+- **Langit mengikuti cuaca** di lokasi mobil: cerah, berawan, mendung, kabut, hujan, badai.
+- **Roda berputar dan jalan bergerak** sesuai kecepatan GPS, dan berhenti saat mobil berhenti.
+- **Kartu musik** menampilkan apa pun yang sedang diputar: Bluetooth, YouTube, YouTube Music, Spotify, dan lainnya.
+- **18 pintasan** di 3 halaman, daftar aplikasi, status sinyal, Wi-Fi, Bluetooth, dan km/jam.
+
+## Pasang
+
+1. Salin APK ke head unit, lalu buka untuk memasangnya (izinkan "sumber tidak dikenal"). Minimal Android 6.0.
+2. Tekan tombol Home, pilih **Ayla Launcher**, lalu **Selalu**.
+3. Izinkan **Lokasi**. Ini dipakai untuk kecepatan dan cuaca.
+4. Ketuk kartu musik, lalu aktifkan **Kontrol musik Ayla Launcher** (akses notifikasi). Tanpa izin ini, Android tidak
+   memberi tahu lagu yang sedang diputar.
+
+Kalau head unit tidak punya layar izin akses notifikasi, izinnya bisa diberikan lewat ADB:
+
+```
+# Android 8.1 ke atas
+adb shell cmd notification allow_listener com.ekatama.carlauncher/com.ekatama.carlauncher.MediaAccessService
+
+# Android 6 sampai 8.0 (mengganti seluruh daftar; aplikasi lain yang sudah ada digabung dengan tanda ":")
+adb shell settings put secure enabled_notification_listeners com.ekatama.carlauncher/com.ekatama.carlauncher.MediaAccessService
+```
+
+## Pakai
+
+- **Tekan lama** sebuah pintasan untuk mengganti aplikasinya. Geser baris pintasan untuk pindah halaman.
+- **Pengaturan** (roda gigi): kunci waktu atau cuaca tertentu, coba mode demo 60 km/jam, sembunyikan angka km/jam.
+- Pintasan Telepon dan Android Auto mencari aplikasi bawaan head unit yang umum. Kalau tidak ketemu, pilih sendiri.
+
+### Batasan kartu musik
+
+Judul dan sampul datang dari aplikasi pemutarnya. Aplikasi radio atau Bluetooth bawaan sebagian head unit tidak
+membagikannya ke Android. Di Android 8 ke atas kartu tetap menampilkan "Sedang diputar" selama suaranya lewat Android;
+radio analog yang langsung ke amplifier tidak terdeteksi.
+
+## Bangun sendiri
+
+```
+./gradlew :app:assembleRelease      # app/build/outputs/apk/release/app-release.apk
+./gradlew :app:testDebugUnitTest
+```
+
+Perlu JDK 17+ dan Android SDK 35. APK rilis ditandatangani dengan kunci debug mesin yang membangunnya; ganti
+`signingConfig` di `app/build.gradle.kts` kalau ingin kunci sendiri.
+
+Pratinjau latar di browser, dengan shader dan gambar yang sama: jalankan `python3 -m http.server` di folder ini, lalu buka
+`http://localhost:8000/tools/preview/index.html?part=sore&wx=rain&v=60`.
+
+## Data dan privasi
+
+Untuk cuaca, koordinat yang dibulatkan ke dua desimal (sekitar 1 km) dikirim ke Open-Meteo. Selain itu aplikasi hanya
+mengunduh sampul album bila pemutar memberikannya sebagai tautan.
+
+## Kredit
+
+- Foto dasar mobil: [Moladin](https://moladin.com/news/daihatsu-ayla-r-2017-bekas/). Latar, pelat, dan roda depannya
+  disunting. **Hak cipta foto milik pemiliknya: untuk pemakaian pribadi, jangan disebarkan tanpa izin.**
+- Langit dan aspal: [Poly Haven](https://polyhaven.com) (CC0).
+- Cuaca: [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
+- Huruf pelat: Barlow Condensed (OFL).

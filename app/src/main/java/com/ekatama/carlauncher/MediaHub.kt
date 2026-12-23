@@ -1,0 +1,240 @@
+package com.ekatama.carlauncher
+
+import android.annotation.TargetApi
+import android.app.PendingIntent
+import android.content.ComponentName
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.drawable.Drawable
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
+import android.service.notification.NotificationListenerService
+import android.view.KeyEvent
+import java.net.URL
+import java.util.concurrent.Executors
+
+class MediaAccessService : NotificationListenerService()
+
+/** [sourceIcon] is null when the sound comes from somewhere that does not say who it is. */
+data class NowPlaying(val title: String, val artist: String, val art: Bitmap?, val playing: Boolean, val sourceIcon: Drawable?)
+
+/**
+ * Which player the card shows. The one that was [started] last wins, then the one already on the card, then the
+ * system's own order (most recent first). A paused player only counts when it can say what it was playing.
+ */
+internal fun <T> choosePlayer(all: List<T>, current: T?, started: T?, playing: (T) -> Boolean, titled: (T) -> Boolean): T? =
+    started?.takeIf(playing)
+        ?: current?.takeIf { it in all && playing(it) }
+        ?: all.firstOrNull { playing(it) && titled(it) }
+        ?: all.firstOrNull(playing)
+        ?: current?.takeIf { it in all && titled(it) }
+        ?: all.firstOrNull(titled)
+
+/** Follows whichever app is playing (Bluetooth, YouTube, YouTube Music, Spotify, radio ...) and controls it. */
+class MediaHub(private val context: Context, private val onChange: (NowPlaying?) -> Unit) {
+    private val sessions = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+    private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val component = ComponentName(context, MediaAccessService::class.java)
+    private val handler = Handler(Looper.getMainLooper())
+    private val io = Executors.newSingleThreadExecutor()
+    private var all: List<Player> = emptyList()
+    private var current: Player? = null
+    private var listening = false
+    private var artUri: Uri? = null
+    private var artBitmap: Bitmap? = null
+    private var audible = false
+
+    val allowed: Boolean
+        get() = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
+            .orEmpty().split(':').any { ComponentName.unflattenFromString(it) == component }
+
+    /** One media session. Equal to every other object for the same session, as the system hands out new ones each time. */
+    private inner class Player(val controller: MediaController) : MediaController.Callback() {
+        val source by lazy { source(controller.packageName) }
+        private var was = playing
+
+        val playing
+            get() = when (controller.playbackState?.state) {
+                PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING, PlaybackState.STATE_FAST_FORWARDING, PlaybackState.STATE_REWINDING,
+                PlaybackState.STATE_SKIPPING_TO_NEXT, PlaybackState.STATE_SKIPPING_TO_PREVIOUS, PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM -> true
+                else -> false
+            }
+        val title get() = controller.metadata?.text(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, MediaMetadata.METADATA_KEY_TITLE)
+
+        override fun onPlaybackStateChanged(state: PlaybackState?) {
+            val started = playing && !was
+            was = playing
+            pick(if (started) this else null)
+        }
+
+        override fun onMetadataChanged(metadata: MediaMetadata?) = pick()
+        override fun onSessionDestroyed() = reload()
+        override fun equals(other: Any?) = other is Player && other.controller.sessionToken == controller.sessionToken
+        override fun hashCode() = controller.sessionToken.hashCode()
+    }
+
+    private val onSessions = MediaSessionManager.OnActiveSessionsChangedListener { watch(it.orEmpty()) }
+
+    /** Head-unit players without a media session can still be heard. Checked with a delay, as sound fades out after a pause. */
+    private val checkAudible = object : Runnable {
+        override fun run() {
+            // plain MediaPlayer apps do not state a usage
+            val now = Build.VERSION.SDK_INT >= 26 && audio.activePlaybackConfigurations.any {
+                it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA || it.audioAttributes.usage == AudioAttributes.USAGE_UNKNOWN
+            }
+            if (now != audible) {
+                audible = now
+                pick()
+            }
+            // the system reports nothing when a player is killed
+            if (now) handler.postDelayed(this, 3000)
+        }
+    }
+    private val onAudio by lazy { AudioWatch() }
+
+    @TargetApi(26)
+    private inner class AudioWatch : AudioManager.AudioPlaybackCallback() {
+        override fun onPlaybackConfigChanged(configs: List<AudioPlaybackConfiguration>) = checkSoon()
+    }
+
+    private fun checkSoon() {
+        handler.removeCallbacks(checkAudible)
+        handler.postDelayed(checkAudible, 1200)
+    }
+
+    /** Until the system lets us in: right after access is granted, or while the head unit is still booting. */
+    private val retry = Runnable(::start)
+
+    fun start() {
+        handler.removeCallbacks(retry)
+        if (!listening) handler.postDelayed(retry, 3000)
+        if (!allowed) return onChange(null)
+        if (!listening) {
+            listening = runCatching { sessions.addOnActiveSessionsChangedListener(onSessions, component) }.isSuccess
+            if (listening) handler.removeCallbacks(retry)
+            if (listening && Build.VERSION.SDK_INT >= 26) {
+                audio.registerAudioPlaybackCallback(onAudio, handler)
+                checkSoon()
+            }
+        }
+        reload()
+    }
+
+    fun stop() {
+        if (listening) {
+            sessions.removeOnActiveSessionsChangedListener(onSessions)
+            if (Build.VERSION.SDK_INT >= 26) audio.unregisterAudioPlaybackCallback(onAudio)
+        }
+        listening = false
+        handler.removeCallbacks(retry)
+        handler.removeCallbacks(checkAudible)
+        all.forEach { it.controller.unregisterCallback(it) }
+        all = emptyList()
+    }
+
+    private fun reload() = watch(runCatching { sessions.getActiveSessions(component) }.getOrDefault(emptyList()))
+
+    private fun watch(list: List<MediaController>) {
+        all.forEach { it.controller.unregisterCallback(it) }
+        all = list.map { Player(it) }
+        all.forEach { it.controller.registerCallback(it) }
+        // the list arrives most recent first, so it knows better than the card who started last
+        pick(all.firstOrNull { it.playing && it.title != null })
+    }
+
+    private fun pick(started: Player? = null) {
+        val p = choosePlayer(all, current, started, { it.playing }, { it.title != null })
+        if (audible && p?.playing != true) {
+            current = null
+            return onChange(NowPlaying(context.getString(R.string.playing), context.getString(R.string.audio_untitled), null, true, null))
+        }
+        current = p ?: return onChange(null)
+        val m = p.controller.metadata
+        val (name, icon) = p.source
+        val by = m?.text(MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM_ARTIST, MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
+        val title = p.title
+        onChange(NowPlaying(title ?: name, by ?: if (title != null) name else context.getString(R.string.playing), m?.let(::cover), p.playing, icon))
+    }
+
+    /** Name and icon of the app behind a session; Bluetooth runs in a system package nobody would recognise. */
+    private fun source(pkg: String): Pair<String, Drawable?> {
+        val pm = context.packageManager
+        if ("bluetooth" in pkg || pkg.endsWith(".bt")) return context.getString(R.string.bluetooth) to context.getDrawable(R.drawable.ic_src_bluetooth)
+        return runCatching { pm.getApplicationInfo(pkg, 0).let { it.loadLabel(pm).toString() to it.loadIcon(pm) } }
+            .getOrDefault(context.getString(R.string.music) to null)
+    }
+
+    private fun cover(m: MediaMetadata): Bitmap? {
+        listOf(MediaMetadata.METADATA_KEY_ALBUM_ART, MediaMetadata.METADATA_KEY_ART, MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+            .firstNotNullOfOrNull(m::getBitmap)?.let { return it }
+        val uri = m.text(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, MediaMetadata.METADATA_KEY_ART_URI, MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
+            ?.let(Uri::parse) ?: return null
+        if (uri != artUri) {
+            artUri = uri
+            artBitmap = null
+            io.execute {
+                val b = runCatching { load(uri) }.getOrNull() ?: return@execute
+                handler.post {
+                    if (uri == artUri) {
+                        artBitmap = b
+                        if (listening) pick()
+                    }
+                }
+            }
+        }
+        return artBitmap
+    }
+
+    private fun load(uri: Uri): Bitmap? {
+        val bytes = if (uri.scheme == "https" || uri.scheme == "http") {
+            val c = URL(uri.toString()).openConnection().apply { connectTimeout = 8000; readTimeout = 8000 }
+            c.getInputStream().use { it.readBytes() }
+        } else {
+            context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+        }
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+        o.inJustDecodeBounds = false
+        o.inSampleSize = maxOf(1, minOf(o.outWidth, o.outHeight) / 300)
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+    }
+
+    private fun MediaMetadata.text(vararg keys: String) = keys.firstNotNullOfOrNull { getString(it)?.takeIf(String::isNotBlank) }
+
+    fun toggle() = current?.let { if (it.playing) it.controller.transportControls.pause() else it.controller.transportControls.play() }
+        ?: key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+
+    fun next() = current?.controller?.transportControls?.skipToNext() ?: key(KeyEvent.KEYCODE_MEDIA_NEXT)
+    fun previous() = current?.controller?.transportControls?.skipToPrevious() ?: key(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+
+    /** Brings up the app that is playing. */
+    fun open(): Boolean {
+        val c = current?.controller ?: return false
+        try {
+            c.sessionActivity?.send() ?: context.packageManager.getLaunchIntentForPackage(c.packageName)
+                ?.let(context::startActivity) ?: return false
+        } catch (_: PendingIntent.CanceledException) {
+            return false
+        }
+        return true
+    }
+
+    /** Without session access the media keys still reach the last player. */
+    private fun key(code: Int) {
+        val t = SystemClock.uptimeMillis()
+        audio.dispatchMediaKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0))
+        audio.dispatchMediaKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0))
+    }
+}

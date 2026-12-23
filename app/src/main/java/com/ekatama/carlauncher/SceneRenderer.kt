@@ -1,0 +1,622 @@
+package com.ekatama.carlauncher
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.opengl.GLES20.*
+import android.opengl.GLSurfaceView
+import android.opengl.GLUtils
+import android.util.Log
+import org.json.JSONObject
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.Executors
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.random.Random
+
+/** A frosted-glass panel in design pixels. The renderer draws it with the live, blurred scene behind. */
+class GlassPanel(val x: Float, val y: Float, val w: Float, val h: Float, val radius: Float) {
+    @Volatile var press = 0f
+}
+
+/**
+ * Maps design pixels (the 1672x941 concept) onto the real screen. The scene is anchored bottom-right, so the car
+ * never leaves the screen; extra width or height turns into more road and sky on the left and top.
+ */
+class Viewport(val width: Int, val height: Int) {
+    val dw = max(REF_W, REF_H * width / height)
+    val dh = dw * height / width
+    val offX = dw - REF_W
+    val offY = dh - REF_H
+
+    /** Screen pixels per design pixel. */
+    val scale = width / dw
+
+    companion object {
+        const val REF_W = 1672f
+        const val REF_H = 941f
+    }
+}
+
+/**
+ * Draws sky, skyline, road, car and glass. Mirrors tools/preview/index.html, which runs the same shaders in a browser.
+ */
+class SceneRenderer(private val context: Context, private val onNeedsFrames: (Boolean) -> Unit) : GLSurfaceView.Renderer {
+
+    /** Speed to show, m/s. The renderer eases towards it so 1 Hz GPS fixes look continuous. */
+    @Volatile var targetSpeed = 0f
+    @Volatile var panels: List<GlassPanel> = emptyList()
+    @Volatile var glassTarget = 1f
+    @Volatile var sheetTarget = 0f
+
+    /** Receives the average frame time of every 120 animated frames, for the adaptive resolution. */
+    @Volatile var onSlow: ((Float) -> Unit)? = null
+
+    private class Program(val id: Int) {
+        private val uniforms = HashMap<String, Int>()
+        fun loc(n: String) = uniforms.getOrPut(n) { glGetUniformLocation(id, n) }
+    }
+
+    private class Target(val fbo: Int, val tex: Int, val w: Int, val h: Int)
+
+    private class SkyTex(val key: String, val id: Int, val look: FloatArray)
+
+    private val loader = Executors.newSingleThreadExecutor()
+    private val looks: Map<String, FloatArray>
+
+    @Volatile private var wanted: SceneState? = null
+    @Volatile private var pendingSky: Pair<String, Bitmap>? = null
+    private var loadingKey: String? = null
+
+    private lateinit var pSky: Program
+    private lateinit var pCity: Program
+    private lateinit var pRoad: Program
+    private lateinit var pWall: Program
+    private lateinit var pCar: Program
+    private lateinit var pRim: Program
+    private lateinit var pGlow: Program
+    private lateinit var pRain: Program
+    private lateinit var pScrim: Program
+    private lateinit var pBlur: Program
+    private lateinit var pGlass: Program
+    private var cur = Program(0)
+
+    private var tFar = 0
+    private var tNear = 0
+    private var tRoad = 0
+    private var tCar = 0
+    private var tRim = 0
+    private var tRain = 0
+    private var skyA: SkyTex? = null
+    private var skyB: SkyTex? = null
+    private var small: Target? = null
+    private var blurA: Target? = null
+    private var blurB: Target? = null
+
+    private var surfW = 1
+    private var surfH = 1
+    private var vp = Viewport(1672, 941)
+    private val viewU = FloatArray(4)
+
+    // motion state; doubles, wrapped, so a day of driving does not lose precision
+    private var speed = 0f
+    private var dist = 0.0
+    private var angle = 0.0
+    private var clock = 0.0
+    private var panSky = 0.0
+    private var panFar = 0.0
+    private var panNear = 0.0
+    private var lastNs = 0L
+    private var mix = 0f
+    private var rain = 0f
+    private var fog = 0f
+    private var thunder = false
+    private var flash = 0f
+    private var nextFlash = 4.0
+    private var glass = 1f
+    private var sheet = 0f
+    private val look = FloatArray(FIELDS)
+    private var frames = 0
+    private var frameTime = 0f
+    private var animating = true
+
+    init {
+        val json = JSONObject(text("looks.json"))
+        looks = json.keys().asSequence().filter { it != "fields" }.associateWith { k ->
+            val a = json.getJSONArray(k)
+            FloatArray(FIELDS) { a.getDouble(it).toFloat() }
+        }
+    }
+
+    fun setState(s: SceneState) {
+        wanted = s
+    }
+
+    // ---------------------------------------------------------------- lifecycle
+
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        pSky = program("flat", "sky")
+        pCity = program("flat", "city")
+        pRoad = program("world", "road")
+        pWall = program("world", "wall")
+        pCar = program("flat", "car")
+        pRim = program("rim", "rim")
+        pGlow = program("flat", "glow")
+        pRain = program("flat", "rain")
+        pScrim = program("flat", "scrim")
+        pBlur = program("flat", "blur")
+        pGlass = program("flat", "glass")
+
+        tFar = upload(bitmap("city_far.png"), GL_REPEAT, GL_CLAMP_TO_EDGE)
+        tNear = upload(bitmap("city_near.png"), GL_REPEAT, GL_CLAMP_TO_EDGE)
+        tRoad = upload(bitmap("road.png"), GL_REPEAT, GL_REPEAT)
+        tCar = upload(bitmap("car.webp"), GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
+        tRim = upload(bitmap("rim.png"), GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
+        tRain = upload(bitmap("rain.png"), GL_REPEAT, GL_REPEAT)
+
+        // the GL context is new: every texture and framebuffer name from before is gone
+        small = null
+        skyA = null
+        skyB = null
+        loadingKey = null
+        pendingSky = null
+        val s = wanted ?: SceneState(DayPart.now(), Sky.CLOUDY)
+        skyA = makeSky(s.key, bitmap("sky_${s.key}.webp"))
+        rain = s.rain
+        fog = s.sky.fog
+        mix = 0f
+
+        val quad = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        quad.put(floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)).position(0)
+        val b = IntArray(1)
+        glGenBuffers(1, b, 0)
+        glBindBuffer(GL_ARRAY_BUFFER, b[0])
+        glBufferData(GL_ARRAY_BUFFER, 32, quad, GL_STATIC_DRAW)
+        glEnableVertexAttribArray(0)
+        glVertexAttribPointer(0, 2, GL_FLOAT, false, 0, 0)
+        glDisable(GL_DEPTH_TEST)
+        glDisable(GL_CULL_FACE)
+        lastNs = 0
+    }
+
+    override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
+        surfW = w
+        surfH = h
+        vp = Viewport(w, h)
+        listOfNotNull(small, blurA, blurB).forEach {
+            glDeleteFramebuffers(1, intArrayOf(it.fbo), 0)
+            glDeleteTextures(1, intArrayOf(it.tex), 0)
+        }
+        small = target(w / 4, h / 4)
+        blurA = target(w / 8, h / 8)
+        blurB = target(w / 8, h / 8)
+        lastNs = 0
+    }
+
+    override fun onDrawFrame(gl: GL10?) {
+        val now = System.nanoTime()
+        val raw = if (lastNs == 0L) 0f else (now - lastNs) / 1e9f
+        lastNs = now
+        advance(min(raw, 0.05f))
+        measure(raw)
+
+        val s = small ?: return
+        val a = blurA ?: return
+        val b = blurB ?: return
+        viewU[0] = 2f / vp.dw
+        viewU[1] = -2f / vp.dh
+        viewU[2] = -1f + 2f * vp.offX / vp.dw
+        viewU[3] = 1f - 2f * vp.offY / vp.dh
+
+        // 1. small copy of the scene, blurred, to look through the glass
+        glBindFramebuffer(GL_FRAMEBUFFER, s.fbo)
+        glViewport(0, 0, s.w, s.h)
+        scene()
+        glDisable(GL_BLEND)
+        use(pBlur)
+        glUniform4f(cur.loc("uView"), 2f, -2f, -1f, 1f)
+        f("uRect", 0f, 0f, 1f, 1f)
+        var src = s
+        repeat(3) {
+            for (pass in 0..1) {
+                val dst = if (pass == 0) a else b
+                glBindFramebuffer(GL_FRAMEBUFFER, dst.fbo)
+                glViewport(0, 0, dst.w, dst.h)
+                tex("uTex", 0, src.tex)
+                f("uDir", if (pass == 0) 1f / dst.w else 0f, if (pass == 0) 0f else 1f / dst.h)
+                draw()
+                src = dst
+            }
+        }
+
+        // 2. the real thing
+        glBindFramebuffer(GL_FRAMEBUFFER, 0)
+        glViewport(0, 0, surfW, surfH)
+        scene()
+
+        // 3. glass
+        over()
+        use(pGlass)
+        tex("uTex", 0, b.tex)
+        if (glass > 0.01f) {
+            f("uTint", 0.13f, 0.15f, 0.21f, 0.30f)
+            f("uAlpha", glass)
+            for (p in panels) pane(p.x, p.y, p.w, p.h, p.radius, p.press)
+        }
+        if (sheet > 0.01f) {
+            f("uTint", 0.07f, 0.09f, 0.14f, 0.55f)
+            f("uAlpha", sheet)
+            val m = 60f
+            pane(-vp.offX - m, -vp.offY - m, vp.dw + 2 * m, vp.dh + 2 * m, 20f, 0f)
+        }
+    }
+
+    private fun pane(x: Float, y: Float, w: Float, h: Float, r: Float, press: Float) {
+        f("uRect", x, y, w, h)
+        f("uScreen", (x + vp.offX) / vp.dw, 1f - (y + vp.offY) / vp.dh, w / vp.dw, -h / vp.dh)
+        f("uHalf", w / 2 / r, h / 2 / r)
+        f("uPx", vp.dw / surfW / r)
+        f("uPress", press)
+        draw()
+    }
+
+    // ---------------------------------------------------------------- simulation
+
+    private fun advance(dt: Float) {
+        val ease = 1f - exp(-dt / 0.9f)
+        speed += (targetSpeed - speed) * ease
+        if (targetSpeed == 0f && speed < 0.05f) speed = 0f
+        val step = (speed * dt).toDouble()
+        dist = (dist + step) % 24.0
+        angle = (angle + step / WHEEL_RADIUS) % (2 * PI)
+        clock += dt
+        panSky = (panSky + step * 2e-5) % 1.0
+        panFar = (panFar + step * 2.5e-4) % 1.0
+        panNear = (panNear + step * 9e-4) % 1.0
+
+        val fade = dt / 0.28f
+        glass += (glassTarget - glass).coerceIn(-fade, fade)
+        sheet += (sheetTarget - sheet).coerceIn(-fade, fade)
+
+        // cross-fade to the requested sky; it is decoded off the GL thread
+        val want = wanted
+        if (want != null) {
+            pendingSky?.let { (k, bmp) ->
+                pendingSky = null
+                loadingKey = null
+                if (skyB == null && k == want.key && k != skyA?.key) {
+                    skyB = makeSky(k, bmp)
+                    mix = 0f
+                } else {
+                    bmp.recycle()
+                }
+            }
+            if (skyB == null && skyA?.key != want.key && loadingKey == null) {
+                loadingKey = want.key
+                val k = want.key
+                loader.execute { pendingSky = k to bitmap("sky_$k.webp") }
+            }
+            val drift = dt / 5f
+            rain += (want.rain - rain).coerceIn(-drift, drift)
+            fog += (want.sky.fog - fog).coerceIn(-drift, drift)
+            thunder = want.sky.thunder
+        }
+        skyB?.let { b ->
+            mix += dt / 5f
+            if (mix >= 1f) {
+                glDeleteTextures(1, intArrayOf(skyA!!.id), 0)
+                skyA = b
+                skyB = null
+                mix = 0f
+            }
+        }
+        val la = skyA!!.look
+        val lb = (skyB ?: skyA!!).look
+        val m = mix * mix * (3 - 2 * mix)
+        for (i in look.indices) look[i] = la[i] + (lb[i] - la[i]) * m
+
+        flash = max(0f, flash - dt * 3.2f)
+        if (thunder && clock > nextFlash) {
+            flash = Random.nextDouble(0.5, 1.0).toFloat()
+            nextFlash = clock + if (Random.nextFloat() < 0.4f) 0.18 else Random.nextDouble(5.0, 14.0)
+        }
+
+        val busy = speed > 0f || targetSpeed > 0f || rain > 0f || flash > 0f || thunder || skyB != null || loadingKey != null ||
+            (want != null && (skyA?.key != want.key || rain != want.rain || fog != want.sky.fog)) ||
+            glass != glassTarget || sheet != sheetTarget
+        if (busy != animating) {
+            animating = busy
+            if (!busy) lastNs = 0
+            onNeedsFrames(busy)
+        }
+    }
+
+    private fun measure(raw: Float) {
+        if (raw <= 0f || raw > 0.4f) return
+        frames++
+        frameTime += raw
+        if (frames >= 120) {
+            onSlow?.invoke(frameTime / frames)
+            frames = 0
+            frameTime = 0f
+        }
+    }
+
+    // ---------------------------------------------------------------- drawing
+
+    private fun scene() {
+        val a = skyA!!
+        val b = skyB ?: a
+        val m = if (skyB == null) 0f else mix * mix * (3 - 2 * mix)
+        val x0 = -vp.offX
+        val step = speed / 60f
+        val lamp = look[LAMP]
+
+        glDisable(GL_BLEND)
+        use(pSky)
+        f("uRect", x0, -vp.offY, vp.dw, 297f + vp.offY + 16f)
+        tex("uSkyA", 0, a.id)
+        tex("uSkyB", 1, b.id)
+        f("uMix", m)
+        f("uPan", panSky.toFloat())
+        f("uSpan", vp.dw / 1827f)
+        rgb("uHaze", HAZE)
+        f("uFog", fog)
+        f("uFlash", flash)
+        draw()
+
+        over()
+        use(pCity)
+        rgb("uHaze", HAZE)
+        rgb("uTint", CITY)
+        f("uLights", look[LIGHTS])
+        f("uSpan", vp.dw / 1800f)
+        f("uClear", look[CLEAR] * (1 - fog * 0.85f))
+        f("uRect", x0, 130f, vp.dw, 170f)
+        f("uPan", panFar.toFloat())
+        tex("uTex", 0, tFar)
+        draw()
+        f("uClear", min(1f, look[CLEAR] * 1.35f) * (1 - fog * 0.7f))
+        f("uRect", x0, 178f, vp.dw, 134f)
+        f("uPan", panNear.toFloat())
+        tex("uTex", 0, tNear)
+        draw()
+        glDisable(GL_BLEND)
+
+        val d = dist.toFloat()
+        use(pRoad)
+        f("uDist", d)
+        tex("uTex", 0, tRoad)
+        tex("uSkyA", 1, a.id)
+        tex("uSkyB", 2, b.id)
+        f("uMix", m)
+        f("uPan", panSky.toFloat())
+        rgb("uHaze", HAZE)
+        rgb("uTint", ROAD)
+        f("uFog", fog)
+        f("uWet", min(1f, rain * 1.2f))
+        f("uShadow", look[SHADOW])
+        f("uLamp", lamp)
+        f("uSmear", min(1f, speed / 7f))
+        f("uStep", step)
+        f("uFlash", flash)
+        f("uOrg", -14f, -9f, 0f)
+        f("uAxA", 214f, 0f, 0f)
+        f("uAxB", 0f, 18f, 0f)
+        draw()
+
+        use(pWall)
+        f("uDist", d)
+        tex("uTex", 0, tRoad)
+        rgb("uHaze", HAZE)
+        rgb("uTint", ROAD, 1.15f)
+        f("uFog", fog)
+        f("uLamp", lamp)
+        f("uStep", step)
+        f("uAxA", 214f, 0f, 0f)
+        wall(1f, 9f, 0.18f, 1.2f, 0f)
+        wall(0f, 9f, 0f, 0f, 0.18f)
+        wall(2f, 10.2f, 0.18f, 0f, 0.80f)
+        f("uKind", 3f)
+        f("uAxA", 0.16f, 0f, 0f)
+        f("uAxB", 0f, 0f, 9f)
+        for (k in -1..7) {
+            f("uOrg", -12f + 24f * k + d, 10.4f, 0f)
+            draw()
+        }
+
+        over()
+        use(pCar)
+        f("uRect", CAR_X, CAR_Y, 900f, 559.5f)
+        tex("uTex", 0, tCar)
+        rgb("uTint", CAR)
+        rgb("uLift", LIFT)
+        f("uSat", look[SAT])
+        f("uFlash", flash)
+        draw()
+
+        // Wheels: real rolling angle. Past a few km/h the eight spokes would strobe on a 60 Hz screen,
+        // so blend towards pre-blurred copies the way a camera shutter would.
+        use(pRim)
+        tex("uTex", 0, tRim)
+        val g = min(45f, step / WHEEL_RADIUS.toFloat() * 57.3f * 0.75f)
+        val i = if (g > BLUR[2]) 2 else if (g > BLUR[1]) 1 else 0
+        f("uCellA", i.toFloat())
+        f("uCellB", i + 1f)
+        f("uMix", (g - BLUR[i]) / (BLUR[i + 1] - BLUR[i]))
+        f("uRot", cos(angle).toFloat(), sin(angle).toFloat())
+        rim(1050f, 848f, 77.4f, 144.9f, 0f, 1f)
+        rim(1671.5f, 696f, 35.5f, 102.5f, 0.03f, 0.86f)
+
+        glBlendFunc(GL_ONE, GL_ONE)
+        use(pGlow)
+        glow(810f, 497f, 150f, 1f, 0.95f, 0.84f, lamp)
+        glow(145f, 490f, 95f, 1f, 0.95f, 0.84f, lamp * 0.8f)
+        glow(478f, 832f, 30f, 0.9f, 0.96f, 1f, 0.25f + 0.5f * lamp)
+        glow(210f, 798f, 26f, 0.9f, 0.96f, 1f, 0.25f + 0.5f * lamp)
+
+        over()
+        if (rain > 0.01f) {
+            use(pRain)
+            f("uRect", x0, -vp.offY, vp.dw, vp.dh)
+            tex("uTex", 0, tRain)
+            f("uAspect", vp.dw / vp.dh)
+            f("uAmount", min(1f, rain * 1.1f))
+            f("uSlant", 0.06f + min(speed, 30f) * 0.012f)
+            f("uFallA", 0f, (clock * 1.9 % 1.0).toFloat())
+            f("uFallB", 0.37f, (clock * 2.6 % 1.0).toFloat())
+            f("uColor", 0.35f + 0.65f * look[HAZE], 0.35f + 0.65f * look[HAZE + 1], 0.35f + 0.65f * look[HAZE + 2])
+            draw()
+        }
+        use(pScrim)
+        f("uRect", x0, -vp.offY, vp.dw, vp.dh)
+        f("uDark", look[SCRIM])
+        f("uRail", RAIL_W - vp.offX)
+        draw()
+    }
+
+    private fun wall(kind: Float, t: Float, h: Float, dt: Float, dh: Float) {
+        f("uKind", kind)
+        f("uOrg", -14f, t, h)
+        f("uAxB", 0f, dt, dh)
+        draw()
+    }
+
+    /** Wheel ellipse in car-photo pixels. */
+    private fun rim(x: Float, y: Float, a: Float, b: Float, tilt: Float, dim: Float) {
+        val c = cos(tilt) * CAR_K
+        val s = sin(tilt) * CAR_K
+        rgb("uTint", CAR, dim)
+        f("uCentre", CAR_X + x * CAR_K, CAR_Y + y * CAR_K)
+        f("uMat", a * c, a * s, -b * s, b * c)
+        draw()
+    }
+
+    private fun glow(x: Float, y: Float, r: Float, cr: Float, cg: Float, cb: Float, k: Float) {
+        if (k < 0.01f) return
+        f("uRect", CAR_X + x * CAR_K - r, CAR_Y + y * CAR_K - r, 2 * r, 2 * r)
+        f("uColor", cr * k, cg * k, cb * k)
+        draw()
+    }
+
+    // ---------------------------------------------------------------- GL helpers
+
+    private fun use(p: Program) {
+        cur = p
+        glUseProgram(p.id)
+        glUniform4fv(p.loc("uView"), 1, viewU, 0)
+    }
+
+    private fun over() {
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
+    }
+
+    private fun draw() = glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
+    private fun f(n: String, a: Float) = glUniform1f(cur.loc(n), a)
+    private fun f(n: String, a: Float, b: Float) = glUniform2f(cur.loc(n), a, b)
+    private fun f(n: String, a: Float, b: Float, c: Float) = glUniform3f(cur.loc(n), a, b, c)
+    private fun f(n: String, a: Float, b: Float, c: Float, d: Float) = glUniform4f(cur.loc(n), a, b, c, d)
+    private fun rgb(n: String, i: Int, k: Float = 1f) = f(n, look[i] * k, look[i + 1] * k, look[i + 2] * k)
+
+    private fun tex(n: String, unit: Int, id: Int) {
+        glActiveTexture(GL_TEXTURE0 + unit)
+        glBindTexture(GL_TEXTURE_2D, id)
+        glUniform1i(cur.loc(n), unit)
+    }
+
+    private fun text(path: String) = context.assets.open(path).bufferedReader().use { it.readText() }
+
+    private fun bitmap(name: String): Bitmap = context.assets.open("tex/$name").use {
+        BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inScaled = false })
+    } ?: error("Cannot decode $name")
+
+    private fun makeSky(key: String, bmp: Bitmap) =
+        SkyTex(key, upload(bmp, GL_REPEAT, GL_CLAMP_TO_EDGE), looks.getValue(key))
+
+    private fun upload(bmp: Bitmap, wrapS: Int, wrapT: Int): Int {
+        val id = IntArray(1)
+        glGenTextures(1, id, 0)
+        glActiveTexture(GL_TEXTURE0)
+        glBindTexture(GL_TEXTURE_2D, id[0])
+        GLUtils.texImage2D(GL_TEXTURE_2D, 0, bmp, 0)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrapS)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrapT)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
+        glGenerateMipmap(GL_TEXTURE_2D)
+        if ("GL_EXT_texture_filter_anisotropic" in (glGetString(GL_EXTENSIONS) ?: "")) {
+            glTexParameterf(GL_TEXTURE_2D, 0x84FE, 4f)
+        }
+        bmp.recycle()
+        return id[0]
+    }
+
+    private fun target(w: Int, h: Int): Target {
+        val t = IntArray(1)
+        val fb = IntArray(1)
+        glGenTextures(1, t, 0)
+        glBindTexture(GL_TEXTURE_2D, t[0])
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, max(1, w), max(1, h), 0, GL_RGBA, GL_UNSIGNED_BYTE, null)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+        glGenFramebuffers(1, fb, 0)
+        glBindFramebuffer(GL_FRAMEBUFFER, fb[0])
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t[0], 0)
+        glBindFramebuffer(GL_FRAMEBUFFER, 0)
+        return Target(fb[0], t[0], max(1, w), max(1, h))
+    }
+
+    private fun program(vert: String, frag: String): Program {
+        val id = glCreateProgram()
+        for ((type, name) in listOf(GL_VERTEX_SHADER to "$vert.vert", GL_FRAGMENT_SHADER to "$frag.frag")) {
+            val s = glCreateShader(type)
+            glShaderSource(s, text("shaders/$name"))
+            glCompileShader(s)
+            val ok = IntArray(1)
+            glGetShaderiv(s, GL_COMPILE_STATUS, ok, 0)
+            if (ok[0] == 0) Log.e(TAG, "$name: ${glGetShaderInfoLog(s)}")
+            glAttachShader(id, s)
+            glDeleteShader(s)
+        }
+        glBindAttribLocation(id, 0, "aPos")
+        glLinkProgram(id)
+        val ok = IntArray(1)
+        glGetProgramiv(id, GL_LINK_STATUS, ok, 0)
+        if (ok[0] == 0) Log.e(TAG, "$vert+$frag: ${glGetProgramInfoLog(id)}")
+        return Program(id)
+    }
+
+    companion object {
+        const val RAIL_W = 148f
+        private const val TAG = "Scene"
+        private const val WHEEL_RADIUS = 0.2915   // 175/65 R14
+        private const val CAR_X = 722f
+        private const val CAR_Y = 128f
+        private const val CAR_K = 0.5f
+        private val BLUR = floatArrayOf(0f, 10f, 24f, 45f)
+
+        // field offsets in looks.json
+        private const val HAZE = 0
+        private const val CITY = 3
+        private const val CLEAR = 6
+        private const val LIGHTS = 7
+        private const val ROAD = 8
+        private const val CAR = 11
+        private const val LIFT = 14
+        private const val SAT = 17
+        private const val SHADOW = 18
+        private const val LAMP = 19
+        private const val SCRIM = 20
+        private const val FIELDS = 21
+    }
+}

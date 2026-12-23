@@ -1,0 +1,12 @@
+<resources>
+    <style name="Theme.CarLauncher" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/backdrop</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowTranslucentNavigation">true</item>
+        <item name="android:windowTranslucentStatus">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+    <color name="backdrop">#141A28</color>
+    <color name="accent">#35B4FF</color>
+    <color name="icon_bg">#E65A1E</color>
+</resources>

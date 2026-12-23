@@ -1,0 +1,103 @@
+package com.ekatama.carlauncher
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class LogicTest {
+    @Test
+    fun `backdrop follows the clock and wraps past midnight`() {
+        assertEquals(DayPart.MALAM, DayPart.at(0f))
+        assertEquals(DayPart.MALAM, DayPart.at(4.99f))
+        assertEquals(DayPart.PAGI, DayPart.at(5f))
+        assertEquals(DayPart.SIANG, DayPart.at(10f))
+        assertEquals(DayPart.SIANG, DayPart.at(15.4f))
+        assertEquals(DayPart.SORE, DayPart.at(17.7f))
+        assertEquals(DayPart.MALAM, DayPart.at(18.25f))
+        assertEquals(DayPart.MALAM, DayPart.at(23.99f))
+    }
+
+    @Test
+    fun `weather codes map to skies`() {
+        val expected = mapOf(0 to Sky.CLEAR, 1 to Sky.CLEAR, 2 to Sky.CLOUDY, 3 to Sky.OVERCAST, 45 to Sky.FOG, 61 to Sky.RAIN, 82 to Sky.RAIN, 95 to Sky.STORM, 99 to Sky.STORM)
+        for ((code, sky) in expected) assertEquals("code $code", sky, Sky.fromWmo(code))
+        // it rains on screen exactly when the code says so
+        for (code in listOf(0, 1, 2, 3, 45, 48)) assertEquals(0f, Sky.rainAmount(code))
+        for (code in listOf(51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99)) {
+            assertTrue("code $code", Sky.rainAmount(code) > 0f)
+        }
+    }
+
+    @Test
+    fun `parses an Open-Meteo reply`() {
+        val w = Weather.parse("""{"latitude":-6.25,"current":{"time":"2026-12-23T17:30","interval":900,"temperature_2m":28.6,"weather_code":63}}""")
+        assertEquals(Sky.RAIN, w.sky)
+        assertEquals(28.6f, w.temperature, 0.01f)
+    }
+
+    private val metre = 1 / 111_195.0   // degrees of latitude
+
+    @Test
+    fun `speed filter trusts the receiver and bridges fixes without speed`() {
+        val f = SpeedFilter()
+        assertEquals(16.7f, f.next(1_000, 0.0, 0.0, 16.7f, 5f), 0f)
+        assertEquals(16.7f, f.next(1_600, 0.0, 0.0, null, 5f), 0f)
+        assertEquals(16.7f, f.next(2_600, 0.0, 0.0, null, 5f), 0f)
+        assertEquals(0f, f.next(3_000, 0.0, 0.0, 0.4f, 5f), 0f)
+    }
+
+    @Test
+    fun `speed filter measures distance when the chip has no speed`() {
+        val f = SpeedFilter()
+        assertEquals(0f, f.next(1_000, 500 * metre, 0.0, null, 5f), 0f)    // first fix: nothing to compare with
+        assertEquals(0f, f.next(2_000, 501.5 * metre, 0.0, null, 8f), 0f)  // wander
+        assertEquals(12f, f.next(3_000, 513.5 * metre, 0.0, null, 8f), 0.05f)
+        assertEquals(12f, f.next(3_400, 513.5 * metre, 0.0, null, 8f), 0.05f) // repeated position, too soon to judge
+        assertEquals(12f, f.next(4_000, 525.5 * metre, 0.0, null, 8f), 0.05f)
+        assertEquals(0f, f.next(5_000, 9_000 * metre, 0.0, null, 8f), 0f)  // GPS jump
+    }
+
+    @Test
+    fun `every state has a look and a sky picture`() {
+        val looks = JSONObject(File("src/main/assets/looks.json").readText())
+        val fields = looks.getJSONArray("fields").length()
+        assertEquals(21, fields)
+        for (p in DayPart.entries) for (s in Sky.entries) {
+            val key = SceneState(p, s).key
+            assertEquals(key, fields, looks.getJSONArray(key).length())
+            assertTrue(key, File("src/main/assets/tex/sky_$key.webp").exists())
+        }
+    }
+
+    @Test
+    fun `car stays fully on screen on common head units`() {
+        for ((w, h) in listOf(800 to 480, 1024 to 600, 1280 to 720, 1280 to 800, 1920 to 720, 1920 to 1080, 2000 to 1200)) {
+            val v = Viewport(w, h)
+            assertTrue(v.offX >= -0.01f && v.offY >= -0.01f)
+            assertTrue("$w x $h", (1592 + v.offX) * v.scale <= w && (655 + v.offY) * v.scale <= h)
+        }
+    }
+
+    @Test
+    fun `card follows whatever started playing last`() {
+        class P(val playing: Boolean, val titled: Boolean = true)
+        fun choose(all: List<P>, current: P? = null, started: P? = null) = choosePlayer(all, current, started, { it.playing }, { it.titled })
+
+        val youtube = P(true)
+        val bluetooth = P(true)
+        val nameless = P(true, titled = false)
+        val paused = P(false)
+        val idle = P(false, titled = false)
+        assertEquals(bluetooth, choose(listOf(youtube, bluetooth), current = youtube, started = bluetooth))
+        assertEquals(bluetooth, choose(listOf(youtube, bluetooth), current = bluetooth))
+        assertEquals(youtube, choose(listOf(paused, nameless, youtube), current = paused))
+        // Bluetooth without track info is still better than a paused song
+        assertEquals(nameless, choose(listOf(paused, nameless), current = paused))
+        assertEquals(paused, choose(listOf(idle, paused)))
+        assertEquals(null, choose(listOf(idle), current = idle))
+        // a session that is gone does not stay on the card
+        assertEquals(paused, choose(listOf(paused), current = youtube))
+    }
+}
