@@ -48,6 +48,9 @@
     <string name="hide">Sembunyi</string>
     <string name="a_launcher">Jadikan launcher utama</string>
     <string name="a_music">Izin kontrol musik</string>
+    <string name="a_nav">Kartu navigasi CarPlay</string>
+    <string name="nav_ask">Izinkan supaya arah belok dari CarPlay tampil di beranda</string>
+    <string name="nav_adb">Head unit ini tidak punya layar izinnya. Jalankan perintah ini sekali lewat ADB, lalu aktifkan lagi dari Pengaturan:\n\nadb shell appwidget grantbind --package %1$s --user 0</string>
     <string name="a_location">Izin lokasi (GPS)</string>
     <string name="a_system">Pengaturan Android</string>
     <string name="on">Aktif</string>

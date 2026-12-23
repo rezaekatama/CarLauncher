@@ -3,6 +3,7 @@ package com.ekatama.carlauncher
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -53,6 +54,7 @@ class MainActivity : Activity() {
     private lateinit var tracker: DriveTracker
     private lateinit var weatherRepo: WeatherRepository
     private lateinit var media: MediaHub
+    private lateinit var nav: NavHub
     private lateinit var statusMonitor: StatusMonitor
     private val io = Executors.newSingleThreadExecutor()
 
@@ -62,6 +64,8 @@ class MainActivity : Activity() {
     private var weather: Weather? = null
     private var gpsSpeed = 0f
     private var playing: NowPlaying? = null
+    private var route: NavInfo? = null
+    private var askingLocation = false
     private var status = Status()
     private var sheetOpen = false
     private var page = 0
@@ -82,6 +86,15 @@ class MainActivity : Activity() {
     private lateinit var equalizer: EqualizerView
     private lateinit var playButton: ImageView
     private lateinit var dock: DockPager
+    private lateinit var dateRow: View
+    private lateinit var navCard: FrameLayout
+    private lateinit var navArrow: ImageView
+    private lateinit var navDistance: TextView
+    private lateinit var navRoad: TextView
+    private lateinit var navEta: TextView
+    private lateinit var navPanel: GlassPanel
+    private var panels: List<GlassPanel> = emptyList()
+    private var dateUp = 0f
 
     private val timeReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = showTime()
@@ -90,6 +103,7 @@ class MainActivity : Activity() {
         override fun onReceive(c: Context, i: Intent) {
             apps = null
             loadApps()
+            nav.refresh()
             if (built) fillDock()
         }
     }
@@ -108,6 +122,12 @@ class MainActivity : Activity() {
         media = MediaHub(this) {
             playing = it
             showMedia()
+        }
+        nav = NavHub(this, prefs) {
+            if (it != route) {
+                route = it
+                showRoute()
+            }
         }
         statusMonitor = StatusMonitor(this) {
             status = it
@@ -162,6 +182,7 @@ class MainActivity : Activity() {
         weatherRepo.start()
         tracker.start()
         media.start()
+        nav.start()
         applyMotion()
         if (built) showTime()
     }
@@ -173,9 +194,12 @@ class MainActivity : Activity() {
         // permissions may have been granted in the system settings meanwhile
         tracker.start()
         if (playing == null) media.start()
+        // not before the scene has been drawn: the question would sit on a black screen
+        root.postDelayed(offerNavigation, 1500)
     }
 
     override fun onPause() {
+        root.removeCallbacks(offerNavigation)
         scene.onPause()
         super.onPause()
     }
@@ -186,6 +210,7 @@ class MainActivity : Activity() {
         weatherRepo.stop()
         tracker.stop()
         media.stop()
+        nav.stop()
         super.onStop()
     }
 
@@ -209,7 +234,17 @@ class MainActivity : Activity() {
         if (hasFocus) hideBars()
     }
 
-    override fun onRequestPermissionsResult(code: Int, names: Array<out String>, results: IntArray) = tracker.start()
+    override fun onRequestPermissionsResult(code: Int, names: Array<out String>, results: IntArray) {
+        askingLocation = false
+        tracker.start()
+    }
+
+    /** The answer to [NavHub.link]. */
+    @Deprecated("Fine without a support library")
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        nav.refresh()
+        if (nav.linked) closeSheet()
+    }
 
     @Suppress("DEPRECATION")
     private fun hideBars() {
@@ -218,9 +253,29 @@ class MainActivity : Activity() {
             View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
     }
 
-    private fun askLocation() = requestPermissions(
-        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 1,
-    )
+    private fun askLocation() {
+        askingLocation = true
+        requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 1)
+    }
+
+    /** Asks once by itself as soon as CarLink is there; afterwards it is up to the settings. */
+    private val offerNavigation = Runnable {
+        if (askingLocation || nav.linked || prefs.getBoolean("asked_nav", false) || !nav.available) return@Runnable
+        prefs.edit().putBoolean("asked_nav", true).apply()
+        linkNavigation()
+    }
+
+    private fun linkNavigation() {
+        when (nav.link()) {
+            NavHub.Link.ASKING -> toast(R.string.nav_ask)
+            NavHub.Link.NO_CONSENT_SCREEN -> AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle(R.string.a_nav)
+                .setMessage(getString(R.string.nav_adb, packageName))
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            else -> Unit
+        }
+    }
 
     private fun loadApps() = io.execute {
         val list = catalog.load()
@@ -263,6 +318,7 @@ class MainActivity : Activity() {
         row.addView(weatherIcon, LinearLayout.LayoutParams(px(40f), px(40f)).apply { leftMargin = px(30f); rightMargin = px(10f) })
         row.addView(weatherText)
         ui.addView(row, box(226f, 262f + lift, 700f, 54f))
+        dateRow = row
 
         // status row
         val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END }
@@ -304,6 +360,33 @@ class MainActivity : Activity() {
         ui.addView(playButton, box(395f, my + 143f, 100f, 100f))
         ui.addView(button(R.drawable.ic_next, R.string.next, 20f, media::next), box(534f, my + 148f, 90f, 90f))
 
+        // next turn from CarPlay; takes the place of the big clock while there is a route
+        val ny = my - 20f - 210f
+        navPanel = GlassPanel(170f - vp.offX, ny - vp.offY, 510f, 210f, 40f)
+        navCard = FrameLayout(this)
+        navArrow = ImageView(this).apply {
+            background = tile(28f, 0xFF1E88E5.toInt())
+            val p = px(20f)
+            setPadding(p, p, p, p)
+        }
+        navDistance = label(60f).ellipsized()
+        navRoad = label(29f).apply {
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        navEta = label(24f, alpha = 0.72f).ellipsized()
+        navCard.addView(navArrow, box(27f, 35f, 140f, 140f))
+        val texts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(navDistance)
+            addView(navRoad, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(4f) })
+            addView(navEta, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(8f) })
+        }
+        navCard.addView(texts, box(193f, 0f, 300f, 210f))
+        ui.addView(tappable(navCard, navPanel, title = null, click = ::openNavigation), box(170f, ny, 510f, 210f))
+        dateUp = ny - 66f - (262f + lift)
+
         // dock
         val dy = top + 664f
         val dw = vp.dw - 180f - 90f
@@ -320,12 +403,11 @@ class MainActivity : Activity() {
         dockTile = tile
         fillDock()
 
-        scene.update {
-            this.panels = panels
-            glassTarget = 1f
-        }
+        this.panels = panels
+        scene.update { glassTarget = 1f }
         showTime()
         showMedia()
+        showRoute()
         showStatus()
         showSpeed()
     }
@@ -395,6 +477,10 @@ class MainActivity : Activity() {
     private fun openMusic() {
         if (playing == null && !media.allowed) return openMediaAccess()
         if (!media.open()) openSlot(2)
+    }
+
+    private fun openNavigation() {
+        if (!nav.open()) toast(R.string.cannot_open)
     }
 
     private fun openMediaAccess() {
@@ -482,6 +568,21 @@ class MainActivity : Activity() {
         source.setImageDrawable(p?.sourceIcon)
         equalizer.playing = p?.playing == true
         playButton.setImageResource(if (p?.playing == true) R.drawable.ic_pause else R.drawable.ic_play)
+    }
+
+    private fun showRoute() {
+        if (!built) return
+        val r = route
+        scene.update { this.panels = if (r == null) this@MainActivity.panels else this@MainActivity.panels + navPanel }
+        navCard.visibility = if (r == null) View.GONE else View.VISIBLE
+        clock.visibility = if (r == null) View.VISIBLE else View.INVISIBLE
+        dateRow.translationY = if (r == null) 0f else dateUp * vp.scale
+        if (r == null) return
+        navArrow.setImageDrawable(r.arrow?.newDrawable(resources))
+        navDistance.text = r.distance
+        navRoad.text = r.road
+        navEta.text = r.eta
+        navEta.visibility = if (r.eta.isEmpty()) View.GONE else View.VISIBLE
     }
 
     // ---------------------------------------------------------------- sheets
@@ -619,6 +720,10 @@ class MainActivity : Activity() {
             if (!catalog.start(Intent(Settings.ACTION_HOME_SETTINGS))) catalog.start(Intent(Settings.ACTION_SETTINGS))
         }
         access(R.string.a_music, media.allowed, ::openMediaAccess)
+        if (nav.available) access(R.string.a_nav, nav.linked) {
+            if (nav.linked) nav.unlink() else linkNavigation()
+            refresh()
+        }
         access(R.string.a_location, tracker.allowed) {
             if (!tracker.allowed && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) && prefs.getBoolean("asked_twice", false)) {
                 catalog.start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))

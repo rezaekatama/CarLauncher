@@ -100,4 +100,10 @@ class LogicTest {
         // a session that is gone does not stay on the card
         assertEquals(paused, choose(listOf(paused), current = youtube))
     }
+
+    @Test
+    fun `navigation card needs a distance`() {
+        for (d in listOf("350 m", "1.2 km", "0 m", "٣٥٠ م")) assertTrue(d, isRoute(d))
+        for (d in listOf("CarPlay", "DiPlay", "", null)) assertTrue("$d", !isRoute(d))
+    }
 }

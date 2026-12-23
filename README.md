@@ -8,6 +8,7 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 - **Roda berputar dan jalan bergerak** sesuai kecepatan GPS, dan berhenti saat mobil berhenti.
 - **Pantulan di bodi mobil ikut bergerak**: langit dan gedung di siang hari, lampu jalan di malam hari.
 - **Kartu musik** menampilkan apa pun yang sedang diputar: Bluetooth, YouTube, YouTube Music, Spotify, dan lainnya.
+- **Kartu navigasi CarPlay**: arah belok, jarak, nama jalan, dan waktu tiba dari CarLink, tampil selama ada rute.
 - **18 pintasan** di 3 halaman, daftar aplikasi, status sinyal, Wi-Fi, Bluetooth, dan km/jam.
 
 ## Pasang
@@ -17,6 +18,8 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 3. Izinkan **Lokasi**. Ini dipakai untuk kecepatan dan cuaca.
 4. Ketuk kartu musik, lalu aktifkan **Kontrol musik Ayla Launcher** (akses notifikasi). Tanpa izin ini, Android tidak
    memberi tahu lagu yang sedang diputar.
+5. Kalau memakai [CarLink](https://github.com/F-e-n-y-x/CarLink), launcher meminta izin sekali untuk menampilkan kartu
+   navigasi. Pilih **Buat** (Create).
 
 Kalau head unit tidak punya layar izin akses notifikasi, izinnya bisa diberikan lewat ADB:
 
@@ -26,6 +29,12 @@ adb shell cmd notification allow_listener com.ekatama.carlauncher/com.ekatama.ca
 
 # Android 6 sampai 8.0 (mengganti seluruh daftar; aplikasi lain yang sudah ada digabung dengan tanda ":")
 adb shell settings put secure enabled_notification_listeners com.ekatama.carlauncher/com.ekatama.carlauncher.MediaAccessService
+```
+
+Kalau layar izin untuk kartu navigasi yang tidak ada, jalankan ini, lalu aktifkan **Kartu navigasi CarPlay** di Pengaturan:
+
+```
+adb shell appwidget grantbind --package com.ekatama.carlauncher --user 0
 ```
 
 ## Pakai
@@ -39,6 +48,12 @@ adb shell settings put secure enabled_notification_listeners com.ekatama.carlaun
 Judul dan sampul datang dari aplikasi pemutarnya. Aplikasi radio atau Bluetooth bawaan sebagian head unit tidak
 membagikannya ke Android. Di Android 8 ke atas kartu tetap menampilkan "Sedang diputar" selama suaranya lewat Android;
 radio analog yang langsung ke amplifier tidak terdeteksi.
+
+### Batasan kartu navigasi
+
+Isinya dibaca dari widget "CarPlay navigation" milik CarLink (atau DiPlay), jadi hanya muncul saat aplikasi peta di iPhone
+mengirim arah belok ke mobil. Apple Maps melakukannya; aplikasi lain tergantung pembuatnya. Peta bergeraknya tidak ikut
+tampil: CarLink mematikannya untuk mobil selain BYD. Ketuk kartu untuk membuka CarPlay.
 
 ## Bangun sendiri
 
