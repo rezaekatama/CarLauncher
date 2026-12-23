@@ -93,6 +93,8 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private var tRoad = 0
     private var tCar = 0
     private var tRim = 0
+    private var tGloss = 0
+    private var tEnv = 0
     private var tRain = 0
     private var skyA: SkyTex? = null
     private var skyB: SkyTex? = null
@@ -113,6 +115,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private var panSky = 0.0
     private var panFar = 0.0
     private var panNear = 0.0
+    private var panShine = 0.0
     private var lastNs = 0L
     private var mix = 0f
     private var rain = 0f
@@ -159,6 +162,8 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         tRoad = upload(bitmap("road.png"), GL_REPEAT, GL_REPEAT)
         tCar = upload(bitmap("car.webp"), GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
         tRim = upload(bitmap("rim.png"), GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
+        tGloss = upload(bitmap("gloss.png"), GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE, mip = false)
+        tEnv = upload(bitmap("env.png"), GL_REPEAT, GL_CLAMP_TO_EDGE, mip = false)
         tRain = upload(bitmap("rain.png"), GL_REPEAT, GL_REPEAT)
 
         // the GL context is new: every texture and framebuffer name from before is gone
@@ -280,6 +285,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         panSky = (panSky + step * 2e-5) % 1.0
         panFar = (panFar + step * 2.5e-4) % 1.0
         panNear = (panNear + step * 9e-4) % 1.0
+        panShine = (panShine + step / SHINE_M) % 1.0
 
         val fade = dt / 0.28f
         glass += (glassTarget - glass).coerceIn(-fade, fade)
@@ -440,6 +446,12 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         rgb("uLift", LIFT)
         f("uSat", look[SAT])
         f("uFlash", flash)
+        tex("uGloss", 1, tGloss)
+        tex("uEnv", 2, tEnv)
+        // one street light every 24 m, in step with the posts
+        f("uShine", panShine.toFloat(), d / 24f)
+        rgb("uHaze", HAZE)
+        f("uLamp", lamp)
         draw()
 
         // Wheels: real rolling angle. Past a few km/h the eight spokes would strobe on a 60 Hz screen,
@@ -541,7 +553,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private fun makeSky(key: String, bmp: Bitmap) =
         SkyTex(key, upload(bmp, GL_REPEAT, GL_CLAMP_TO_EDGE), looks.getValue(key))
 
-    private fun upload(bmp: Bitmap, wrapS: Int, wrapT: Int): Int {
+    private fun upload(bmp: Bitmap, wrapS: Int, wrapT: Int, mip: Boolean = true): Int {
         val id = IntArray(1)
         glGenTextures(1, id, 0)
         glActiveTexture(GL_TEXTURE0)
@@ -550,9 +562,9 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrapS)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrapT)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
-        glGenerateMipmap(GL_TEXTURE_2D)
-        if ("GL_EXT_texture_filter_anisotropic" in (glGetString(GL_EXTENSIONS) ?: "")) {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, if (mip) GL_LINEAR_MIPMAP_LINEAR else GL_LINEAR)
+        if (mip) glGenerateMipmap(GL_TEXTURE_2D)
+        if (mip && "GL_EXT_texture_filter_anisotropic" in (glGetString(GL_EXTENSIONS) ?: "")) {
             glTexParameterf(GL_TEXTURE_2D, 0x84FE, 4f)
         }
         bmp.recycle()
@@ -599,6 +611,8 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     companion object {
         const val RAIL_W = 148f
         private const val TAG = "Scene"
+        /** Metres until the mirrored surroundings repeat. Longer than life, so they glide instead of flicker. */
+        const val SHINE_M = 60.0
         private const val WHEEL_RADIUS = 0.2915   // 175/65 R14
         private const val CAR_X = 722f
         private const val CAR_Y = 128f

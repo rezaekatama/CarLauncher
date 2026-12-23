@@ -6,6 +6,7 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 - **Latar mengikuti waktu**: pagi (05.00), siang (10.00), sore (15.30), malam (18.15).
 - **Langit mengikuti cuaca** di lokasi mobil: cerah, berawan, mendung, kabut, hujan, badai.
 - **Roda berputar dan jalan bergerak** sesuai kecepatan GPS, dan berhenti saat mobil berhenti.
+- **Pantulan di bodi mobil ikut bergerak**: langit dan gedung di siang hari, lampu jalan di malam hari.
 - **Kartu musik** menampilkan apa pun yang sedang diputar: Bluetooth, YouTube, YouTube Music, Spotify, dan lainnya.
 - **18 pintasan** di 3 halaman, daftar aplikasi, status sinyal, Wi-Fi, Bluetooth, dan km/jam.
 

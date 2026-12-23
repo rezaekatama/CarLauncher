@@ -14,7 +14,8 @@ uniform float uFog;
 uniform float uFlash;
 void main() {
     vec2 uv = vec2(vUv.x * uSpan - uPan, 0.35 + 0.64 * vUv.y);
-    vec3 c = mix(texture2D(uSkyA, uv).rgb, texture2D(uSkyB, uv).rgb, uMix);
+    vec3 c = texture2D(uSkyA, uv).rgb;
+    if (uMix > 0.0) c = mix(c, texture2D(uSkyB, uv).rgb, uMix);   // only while the sky changes
     float low = vUv.y * vUv.y;
     c = mix(c, uHaze, clamp(low * low * 0.55 + uFog * (0.55 + 0.45 * low), 0.0, 1.0));
     c += uFlash * vec3(0.55, 0.60, 0.75) * (0.4 + 0.6 * low);

@@ -52,7 +52,8 @@ void main() {
 
     // sky mirrored in the asphalt, strong when wet
     vec2 ruv = vec2(vScrX / z / 1827.0 - uPan, 0.93 - min(1.0 / z, 0.4) * 1.1);
-    vec3 sky = mix(texture2D(uSkyA, ruv, 4.0).rgb, texture2D(uSkyB, ruv, 4.0).rgb, uMix);
+    vec3 sky = texture2D(uSkyA, ruv, 4.0).rgb;
+    if (uMix > 0.0) sky = mix(sky, texture2D(uSkyB, ruv, 4.0).rgb, uMix);   // only while the sky changes
     float graze = smoothstep(2.0, 34.0, z);
     float puddle = smoothstep(0.42, 0.66, stain);
     c = mix(c, sky, (graze * 0.42 + uWet * (0.16 + 0.34 * puddle + 0.12 * graze)) * (1.0 - 0.75 * sh));
