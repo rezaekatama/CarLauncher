@@ -242,7 +242,7 @@ class MainActivity : Activity() {
     /** The answer to [NavHub.link]. */
     @Deprecated("Fine without a support library")
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
-        nav.refresh()
+        nav.answered()
         if (nav.linked) closeSheet()
     }
 

@@ -38,6 +38,7 @@ class NavHub(private val activity: Activity, private val prefs: SharedPreference
     private var widget: Widget? = null
     private var catchingUp = false
     private var started = false
+    private var asking = false
     private val expire = Runnable { onChange(null) }
 
     /** An app with the widget is installed. */
@@ -59,18 +60,25 @@ class NavHub(private val activity: Activity, private val prefs: SharedPreference
         runCatching { host.stopListening() }
     }
 
+    /** The driver has answered [link]. */
+    fun answered() {
+        asking = false
+        refresh()
+    }
+
     /** Matches [widget] to what is really bound: consent may just have been given, or CarLink removed. */
     fun refresh() {
         val id = prefs.getInt(KEY, 0)
         val info = if (id == 0) null else runCatching { manager?.getAppWidgetInfo(id) }.getOrNull()
         if (info == null) {
-            if (id != 0) unlink()
+            // an id that is waiting for consent looks just like one whose app is gone
+            if (id != 0 && !asking) unlink()
         } else if (widget == null) {
             catchUp { widget = runCatching { host.createView(activity.applicationContext, id, info) as Widget }.getOrNull() }
         }
     }
 
-    /** Android asks the driver once; [refresh] picks up the answer. */
+    /** Android asks the driver once; [answered] picks up the answer. */
     fun link(): Link? {
         val m = manager ?: return null
         val provider = provider()?.provider ?: return null
@@ -87,6 +95,7 @@ class NavHub(private val activity: Activity, private val prefs: SharedPreference
         return try {
             @Suppress("DEPRECATION")
             activity.startActivityForResult(ask, REQUEST)
+            asking = true
             Link.ASKING
         } catch (_: ActivityNotFoundException) {
             unlink()
