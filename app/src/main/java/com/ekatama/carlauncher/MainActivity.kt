@@ -131,7 +131,7 @@ class MainActivity : Activity() {
             playing = it
             showMedia()
         }
-        nav = NavHub(this, prefs, { gpsSpeed }) {
+        nav = NavHub(this, prefs, { gpsSpeed }, { media.carPlay = it }) {
             if (it != route) {
                 route = it
                 showRoute()
@@ -494,6 +494,7 @@ class MainActivity : Activity() {
 
     private fun openMusic() {
         if (playing == null && !media.allowed) return openMediaAccess()
+        if (media.fromCarPlay && nav.open()) return
         if (!media.open()) openSlot(2)
     }
 

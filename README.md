@@ -84,6 +84,10 @@ Judul dan sampul datang dari aplikasi pemutarnya. Aplikasi radio atau Bluetooth 
 membagikannya ke Android. Di Android 8 ke atas kartu tetap menampilkan "Sedang diputar" selama suaranya lewat Android;
 radio analog yang langsung ke amplifier tidak terdeteksi.
 
+Kalau suara CarPlay dialihkan ke Bluetooth mobil, CarLink sampai versi 1.0.18 tidak terlihat sebagai pemutar oleh Android.
+Judul lagunya lalu diambil dari widget navigasinya (perlu **Kartu navigasi CarPlay** aktif), tanpa sampul album. Tombolnya
+dikirim lewat Bluetooth mobil, jadi berfungsi atau tidaknya tergantung head unit.
+
 ### Batasan kartu navigasi
 
 Isinya dibaca dari widget "CarPlay navigation" milik CarLink (atau DiPlay), jadi hanya muncul saat aplikasi peta di iPhone

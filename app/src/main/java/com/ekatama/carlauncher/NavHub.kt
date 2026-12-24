@@ -28,10 +28,23 @@ data class NavInfo(val arrow: Drawable.ConstantState?, val distance: String, val
  * CarLink drops the turn as soon as the iPhone falls silent for a while, which it also does at a standstill. The turn is
  * still right then, so it stays until the car moves on ([speed] in m/s), but not for ever: the route may have been ended.
  */
-internal fun holdsTurn(state: NavState, speed: Float, ageMs: Long) = state == NavState.NO_TURNS && speed < 2f && ageMs in 0 until 180_000
+internal fun holdsTurn(state: NavState, speed: Float, ageMs: Long) =
+    (state == NavState.NO_TURNS || state == NavState.SILENT) && speed < 2f && ageMs in 0 until 180_000
 
 /** Without a route the widget puts a name where the distance goes ("CarPlay"), so digits are what tells them apart. */
 internal fun isRoute(distance: String?) = distance.orEmpty().any(Char::isDigit)
+
+/** What the iPhone plays, as far as CarLink's widget [pkg] tells. */
+data class CarPlaySong(val title: String, val artist: String, val playing: Boolean, val pkg: String)
+
+/** The widget writes "♪ Title — Artist", and "❚❚ " in front when paused. */
+internal fun carPlaySong(text: String?, pkg: String): CarPlaySong? {
+    val playing = text.orEmpty().startsWith("♪")
+    val song = text.orEmpty().trimStart('♪', '❚', ' ').trim()
+    if (song.isEmpty()) return null
+    // a title may hold a dash as well, but the artist comes last
+    return CarPlaySong(song.substringBeforeLast(" — "), song.substringAfterLast(" — ", ""), playing, pkg)
+}
 
 /** What CarLink's widget says. [SILENT]: nothing yet. */
 enum class NavState { SILENT, NO_CARPLAY, NO_TURNS, ROUTE }
@@ -47,7 +60,13 @@ internal fun navState(distance: String?) = when {
  * CarPlay's turn-by-turn directions, read from the navigation widget that CarLink (and DiPlay, its CarPlay engine)
  * offers to launchers. The widget itself stays off screen: the launcher shows its texts and arrow in its own style.
  */
-class NavHub(private val activity: Activity, private val prefs: SharedPreferences, private val speed: () -> Float, private val onChange: (NavInfo?) -> Unit) {
+class NavHub(
+    private val activity: Activity,
+    private val prefs: SharedPreferences,
+    private val speed: () -> Float,
+    private val onSong: (CarPlaySong?) -> Unit,
+    private val onChange: (NavInfo?) -> Unit,
+) {
     enum class Link { LINKED, ASKING, NO_CONSENT_SCREEN }
 
     // null on firmware without widget support
@@ -58,15 +77,22 @@ class NavHub(private val activity: Activity, private val prefs: SharedPreference
     private var catchingUp = false
     private var started = false
     private var asking = false
-    private val expire = Runnable { drop() }
+    private val expire = Runnable {
+        state = NavState.SILENT
+        // a picture that was never confirmed may be days old
+        if (confirmed) hold.run() else drop()
+    }
 
-    /** The last turn that was confirmed while the launcher was watching. */
     private var last: NavInfo? = null
-    private val hold = object : Runnable {
+    private var lastAt = 0L
+    /** [last] came in while the launcher was watching, not from the system's memory. */
+    private var confirmed = false
+    private val hold: Runnable = object : Runnable {
         override fun run() {
             val turn = last
-            if (turn != null && holdsTurn(state, speed(), System.currentTimeMillis() - lastTurn)) {
-                onChange(turn.copy(heldSince = lastTurn))
+            if (turn != null && holdsTurn(state, speed(), System.currentTimeMillis() - lastAt)) {
+                lastTurn = lastAt
+                onChange(turn.copy(heldSince = lastAt))
                 handler.postDelayed(this, 1_000)
             } else {
                 drop()
@@ -167,6 +193,7 @@ class NavHub(private val activity: Activity, private val prefs: SharedPreference
         prefs.edit().remove(KEY).apply()
         widget = null
         state = NavState.SILENT
+        onSong(null)
         drop()
     }
 
@@ -185,12 +212,12 @@ class NavHub(private val activity: Activity, private val prefs: SharedPreference
         handler.removeCallbacks(hold)
         if (!started && !catchingUp) return
         if (info == null) return hold.run()
-        if (!catchingUp) {
-            last = info
-            lastTurn = System.currentTimeMillis()
-        }
+        last = info
+        lastAt = System.currentTimeMillis()
+        confirmed = !catchingUp
+        if (confirmed) lastTurn = lastAt
         onChange(info)
-        // during a route the widget is redrawn every second, so silence means that CarLink is gone
+        // during a route the widget is redrawn every second, so silence means that CarLink is stuck or gone
         handler.postDelayed(expire, if (catchingUp) 3_000 else 10_000)
     }
 
@@ -209,6 +236,7 @@ class NavHub(private val activity: Activity, private val prefs: SharedPreference
             fun text(name: String) = (parts[name] as? TextView)?.takeIf { it.visibility == View.VISIBLE }?.text?.toString().orEmpty().trim()
             val distance = text("widget_distance")
             state = navState(distance)
+            onSong(carPlaySong(text("widget_song"), appWidgetInfo?.provider?.packageName.orEmpty()))
             if (state != NavState.ROUTE) return null
             return NavInfo((parts["widget_arrow"] as? ImageView)?.drawable?.constantState, distance, text("widget_road"), text("widget_eta"))
         }

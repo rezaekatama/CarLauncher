@@ -109,6 +109,20 @@ class MediaHub(private val context: Context, private val onChange: (NowPlaying?)
     private var artBitmap: Bitmap? = null
     private var audible = false
 
+    /**
+     * With its sound sent over the car's Bluetooth, CarLink up to 1.0.18 is no player for Android, though its widget still
+     * names the song. Counts only while no player is playing.
+     */
+    var carPlay: CarPlaySong? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            pick()
+        }
+    /** The card shows [carPlay]. */
+    var fromCarPlay = false
+        private set
+
     val allowed: Boolean
         get() = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
             .orEmpty().split(':').any { ComponentName.unflattenFromString(it) == component }
@@ -168,7 +182,7 @@ class MediaHub(private val context: Context, private val onChange: (NowPlaying?)
     fun start() {
         handler.removeCallbacks(retry)
         if (!listening) handler.postDelayed(retry, 3000)
-        if (!allowed) return onChange(null)
+        if (!allowed) return pick()
         if (!listening) {
             listening = runCatching { sessions.addOnActiveSessionsChangedListener(onSessions, component) }.isSuccess
             if (listening) handler.removeCallbacks(retry)
@@ -204,6 +218,13 @@ class MediaHub(private val context: Context, private val onChange: (NowPlaying?)
 
     private fun pick(started: Player? = null) {
         val p = choosePlayer(all, current, started, { it.playing }, { it.title != null })
+        val song = carPlay?.takeIf { p?.playing != true && (it.playing || p == null) }
+        fromCarPlay = song != null
+        if (song != null) {
+            current = null
+            val (name, icon) = source(song.pkg)
+            return onChange(NowPlaying(song.title, song.artist.ifEmpty { name }, null, song.playing, icon))
+        }
         if (audible && p?.playing != true) {
             current = null
             return onChange(NowPlaying(context.getString(R.string.playing), context.getString(R.string.audio_untitled), null, true, null))
@@ -264,12 +285,17 @@ class MediaHub(private val context: Context, private val onChange: (NowPlaying?)
     fun toggle() {
         // a pause pressed here is meant, also when a direction is being spoken
         MediaAccessService.autoResume?.wanted()
+        if (fromCarPlay) return bluetooth?.let { if (carPlay?.playing == true) it.pause() else it.play() } ?: key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
         current?.let { if (it.playing) it.controller.transportControls.pause() else it.controller.transportControls.play() }
             ?: key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
     }
 
-    fun next() = current?.controller?.transportControls?.skipToNext() ?: key(KeyEvent.KEYCODE_MEDIA_NEXT)
-    fun previous() = current?.controller?.transportControls?.skipToPrevious() ?: key(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+    /** Carries the buttons to the iPhone when its sound comes over the car's Bluetooth. */
+    private val bluetooth get() = all.firstOrNull { isBluetooth(it.controller.packageName) }?.controller?.transportControls
+    private val target get() = if (fromCarPlay) bluetooth else current?.controller?.transportControls
+
+    fun next() = target?.skipToNext() ?: key(KeyEvent.KEYCODE_MEDIA_NEXT)
+    fun previous() = target?.skipToPrevious() ?: key(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
 
     /** Brings up the app that is playing. */
     fun open(): Boolean {

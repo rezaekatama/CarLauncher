@@ -162,6 +162,14 @@ class LogicTest {
     }
 
     @Test
+    fun `reads the song from the navigation widget`() {
+        assertEquals(CarPlaySong("Gut Genug", "KITSCHKRIEG", true, "p"), carPlaySong("♪ Gut Genug — KITSCHKRIEG", "p"))
+        assertEquals(CarPlaySong("A — B", "C", false, "p"), carPlaySong("❚❚ A — B — C", "p"))
+        assertEquals(CarPlaySong("Podcast", "", true, "p"), carPlaySong("♪ Podcast", "p"))
+        for (t in listOf(null, "", "♪ ")) assertEquals(null, carPlaySong(t, "p"))
+    }
+
+    @Test
     fun `keeps the last turn at a standstill only`() {
         assertTrue(holdsTurn(NavState.NO_TURNS, 0f, 60_000))
         assertTrue(!holdsTurn(NavState.NO_TURNS, 5f, 1_000))      // moving on: it may be wrong now
