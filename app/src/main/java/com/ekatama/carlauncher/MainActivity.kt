@@ -489,7 +489,7 @@ class MainActivity : Activity() {
         val custom = catalog.custom(slot)
         val preset = catalog.preset(slot)
         when {
-            custom != null -> if (!catalog.launch(custom)) {
+            custom != null -> if (!nav.openCarPlay(custom.packageName) && !catalog.launch(custom)) {
                 toast(R.string.cannot_open)
                 showApps(slot)
             }
@@ -504,7 +504,7 @@ class MainActivity : Activity() {
 
     private fun openMusic() {
         if (playing == null && !media.allowed) return openMediaAccess()
-        if (media.fromCarPlay && nav.open()) return
+        if (media.fromCarPlay && nav.open() || nav.openCarPlay(media.packageName)) return
         if (!media.open()) openSlot(2)
     }
 

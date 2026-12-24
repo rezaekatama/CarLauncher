@@ -297,6 +297,9 @@ class MediaHub(private val context: Context, private val onChange: (NowPlaying?)
     fun next() = target?.skipToNext() ?: key(KeyEvent.KEYCODE_MEDIA_NEXT)
     fun previous() = target?.skipToPrevious() ?: key(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
 
+    /** The app that is playing, if it has a media session. */
+    val packageName get() = current?.controller?.packageName
+
     /** Brings up the app that is playing. */
     fun open(): Boolean {
         val c = current?.controller ?: return false

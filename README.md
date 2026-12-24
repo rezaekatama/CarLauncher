@@ -101,6 +101,9 @@ Isinya dibaca dari widget "CarPlay navigation" milik CarLink (atau DiPlay), jadi
 mengirim arah belok ke mobil. Apple Maps melakukannya; aplikasi lain tergantung pembuatnya. Peta bergeraknya tidak ikut
 tampil: CarLink mematikannya untuk mobil selain BYD. Ketuk kartu untuk membuka CarPlay.
 
+Selama CarPlay tersambung, pintasan CarLink di beranda dan kartu musiknya langsung kembali ke layar CarPlay. Halaman utama
+CarLink tetap bisa dibuka lewat **Aplikasi**. Ini juga memakai widget tadi, jadi kartu navigasinya harus aktif.
+
 CarLink membuang arahnya kalau iPhone diam 30 detik, misalnya saat mobil berhenti. Launcher lalu menahan arah terakhir,
 diredupkan dan diberi jam, sampai mobil jalan lagi atau paling lama 3 menit. Baris kecil di bawah **Pengaturan › Kartu
 navigasi CarPlay** menjelaskan kenapa kartunya tidak tampil.

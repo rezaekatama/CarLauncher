@@ -116,6 +116,7 @@ class NavHub(
         private set
     var lastTurn = 0L
         private set
+    private var connected = false
 
     private fun provider(): AppWidgetProviderInfo? =
         runCatching { manager?.installedProviders }.getOrNull()?.firstOrNull { it.provider.className == PROVIDER }
@@ -193,12 +194,19 @@ class NavHub(
         prefs.edit().remove(KEY).apply()
         widget = null
         state = NavState.SILENT
+        connected = false
         onSong(null)
         drop()
     }
 
     /** Opens CarPlay, exactly as a tap on the widget would. */
     fun open(): Boolean = widget?.clickTarget()?.performClick() == true
+
+    /**
+     * Goes back to a running CarPlay instead of to the start page of its app [pkg]: CarLink up to 1.0.18 stops there.
+     * False if [pkg] is another app or CarPlay is not connected.
+     */
+    fun openCarPlay(pkg: String?): Boolean = connected && pkg != null && pkg == widget?.appWidgetInfo?.provider?.packageName && open()
 
     /** The system first repeats the last picture it kept, which may be from a session that has ended. */
     private inline fun catchUp(block: () -> Unit) {
@@ -236,6 +244,7 @@ class NavHub(
             fun text(name: String) = (parts[name] as? TextView)?.takeIf { it.visibility == View.VISIBLE }?.text?.toString().orEmpty().trim()
             val distance = text("widget_distance")
             state = navState(distance)
+            connected = state == NavState.ROUTE || state == NavState.NO_TURNS
             onSong(carPlaySong(text("widget_song"), appWidgetInfo?.provider?.packageName.orEmpty()))
             if (state != NavState.ROUTE) return null
             return NavInfo((parts["widget_arrow"] as? ImageView)?.drawable?.constantState, distance, text("widget_road"), text("widget_eta"))
