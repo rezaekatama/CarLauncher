@@ -7,6 +7,7 @@ import android.opengl.GLES20.*
 import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
 import android.util.Log
+import org.json.JSONArray
 import org.json.JSONObject
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -59,6 +60,11 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     @Volatile var glassTarget = 1f
     @Volatile var sheetTarget = 0f
 
+    @Volatile var scenery = Scenery.CITY
+
+    /** The text on the number plate. */
+    @Volatile var plate = PLATE
+
     /** Weak hardware: no moving reflections, half the frame rate, most of the picture reused. */
     @Volatile var lite = false
 
@@ -74,15 +80,44 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
 
     private class SkyTex(val key: String, val id: Int, val look: FloatArray)
 
+    /** A strip of scenery behind the road that repeats every [w] design pixels and moves [pace] of them per metre. */
+    private class Strip(a: JSONArray) {
+        val file: String = a.getString(0)
+        val w = a.getDouble(1).toFloat()
+        val y = a.getDouble(2).toFloat()
+        val h = a.getDouble(3).toFloat()
+        val pace = a.getDouble(4)
+        var pan = 0.0
+        var tex = 0
+    }
+
+    private class Land(val scenery: Scenery, json: JSONObject) {
+        val far = Strip(json.getJSONArray("far"))
+        val near = json.optJSONArray("near")?.let(::Strip)
+        val ground: String = json.getString("ground")
+        val strips get() = listOfNotNull(far, near)
+        val city get() = ground == "street"
+    }
+
     private val loader = Executors.newSingleThreadExecutor()
     private val looks: Map<String, FloatArray>
 
     @Volatile private var wanted: SceneState? = null
     @Volatile private var pendingSky: Pair<String, Bitmap>? = null
     private var loadingKey: String? = null
+    private val sceneries: JSONObject
+    private lateinit var land: Land
+    @Volatile private var pendingLand: Pair<Land, List<Bitmap>>? = null
+    private var loadingLand: Scenery? = null
+    private var carPlate = ""
+    @Volatile private var pendingCar: Bitmap? = null
+    private var loadingCar = false
 
     private lateinit var pSky: Program
     private lateinit var pCity: Program
+    private lateinit var pLand: Program
+    private lateinit var pGrass: Program
+    private lateinit var pWater: Program
     private lateinit var pRoad: Program
     private lateinit var pWall: Program
     private lateinit var pCar: Program
@@ -97,8 +132,6 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private lateinit var pPlain: Program
     private var cur = Program(0)
 
-    private var tFar = 0
-    private var tNear = 0
     private var tRoad = 0
     private var tCar = 0
     private var tRim = 0
@@ -127,8 +160,6 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private var angle = 0.0
     private var clock = 0.0
     private var panSky = 0.0
-    private var panFar = 0.0
-    private var panNear = 0.0
     private var panShine = 0.0
     private var lastNs = 0L
     private var mix = 0f
@@ -145,12 +176,15 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private var animating = true
 
     init {
+        sceneries = JSONObject(text("scenery.json"))
         val json = JSONObject(text("looks.json"))
         looks = json.keys().asSequence().filter { it != "fields" }.associateWith { k ->
             val a = json.getJSONArray(k)
             FloatArray(FIELDS) { a.getDouble(it).toFloat() }
         }
     }
+
+    private fun land(s: Scenery) = Land(s, sceneries.getJSONObject(s.key))
 
     fun setState(s: SceneState) {
         wanted = s
@@ -161,6 +195,9 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         pSky = program("flat", "sky")
         pCity = program("flat", "city")
+        pLand = program("flat", "land")
+        pGrass = program("world", "grass")
+        pWater = program("world", "water")
         pRoad = program("world", "road")
         pWall = program("world", "wall")
         pCar = program("flat", "car")
@@ -174,10 +211,11 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         pRoadStill = program("world", "road_still")
         pPlain = program("flat", "plain")
 
-        tFar = upload(bitmap("city_far.png"), GL_REPEAT, GL_CLAMP_TO_EDGE)
-        tNear = upload(bitmap("city_near.png"), GL_REPEAT, GL_CLAMP_TO_EDGE)
         tRoad = upload(bitmap("road.png"), GL_REPEAT, GL_REPEAT)
-        tCar = upload(bitmap("car.webp"), GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
+        loadingCar = false
+        pendingCar = null
+        carPlate = plate
+        tCar = upload(carWith(carPlate), GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
         tRim = upload(bitmap("rim.png"), GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
         tGloss = upload(bitmap("gloss.png"), GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE, mip = false)
         tEnv = upload(bitmap("env.png"), GL_REPEAT, GL_CLAMP_TO_EDGE, mip = false)
@@ -191,6 +229,10 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         skyB = null
         loadingKey = null
         pendingSky = null
+        loadingLand = null
+        pendingLand = null
+        land = land(scenery)
+        show(land, land.strips.map { bitmap(it.file) })
         val s = wanted ?: SceneState(DayPart.now(), Sky.CLOUDY)
         skyA = makeSky(s.key, bitmap("sky_${s.key}.webp"))
         rain = s.rain
@@ -367,8 +409,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         angle = (angle + step / WHEEL_RADIUS) % (2 * PI)
         clock += dt
         panSky = (panSky + step * 2e-5) % 1.0
-        panFar = (panFar + step * 2.5e-4) % 1.0
-        panNear = (panNear + step * 9e-4) % 1.0
+        for (l in land.strips) l.pan = (l.pan + step * l.pace / l.w) % 1.0
         panShine = (panShine + step / SHINE_M) % 1.0
 
         val fade = dt / 0.28f
@@ -407,6 +448,36 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
                 mix = 0f
             }
         }
+        pendingLand?.let { (l, pictures) ->
+            pendingLand = null
+            loadingLand = null
+            if (l.scenery == scenery) {
+                glDeleteTextures(land.strips.size, land.strips.map { it.tex }.toIntArray(), 0)
+                show(l, pictures)
+                land = l
+                stale = true
+            } else {
+                pictures.forEach(Bitmap::recycle)
+            }
+        }
+        pendingCar?.let {
+            pendingCar = null
+            loadingCar = false
+            glDeleteTextures(1, intArrayOf(tCar), 0)
+            tCar = upload(it, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
+            stale = true
+        }
+        if (carPlate != plate && !loadingCar) {
+            val text = plate
+            carPlate = text
+            loadingCar = true
+            loader.execute { pendingCar = carWith(text) }
+        }
+        if (land.scenery != scenery && loadingLand == null) {
+            val l = land(scenery)
+            loadingLand = l.scenery
+            loader.execute { pendingLand = l to l.strips.map { bitmap(it.file) } }
+        }
         val la = skyA!!.look
         val lb = (skyB ?: skyA!!).look
         val m = mix * mix * (3 - 2 * mix)
@@ -418,7 +489,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
             nextFlash = clock + if (Random.nextFloat() < 0.4f) 0.18 else Random.nextDouble(5.0, 14.0)
         }
 
-        changing = skyB != null || loadingKey != null ||
+        changing = skyB != null || loadingKey != null || loadingLand != null || loadingCar ||
             (want != null && (skyA?.key != want.key || rain != want.rain || fog != want.sky.fog))
         if (changing) stale = true
         // an open sheet hides everything that moves
@@ -446,6 +517,9 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     // ---------------------------------------------------------------- drawing
 
     private val lamp get() = look[LAMP]
+
+    /** 1 where the road has street lights. */
+    private val pool get() = if (land.city) 1f else 0f
     private val skyMix get() = if (skyB == null) 0f else mix * mix * (3 - 2 * mix)
 
     /** Metres per frame, for motion blur. */
@@ -483,20 +557,64 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         draw()
 
         over()
-        use(pCity)
+        use(if (land.city) pCity else pLand)
         rgb("uHaze", HAZE)
-        rgb("uTint", CITY)
+        rgb("uTint", CITY, if (land.city) 1f else LAND)
         f("uLights", look[LIGHTS])
-        f("uSpan", vp.dw / 1800f)
-        f("uClear", look[CLEAR] * (1 - fog * 0.85f))
-        f("uRect", x0, 130f, vp.dw, 170f)
-        f("uPan", panFar.toFloat())
-        tex("uTex", 0, tFar)
+        strip(land.far, clear * (1 - fog * 0.85f))
+        land.near?.let { strip(it, clearNear) }
+        if (!land.city) ground()
+    }
+
+    /** How much of the scenery gets through the haze. Hills and trees are darker than houses and need less of it. */
+    private val clear get() = if (land.city) look[CLEAR] else min(1f, look[CLEAR] * 0.6f + 0.4f)
+    private val clearNear get() = min(1f, clear * 1.35f) * (1 - fog * 0.7f)
+
+    private fun strip(l: Strip, clear: Float) {
+        f("uSpan", vp.dw / l.w)
+        f("uClear", clear)
+        f("uRect", -vp.offX, l.y, vp.dw, l.h)
+        f("uPan", l.pan.toFloat())
+        tex("uTex", 0, l.tex)
         draw()
-        f("uClear", min(1f, look[CLEAR] * 1.35f) * (1 - fog * 0.7f))
-        f("uRect", x0, 178f, vp.dw, 134f)
-        f("uPan", panNear.toFloat())
-        tex("uTex", 0, tNear)
+    }
+
+    /** Grass, or water behind a verge, from the road to the horizon. */
+    private fun ground() {
+        glDisable(GL_BLEND)
+        val water = land.ground == "water"
+        if (water) {
+            val a = skyA!!
+            val shore = land.near ?: land.far
+            use(pWater)
+            f("uDist", dist.toFloat())
+            tex("uTex", 0, tRoad)
+            tex("uSkyA", 1, a.id)
+            tex("uSkyB", 2, (skyB ?: a).id)
+            tex("uLand", 3, shore.tex)
+            f("uMirror", 1f / shore.w, vp.offX / shore.w - shore.pan.toFloat(), 1f / shore.h, 0.75f)
+            f("uClear", clearNear)
+            f("uMix", skyMix)
+            f("uPan", panSky.toFloat())
+            rgb("uHaze", HAZE)
+            rgb("uTint", CITY, LAND)
+            f("uFog", fog)
+            groundQuad(10f, -1.2f, 700f)
+        }
+        use(pGrass)
+        f("uDist", dist.toFloat())
+        tex("uTex", 0, tRoad)
+        rgb("uHaze", HAZE)
+        rgb("uTint", ROAD)
+        f("uFog", fog)
+        f("uSmear", min(1f, speed / 7f))
+        groundQuad(8.9f, 0f, if (water) 1.2f else 700f)
+    }
+
+    private fun groundQuad(t: Float, h: Float, width: Float) {
+        f("uOrg", -6f, t, h)   // clear of the camera, or depth goes wrong on some GPUs
+        f("uAxA", 1500f, 0f, 0f)
+        f("uAxB", 0f, width, 0f)
         draw()
     }
 
@@ -515,6 +633,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         f("uSmear", min(1f, speed / 7f))
         f("uStep", step)
         f("uLamp", lamp)
+        f("uPool", pool)
         roadQuad()
     }
 
@@ -532,6 +651,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         f("uSmear", min(1f, speed / 7f))
         f("uStep", step)
         f("uFlash", flash)
+        f("uPool", pool)
         roadQuad()
     }
 
@@ -549,7 +669,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         f("uLamp", lamp)
     }
 
-    /** Kerb, pavement, barrier and lamp posts. */
+    /** Kerb, pavement, barrier and lamp posts in town, a guard rail elsewhere. */
     private fun walls() {
         val d = dist.toFloat()
         use(pWall)
@@ -558,9 +678,14 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         rgb("uHaze", HAZE)
         rgb("uTint", ROAD, 1.15f)
         f("uFog", fog)
-        f("uLamp", lamp)
+        f("uLamp", lamp * pool)
         f("uStep", step)
         f("uAxA", 214f, 0f, 0f)
+        if (!land.city) {
+            over()
+            wall(4f, 9.6f, 0f, 0f, 0.5f)
+            return
+        }
         wall(1f, 9f, 0.18f, 1.2f, 0f)
         wall(0f, 9f, 0f, 0f, 0.18f)
         wall(2f, 10.2f, 0.18f, 0f, 0.80f)
@@ -586,7 +711,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         // one street light every 24 m, in step with the posts
         f("uShine", if (moving) panShine.toFloat() else 0f, dist.toFloat() / 24f)
         rgb("uHaze", HAZE)
-        f("uLamp", if (moving) lamp else 0f)
+        f("uLamp", if (moving) lamp * pool else 0f)
         draw()
     }
 
@@ -693,8 +818,19 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inScaled = false })
     } ?: error("Cannot decode $name")
 
+    private fun carWith(plate: String): Bitmap {
+        val car = context.assets.open("tex/car.webp").use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inScaled = false; inMutable = true })
+        } ?: error("Cannot decode car.webp")
+        Plate.draw(context, car, plate)
+        return car
+    }
+
     private fun makeSky(key: String, bmp: Bitmap) =
         SkyTex(key, upload(bmp, GL_REPEAT, GL_CLAMP_TO_EDGE), looks.getValue(key))
+
+    private fun show(l: Land, pictures: List<Bitmap>) =
+        l.strips.zip(pictures).forEach { (s, bmp) -> s.tex = upload(bmp, GL_REPEAT, GL_CLAMP_TO_EDGE) }
 
     private fun upload(bmp: Bitmap, wrapS: Int, wrapT: Int, mip: Boolean = true): Int {
         val id = IntArray(1)
@@ -762,6 +898,8 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         /** Metres until the mirrored surroundings repeat. Longer than life, so they glide instead of flicker. */
         const val SHINE_M = 60.0
         private const val WHEEL_RADIUS = 0.2915   // 175/65 R14
+        /** The landscape photos are darker than the skyline drawings. */
+        private const val LAND = 1.7f
         private const val CAR_X = 722f
         private const val CAR_Y = 128f
         private const val CAR_K = 0.5f

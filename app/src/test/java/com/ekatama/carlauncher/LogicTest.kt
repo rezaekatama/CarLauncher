@@ -72,6 +72,33 @@ class LogicTest {
     }
 
     @Test
+    fun `a plate number is tidied up`() {
+        assertEquals("B 2708 FMN", plateText(null))
+        assertEquals("B 2708 FMN", plateText("  "))
+        assertEquals("B 2708 FMN", plateText("b2708fmn"))
+        assertEquals("AB 1 C", plateText("ab-1.c"))
+        assertEquals("D 1234", plateText("d 1234"))
+        assertEquals("AYLA", plateText("ayla"))
+        assertEquals("AYLA RS DEL", plateText("ayla rs deluxe"))
+    }
+
+    @Test
+    fun `every scenery has its pictures`() {
+        val json = JSONObject(File("src/main/assets/scenery.json").readText())
+        assertEquals(Scenery.entries.map { it.key }.toSet(), json.keySet())
+        for (s in Scenery.entries) {
+            val land = json.getJSONObject(s.key)
+            assertTrue(land.getString("ground") in listOf("street", "grass", "water"))
+            for (strip in listOfNotNull(land.getJSONArray("far"), land.optJSONArray("near"))) {
+                assertEquals(5, strip.length())
+                assertTrue(strip.getString(0), File("src/main/assets/tex/${strip.getString(0)}").exists())
+            }
+        }
+        assertEquals(Scenery.CITY, Scenery.of(null))
+        assertEquals(Scenery.LAKE, Scenery.of("danau"))
+    }
+
+    @Test
     fun `car stays fully on screen on common head units`() {
         for ((w, h) in listOf(800 to 480, 1024 to 600, 1280 to 720, 1280 to 800, 1920 to 720, 1920 to 1080, 2000 to 1200)) {
             val v = Viewport(w, h)
@@ -120,5 +147,75 @@ class LogicTest {
         val s = sceneScale(2000, 1200, lite = true, level = 0)
         assertEquals(1280f * 720f, 2000 * s * 1200 * s, 2000f)
         assertTrue(sceneScale(2000, 1200, lite = true, level = 2) < s)
+    }
+
+    @Test
+    fun `music is resumed after a direction only`() {
+        // stopped by the direction: play two seconds after the voice, and once more if that did not help
+        PromptPause().run {
+            assertTrue(voices(1, 10_000))
+            paused(10_300)
+            assertEquals(25_300L, due())
+            voices(0, 14_000)
+            assertEquals(16_000L, due())
+            pressed(16_000)
+            assertEquals(20_000L, due())
+            pressed(20_000)
+            assertEquals(null, due())
+        }
+        // stopped just before the voice, which is followed by a second one
+        PromptPause().run {
+            paused(9_500)
+            assertEquals(null, due())
+            voices(1, 10_000)
+            voices(0, 12_000)
+            voices(1, 13_000)
+            voices(0, 16_000)
+            assertEquals(18_000L, due())
+            cancel()
+            assertEquals(null, due())
+        }
+        // resumed, then paused by the driver
+        PromptPause().run {
+            voices(1, 10_000)
+            paused(10_300)
+            voices(0, 12_000)
+            pressed(14_000)
+            cancel()
+            paused(14_800)
+            assertEquals(null, due())
+            // the next direction counts again
+            cancel()
+            assertTrue(voices(1, 30_000))
+            paused(30_200)
+            voices(0, 33_000)
+            assertEquals(35_000L, due())
+        }
+        // paused by the driver: long before or after a voice, or with the button on the card
+        PromptPause().run {
+            paused(1_000)
+            voices(1, 10_000)
+            voices(0, 12_000)
+            assertEquals(null, due())
+            cancel()
+            paused(16_000)
+            assertEquals(null, due())
+            cancel()
+            voices(1, 20_000)
+            wanted(20_500)
+            paused(20_900)
+            voices(0, 22_000)
+            assertEquals(null, due())
+        }
+        // a voice track that stays open is not a direction
+        PromptPause().run {
+            voices(1, 10_000)
+            paused(60_000)
+            assertEquals(null, due())
+            cancel()
+            voices(0, 61_000)
+            paused(62_000)
+            assertEquals(null, due())
+        }
     }
 }

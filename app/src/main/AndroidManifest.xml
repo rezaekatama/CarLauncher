@@ -50,7 +50,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Only used as the key to the active media sessions; notifications themselves are ignored. -->
+        <!-- The key to the active media sessions, also behind other apps; notifications themselves are ignored. -->
         <service
             android:name=".MediaAccessService"
             android:exported="true"

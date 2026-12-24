@@ -4,11 +4,14 @@ Peluncur (launcher) Android untuk head unit mobil: sederhana, modern, gaya kaca,
 Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 
 - **Latar mengikuti waktu**: pagi (05.00), siang (10.00), sore (15.30), malam (18.15).
+- **Lima pemandangan**: kota, pegunungan, hutan, danau, atau laut.
+- **Nomor plat bisa diganti**, papan putih dengan huruf hitam.
 - **Langit mengikuti cuaca** di lokasi mobil: cerah, berawan, mendung, kabut, hujan, badai.
 - **Roda berputar dan jalan bergerak** sesuai kecepatan GPS, dan berhenti saat mobil berhenti.
 - **Pantulan di bodi mobil ikut bergerak**: langit dan gedung di siang hari, lampu jalan di malam hari.
 - **Kartu musik** menampilkan apa pun yang sedang diputar: Bluetooth, YouTube, YouTube Music, Spotify, dan lainnya.
 - **Kartu navigasi CarPlay**: arah belok, jarak, nama jalan, dan waktu tiba dari CarLink, tampil selama ada rute.
+- **Lanjut otomatis**: musik yang berhenti karena suara arahan navigasi diputar lagi setelah suaranya selesai.
 - **18 pintasan** di 3 halaman, daftar aplikasi, status sinyal, Wi-Fi, Bluetooth, dan km/jam.
 
 ## Pasang
@@ -40,7 +43,7 @@ adb shell appwidget grantbind --package com.ekatama.carlauncher --user 0
 ## Pakai
 
 - **Tekan lama** sebuah pintasan untuk mengganti aplikasinya. Geser baris pintasan untuk pindah halaman.
-- **Pengaturan** (roda gigi): kunci waktu atau cuaca tertentu, coba mode demo 60 km/jam, sembunyikan angka km/jam.
+- **Pengaturan** (roda gigi): pilih pemandangan, ganti nomor plat, kunci waktu atau cuaca tertentu, coba mode demo 60 km/jam, sembunyikan angka km/jam.
 - Pintasan Telepon dan Android Auto mencari aplikasi bawaan head unit yang umum. Kalau tidak ketemu, pilih sendiri.
 
 ### Mode ringan
@@ -54,6 +57,18 @@ adb shell appwidget grantbind --package com.ekatama.carlauncher --user 0
 - **Penuh**: mengikuti layar (biasanya 60 fps). Kalau tidak kuat, hanya ketajaman latarnya yang turun.
 
 Di semua mode, latar berhenti digambar saat mobil berhenti, kecuali saat hujan atau badai.
+
+### Lanjut otomatis
+
+Untuk head unit yang menghentikan musik CarPlay saat ada suara arahan dan tidak melanjutkannya. Nyalakan di
+**Pengaturan › Lanjut otomatis** (bawaan: Mati). Sekitar 2 detik setelah suara arahan selesai, launcher menekan "putar"
+kalau musiknya berhenti gara-gara arahan itu. Tetap bekerja saat CarPlay tampil di depan.
+
+- Perlu Android 8 ke atas dan izin kontrol musik.
+- Musik yang dijeda sendiri tidak diputar lagi, kecuali dijeda dalam beberapa detik di sekitar suara arahan. Saat
+  menelepon, launcher tidak menekan apa-apa.
+- Baris kecil di bawahnya menampilkan jam suara arahan terakhir. Kalau jamnya tidak muncul setelah ada arahan, head unit
+  memutar suaranya lewat jalur lain dan fitur ini tidak bisa bekerja.
 
 ### Batasan kartu musik
 
@@ -78,7 +93,8 @@ Perlu JDK 17+ dan Android SDK 35. APK rilis ditandatangani dengan kunci debug me
 `signingConfig` di `app/build.gradle.kts` kalau ingin kunci sendiri.
 
 Pratinjau latar di browser, dengan shader dan gambar yang sama: jalankan `python3 -m http.server` di folder ini, lalu buka
-`http://localhost:8000/tools/preview/index.html?part=sore&wx=rain&v=60` (tambahkan `&lite=1` untuk mode ringan).
+`http://localhost:8000/tools/preview/index.html?part=sore&wx=rain&v=60` (tambahkan `&lite=1` untuk mode ringan,
+`&scn=gunung|hutan|danau|laut` untuk pemandangan lain). Nomor plat digambar oleh aplikasi, jadi di pratinjau masih plat hitam bawaan foto.
 
 ## Data dan privasi
 
@@ -89,6 +105,7 @@ mengunduh sampul album bila pemutar memberikannya sebagai tautan.
 
 - Foto dasar mobil: [Moladin](https://moladin.com/news/daihatsu-ayla-r-2017-bekas/). Latar, pelat, dan roda depannya
   disunting; pelek dan dinding ban depan dibuat dari foto roda asli kiriman pemilik mobil. **Hak cipta foto milik pemiliknya: untuk pemakaian pribadi, jangan disebarkan tanpa izin.**
-- Langit dan aspal: [Poly Haven](https://polyhaven.com) (CC0).
+- Langit, aspal, dan pemandangan: [Poly Haven](https://polyhaven.com) (CC0). Pemandangan dibuat dari panorama Champagne
+  Castle 1, Steinbach Field, Autumn Hill View, Immenstädter Horn, Radkow Lake, dan Dalkey View.
 - Cuaca: [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
-- Huruf pelat: Barlow Condensed (OFL).
+- Huruf pelat: Barlow Condensed (OFL, lisensinya di `app/src/main/assets/font/OFL.txt`).

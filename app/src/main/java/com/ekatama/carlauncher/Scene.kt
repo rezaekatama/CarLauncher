@@ -51,6 +51,19 @@ enum class Sky(val sky: String, val rain: Float, val fog: Float, val thunder: Bo
     }
 }
 
+/** What lies beyond the road. The pictures and their sizes are in assets/scenery.json. */
+enum class Scenery(val key: String, val label: Int) {
+    CITY("kota", R.string.l_city),
+    MOUNTAINS("gunung", R.string.l_mountains),
+    FOREST("hutan", R.string.l_forest),
+    LAKE("danau", R.string.l_lake),
+    SEA("laut", R.string.l_sea);
+
+    companion object {
+        fun of(key: String?): Scenery = entries.firstOrNull { it.key == key } ?: CITY
+    }
+}
+
 data class SceneState(val part: DayPart, val sky: Sky, val rain: Float = sky.rain) {
     val key get() = "${part.key}_${sky.sky}"
 }

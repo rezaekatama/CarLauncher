@@ -17,16 +17,23 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.InputFilter
+import android.text.InputType
 import android.text.TextUtils
+import android.text.format.DateFormat
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.widget.BaseAdapter
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridView
 import android.widget.ImageView
@@ -136,6 +143,8 @@ class MainActivity : Activity() {
         }
 
         scene = SceneView(this, wantsLite())
+        scene.renderer.scenery = Scenery.of(prefs.getString("scenery", null))
+        scene.renderer.plate = plateText(prefs.getString("plate", null))
         scene.onTooSlow = {
             if (prefs.getString("graphics", null) == null) {
                 prefs.edit().putBoolean("measured_slow", true).apply()
@@ -189,6 +198,7 @@ class MainActivity : Activity() {
         weatherRepo.start()
         tracker.start()
         media.start()
+        MediaAccessService.refresh(this)
         nav.start()
         applyMotion()
         if (built) showTime()
@@ -703,6 +713,10 @@ class MainActivity : Activity() {
             })
         }
 
+        choice(R.string.s_scenery, "scenery", Scenery.entries.map { s -> s.key.takeIf { s != Scenery.CITY } to getString(s.label) }) {
+            scene.update { scenery = Scenery.of(prefs.getString("scenery", null)) }
+        }
+        row(R.string.s_plate, listOf(Triple(plateText(prefs.getString("plate", null)), false) { askPlate { refresh() } }))
         choice(R.string.s_time, "part", listOf(null to getString(R.string.auto)) + DayPart.entries.map { it.name to getString(it.label) }, ::showWeather)
         choice(R.string.s_weather, "sky", listOf(null to getString(R.string.auto)) + Sky.entries.map { it.name to getString(it.label) }, ::showWeather)
         choice(
@@ -725,6 +739,16 @@ class MainActivity : Activity() {
             refresh()
         }
         row(R.string.s_speed, listOf(Triple(getString(R.string.show), shown) { setShown(true) }, Triple(getString(R.string.hide), !shown) { setShown(false) }))
+        if (Build.VERSION.SDK_INT >= 26) {
+            val on = prefs.getBoolean(MediaAccessService.RESUME, false)
+            fun set(v: Boolean) {
+                prefs.edit().putBoolean(MediaAccessService.RESUME, v).apply()
+                MediaAccessService.refresh(this)
+                refresh()
+            }
+            row(R.string.s_resume, listOf(Triple(getString(R.string.turned_off), !on) { set(false) }, Triple(getString(R.string.turned_on), on) { set(true) }))
+            body.addView(label(22f, alpha = 0.55f).apply { text = resumeInfo(on) }, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
+        }
 
         fun access(text: Int, ok: Boolean?, run: () -> Unit) {
             val state = when (ok) {
@@ -766,6 +790,38 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun askPlate(done: () -> Unit) {
+        val field = EditText(this).apply {
+            setText(plateText(prefs.getString("plate", null)))
+            setSelectAllOnFocus(true)   // typing replaces the old number
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            // keep the field next to its buttons instead of a full-screen keyboard
+            imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            filters = arrayOf(InputFilter.LengthFilter(14))
+        }
+        fun save() {
+            val plate = plateText(field.text.toString())
+            prefs.edit().putString("plate", plate).apply()
+            scene.update { this.plate = plate }
+            done()
+        }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val dialog = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(R.string.s_plate)
+            .setView(FrameLayout(this).apply { setPadding(pad, pad / 2, pad, 0); addView(field) })
+            .setPositiveButton(R.string.save) { _, _ -> save() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        field.setOnEditorActionListener { _, _, _ ->
+            save()
+            dialog.dismiss()
+            true
+        }
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.show()
+    }
+
     private fun wantsLite() = when (prefs.getString("graphics", null)) {
         "lite" -> true
         "full" -> false
@@ -784,6 +840,18 @@ class MainActivity : Activity() {
     }
 
     /** What the background really does on this device; only a head unit itself can tell. */
+    private fun resumeInfo(on: Boolean): String {
+        if (!on) return getString(R.string.resume_hint)
+        if (!media.allowed) return getString(R.string.resume_access)
+        val resume = MediaAccessService.autoResume
+        fun time(t: Long) = DateFormat.format("HH:mm", t)
+        return when {
+            resume == null || resume.lastVoice == 0L -> getString(R.string.resume_waiting)
+            resume.lastResume == 0L -> getString(R.string.resume_voice, time(resume.lastVoice))
+            else -> getString(R.string.resume_done, time(resume.lastVoice), time(resume.lastResume))
+        }
+    }
+
     private fun graphicsInfo(): String {
         val mode = getString(if (scene.lite) R.string.lite else R.string.full)
         val size = "${scene.surfaceWidth}×${scene.surfaceHeight}"

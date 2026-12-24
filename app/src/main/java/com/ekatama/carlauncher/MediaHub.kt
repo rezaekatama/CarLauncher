@@ -25,7 +25,60 @@ import android.view.KeyEvent
 import java.net.URL
 import java.util.concurrent.Executors
 
-class MediaAccessService : NotificationListenerService()
+/** Only the key to the active media sessions; notifications themselves are ignored. Android keeps it alive behind other apps. */
+class MediaAccessService : NotificationListenerService() {
+    private var connected = false
+    private var resume: AutoResume? = null
+
+    override fun onListenerConnected() {
+        connected = true
+        running = this
+        apply()
+    }
+
+    override fun onListenerDisconnected() = end()
+
+    override fun onDestroy() {
+        end()
+        super.onDestroy()
+    }
+
+    private fun end() {
+        connected = false
+        if (running === this) running = null
+        apply()
+    }
+
+    private fun apply() {
+        val on = connected && Build.VERSION.SDK_INT >= 26 && getSharedPreferences("launcher", MODE_PRIVATE).getBoolean(RESUME, false)
+        if (on == (resume != null)) return
+        resume?.stop()
+        resume = if (on) AutoResume(this).also { it.start() } else null
+    }
+
+    companion object {
+        const val RESUME = "auto_resume"
+        private var running: MediaAccessService? = null
+        val autoResume get() = running?.resume
+
+        /** The setting has changed, or the launcher has just started. */
+        fun refresh(context: Context) {
+            running?.apply()
+            // Android can forget to bring the service back after an update of the app
+            if (running == null && Build.VERSION.SDK_INT >= 26) runCatching { requestRebind(ComponentName(context, MediaAccessService::class.java)) }
+        }
+    }
+}
+
+internal val MediaController.isPlaying
+    get() = when (playbackState?.state) {
+        PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING, PlaybackState.STATE_FAST_FORWARDING, PlaybackState.STATE_REWINDING,
+        PlaybackState.STATE_SKIPPING_TO_NEXT, PlaybackState.STATE_SKIPPING_TO_PREVIOUS, PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM -> true
+        else -> false
+    }
+
+/** The head unit's own Bluetooth player. */
+internal fun isBluetooth(pkg: String) = "bluetooth" in pkg || pkg.endsWith(".bt")
 
 /** [sourceIcon] is null when the sound comes from somewhere that does not say who it is. */
 data class NowPlaying(val title: String, val artist: String, val art: Bitmap?, val playing: Boolean, val sourceIcon: Drawable?)
@@ -65,12 +118,7 @@ class MediaHub(private val context: Context, private val onChange: (NowPlaying?)
         val source by lazy { source(controller.packageName) }
         private var was = playing
 
-        val playing
-            get() = when (controller.playbackState?.state) {
-                PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING, PlaybackState.STATE_FAST_FORWARDING, PlaybackState.STATE_REWINDING,
-                PlaybackState.STATE_SKIPPING_TO_NEXT, PlaybackState.STATE_SKIPPING_TO_PREVIOUS, PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM -> true
-                else -> false
-            }
+        val playing get() = controller.isPlaying
         val title get() = controller.metadata?.text(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, MediaMetadata.METADATA_KEY_TITLE)
 
         override fun onPlaybackStateChanged(state: PlaybackState?) {
@@ -171,7 +219,7 @@ class MediaHub(private val context: Context, private val onChange: (NowPlaying?)
     /** Name and icon of the app behind a session; Bluetooth runs in a system package nobody would recognise. */
     private fun source(pkg: String): Pair<String, Drawable?> {
         val pm = context.packageManager
-        if ("bluetooth" in pkg || pkg.endsWith(".bt")) return context.getString(R.string.bluetooth) to context.getDrawable(R.drawable.ic_src_bluetooth)
+        if (isBluetooth(pkg)) return context.getString(R.string.bluetooth) to context.getDrawable(R.drawable.ic_src_bluetooth)
         return runCatching { pm.getApplicationInfo(pkg, 0).let { it.loadLabel(pm).toString() to it.loadIcon(pm) } }
             .getOrDefault(context.getString(R.string.music) to null)
     }
@@ -213,8 +261,12 @@ class MediaHub(private val context: Context, private val onChange: (NowPlaying?)
 
     private fun MediaMetadata.text(vararg keys: String) = keys.firstNotNullOfOrNull { getString(it)?.takeIf(String::isNotBlank) }
 
-    fun toggle() = current?.let { if (it.playing) it.controller.transportControls.pause() else it.controller.transportControls.play() }
-        ?: key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+    fun toggle() {
+        // a pause pressed here is meant, also when a direction is being spoken
+        MediaAccessService.autoResume?.wanted()
+        current?.let { if (it.playing) it.controller.transportControls.pause() else it.controller.transportControls.play() }
+            ?: key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+    }
 
     fun next() = current?.controller?.transportControls?.skipToNext() ?: key(KeyEvent.KEYCODE_MEDIA_NEXT)
     fun previous() = current?.controller?.transportControls?.skipToPrevious() ?: key(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
