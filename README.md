@@ -9,6 +9,8 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 - **Langit mengikuti cuaca** di sekitar mobil, dari pengamatan bandara terdekat: cerah, berawan, mendung, kabut, hujan, badai.
 - **Roda berputar dan jalan bergerak** sesuai kecepatan GPS, dan berhenti saat mobil berhenti.
 - **Bodi mobil naik turun saat mobil terguncang**, menurut sensor guncangan head unit. Rodanya tetap di jalan.
+- **Ban yang kurang angin berkedip** kuning, atau merah kalau bocor, menurut sensor tekanan ban USB. Ban di sisi kanan
+  terlihat menembus bodi. Ada simulasinya.
 - **Pantulan di bodi mobil ikut bergerak** dan menyesuaikan pemandangan: gedung dan lampu jalan di kota, pucuk pinus di
   hutan, punggung gunung, atau laut terbuka.
 - **Kartu musik** menampilkan apa pun yang sedang diputar: Bluetooth, YouTube, YouTube Music, Spotify, dan lainnya.
@@ -59,7 +61,7 @@ adb shell appwidget grantbind --package com.ekatama.carlauncher --user 0
   digambar sekali lalu dipakai ulang; yang digambar terus hanya langit, jalan, dan roda.
 - **Penuh**: mengikuti layar (biasanya 60 fps). Kalau tidak kuat, hanya ketajaman latarnya yang turun.
 
-Di semua mode, latar berhenti digambar saat mobil berhenti, kecuali saat hujan, badai, atau terguncang.
+Di semua mode, latar berhenti digambar saat mobil berhenti, kecuali saat hujan, badai, terguncang, atau ada ban yang berkedip.
 
 ### Cuaca
 
@@ -67,6 +69,24 @@ Cuaca otomatis adalah pengamatan saat ini, bukan prakiraan: laporan METAR dari b
 tiap 30-60 menit. Laporan yang lebih tua dari 100 menit tidak dipakai. Kalau tidak ada, langitnya berawan biasa tanpa hujan
 dan suhunya tidak ditampilkan. Baris kecil di bawah **Pengaturan › Cuaca** menampilkan bandara, jarak, dan jamnya. Hujan
 lokal bisa tetap meleset: bandaranya kering, tempatmu hujan.
+
+### Tekanan ban
+
+**Pengaturan › Tekanan ban** punya tiga pilihan: **Mati** (bawaan), **Sensor USB**, dan **Simulasi**. Ban berkedip kuning di
+bawah **Batas kurang** (bawaan 28 psi; sesuaikan dengan stiker di pilar pintu), dan merah kalau sensornya melaporkan bocor
+atau tekanannya di bawah 75% dari batas itu. Ketuk rodanya di layar utama untuk melihat angkanya selama 6 detik.
+Di simulasi, ketuk ban di Pengaturan untuk mengganti keadaannya.
+
+Sensor USB: penerima dengan chip CH340 (1a86:7523 atau 1a86:5523) yang berbicara `55 AA` pada 19200 baud, seperti yang dijual
+bersama aplikasi `com.syt.tmps`. **Bagian ini ditulis dari dokumentasi protokol dan belum pernah dicoba dengan alatnya.**
+
+1. Pasangkan sensornya lewat aplikasi bawaan. Hasilnya tersimpan di penerima.
+2. Tutup paksa aplikasi itu dan matikan mulai otomatisnya: hanya satu aplikasi yang bisa memegang penerimanya.
+3. Pilih **Sensor USB**, izinkan akses USB, dan centang "selalu" kalau ditawarkan.
+
+Launcher hanya menampilkan peringatan di layar utamanya, tanpa suara dan tidak di atas aplikasi lain. Protokolnya dipelajari
+dari [cedricp/USB-TPMS](https://github.com/cedricp/USB-TPMS), [SamSkjord/TPMS](https://github.com/SamSkjord/TPMS), dan
+[zugetor/usb-tpms-reverse-engineer](https://github.com/zugetor/usb-tpms-reverse-engineer).
 
 ### Guncangan
 
@@ -131,7 +151,7 @@ Perlu JDK 17+ dan Android SDK 35. APK rilis ditandatangani dengan kunci debug me
 
 Pratinjau latar di browser, dengan shader dan gambar yang sama: jalankan `python3 -m http.server` di folder ini, lalu buka
 `http://localhost:8000/tools/preview/index.html?part=sore&wx=rain&v=60` (tambahkan `&lite=1` untuk mode ringan,
-`&scn=gunung|hutan|danau|laut` untuk pemandangan lain, `&plate=D+1234+XYZ` untuk plat lain,
+`&scn=gunung|hutan|danau|laut` untuk pemandangan lain, `&tyre=1,0,0,2` untuk ban yang kurang angin, `&plate=D+1234+XYZ` untuk plat lain,
 `&bob=9,-6` untuk bodi depan naik dan belakang turun sekian piksel).
 
 ## Data dan privasi

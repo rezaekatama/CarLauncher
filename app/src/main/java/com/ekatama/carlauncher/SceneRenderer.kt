@@ -78,6 +78,9 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     enum class Road { FELT, SMOOTH, BUMPY }
     @Volatile var road = Road.FELT
 
+    /** The tyres that blink, in the order of [Wheel]. */
+    @Volatile var alerts: List<Alert> = emptyList()
+
     /** Receives the average frame time about every two seconds of animation. */
     @Volatile var onFrameTime: ((Float) -> Unit)? = null
 
@@ -149,6 +152,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private lateinit var pRoadStill: Program
     private lateinit var pPlain: Program
     private lateinit var pBody: Program
+    private lateinit var pTyre: Program
     private var cur = Program(0)
 
     private var tRoad = 0
@@ -190,6 +194,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private var rain = 0f
     private var fog = 0f
     private var thunder = false
+    private val shapes = Wheel.entries.map(TyreShape::of)
     private var flash = 0f
     private var nextFlash = 4.0
     private var glass = 1f
@@ -235,6 +240,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         pRoadStill = program("world", "road_still")
         pPlain = program("flat", "plain")
         pBody = program("body", "plain")
+        pTyre = program("flat", "tyre")
 
         tRoad = upload(bitmap("road.png"), GL_REPEAT, GL_REPEAT)
         loadingCar = false
@@ -318,6 +324,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         blurScene(s, a, b)
         screen()
         scene()
+        tyres()
         over()
         use(pGlass)
         tex("uTex", 0, b.tex)
@@ -361,6 +368,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
             stillPicture(still!!)
             rims()
             if (rain > 0.01f) rain()
+            tyres()
         }
         over()
         use(pGlass)
@@ -567,7 +575,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         if (changing) stale = true
         // an open sheet hides everything that moves
         val hidden = lite && sheet >= 1f && sheetTarget >= 1f && !stale
-        val busy = !hidden && (speed > 0f || targetSpeed > 0f || shaking || rain > 0f || flash > 0f || thunder || changing ||
+        val busy = !hidden && (speed > 0f || targetSpeed > 0f || shaking || warning || rain > 0f || flash > 0f || thunder || changing ||
             lite && stale || glass != glassTarget || sheet != sheetTarget)
         if (busy != animating) {
             animating = busy
@@ -810,6 +818,29 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         rim(1671.5f, 696f, 35.5f, 102.5f, 0.03f, 0.86f)
     }
 
+    private val warning get() = alerts.any { it != Alert.NONE }
+
+    /** The hidden ones first: a tyre in view is in front of them. */
+    private fun tyres() {
+        val alerts = alerts
+        if (alerts.all { it == Alert.NONE }) return
+        over()
+        use(pTyre)
+        for (w in TYRE_ORDER) {
+            val alert = alerts[w.ordinal]
+            if (alert == Alert.NONE) continue
+            val t = shapes[w.ordinal]
+            f("uRect", t.area[0], t.area[1], t.area[2], t.area[3])
+            f("uCentre", t.x, t.y)
+            f("uInv", t.inverse[0], t.inverse[1], t.inverse[2], t.inverse[3])
+            f("uSweep", t.sweep[0], t.sweep[1])
+            if (alert == Alert.SEVERE) f("uColor", 1f, 0.20f, 0.13f) else f("uColor", 1f, 0.80f, 0.05f)
+            f("uPulse", blink(clock, alert))
+            f("uHidden", if (w == Wheel.FRONT_RIGHT || w == Wheel.REAR_RIGHT) 1f else 0f)
+            draw()
+        }
+    }
+
     private fun glows(lift: Float) {
         glBlendFunc(GL_ONE, GL_ONE)
         use(pGlow)
@@ -975,6 +1006,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
 
     companion object {
         const val RAIL_W = 148f
+        private val TYRE_ORDER = listOf(Wheel.REAR_RIGHT, Wheel.FRONT_RIGHT, Wheel.REAR_LEFT, Wheel.FRONT_LEFT)
         private const val TAG = "Scene"
         /** Metres until the mirrored surroundings repeat. Longer than life, so they glide instead of flicker. */
         const val SHINE_M = 60.0

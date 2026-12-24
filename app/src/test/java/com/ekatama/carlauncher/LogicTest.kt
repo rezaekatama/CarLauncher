@@ -353,4 +353,103 @@ class LogicTest {
         assertTrue("$slow $fast", slow > 0.002f && fast > slow && fast < 0.03f)
         assertTrue("$few $many", few in 10..30 && many > 2 * few)
     }
+
+    private fun bytes(vararg v: Int) = v.map(Int::toByte).toByteArray()
+
+    private fun tyreFrame(wheel: Int, pressure: Int, temperature: Int, flags: Int = 0): ByteArray {
+        val f = intArrayOf(0x55, 0xAA, 8, wheel, pressure, temperature, flags)
+        return bytes(*f, f.reduce { a, b -> a xor b })
+    }
+
+    @Test
+    fun `tyre receiver frames are understood, whole, in pieces and between rubbish`() {
+        val seen = ArrayList<Pair<Wheel, Tyre>>()
+        val frames = TyreFrames { w, t -> seen += w to t }
+        // 29.9 psi and 29 degrees, as in the photo of the app that comes with it
+        assertTrue(frames.feed(tyreFrame(0x00, 60, 79)))
+        assertEquals(Wheel.FRONT_LEFT, seen[0].first)
+        assertEquals(29.94f, seen[0].second.kPa / KPA_PER_PSI, 0.01f)
+        assertEquals(29, seen[0].second.celsius)
+        seen.clear()
+
+        // byte by byte, with a header cut short before it and a wrong checksum after it
+        val bad = tyreFrame(0x01, 10, 80).also { it[7] = (it[7] + 1).toByte() }
+        val stream = bytes(0x00, 0x55, 0xAA, 0x08, 0x10) + tyreFrame(0x01, 50, 80, 0x08) + bad + tyreFrame(0x10, 61, 81, 0x10) +
+            tyreFrame(0x11, 0, 50, 0x20) + tyreFrame(0x05, 0, 50) + bytes(0x55, 0xAA, 9, 1, 1, 2, 3, 4, 0xF2)
+        for (b in stream) frames.feed(byteArrayOf(b))
+        assertEquals(listOf(Wheel.FRONT_RIGHT, Wheel.REAR_LEFT, Wheel.REAR_RIGHT), seen.map { it.first })
+        assertEquals(listOf(true, false, false), seen.map { it.second.leaking })
+        assertEquals(listOf(false, true, false), seen.map { it.second.weakBattery })
+        assertEquals(listOf(false, false, true), seen.map { it.second.noSignal })
+
+        // rubbish without end does not fill up or break anything
+        val noise = kotlin.random.Random(5)
+        repeat(50) { frames.feed(noise.nextBytes(64)) }
+        seen.clear()
+        repeat(3) { frames.feed(tyreFrame(0x11, 70, 80)) }
+        assertTrue(seen.any { it.first == Wheel.REAR_RIGHT && it.second.psi == 35 })
+    }
+
+    @Test
+    fun `what is sent to the receiver matches the known commands`() {
+        assertEquals(bytes(0x55, 0xAA, 6, 0x19, 0, 0xE0).toList(), TyreFrames.HELLO.toList())
+        assertEquals(bytes(0x55, 0xAA, 6, 0, 0, 0xF9).toList(), TyreFrames.RECEIVED.toList())
+        assertEquals(0xD982 to 0x06, TyreReceiver.ch340Speed(19200))
+        for (baud in listOf(2400, 9600, 19200, 115200)) {
+            // what the chip makes of the two values
+            val (high, low) = TyreReceiver.ch340Speed(baud)
+            val factor = (0x10000 - (high and 0xFF00 or low)) * (1L shl 3 * (3 - (high and 0x03)))
+            assertEquals(baud.toFloat(), 1532620800f / factor, baud * 0.003f)
+        }
+    }
+
+    @Test
+    fun `alerts follow the limit without flickering, and never come from a lost signal`() {
+        fun psi(v: Float) = Tyre(v * KPA_PER_PSI, 30)
+        assertEquals(Alert.NONE, alertFor(null, 28))
+        assertEquals(Alert.NONE, alertFor(psi(28f), 28))
+        assertEquals(Alert.LOW, alertFor(psi(27.5f), 28))
+        assertEquals(Alert.LOW, alertFor(psi(28.5f), 28, Alert.LOW))
+        assertEquals(Alert.NONE, alertFor(psi(29.5f), 28, Alert.LOW))
+        assertEquals(Alert.SEVERE, alertFor(psi(20f), 28))
+        assertEquals(Alert.LOW, alertFor(psi(23f), 28, Alert.SEVERE))
+        assertEquals(Alert.SEVERE, alertFor(psi(33f).copy(leaking = true), 28))
+        assertEquals(Alert.NONE, alertFor(Tyre(0f, 0, noSignal = true, leaking = true), 28, Alert.SEVERE))
+        assertEquals(0f, blink(0.0, Alert.LOW), 1e-4f)
+        assertEquals(1f, blink(0.5, Alert.LOW), 1e-4f)
+    }
+
+    @Test
+    fun `each tap on a simulated tyre goes one further, at any limit`() {
+        for (limit in listOf(26, 28, 30, 32)) {
+            var saved: String? = "0000"
+            for (want in listOf(Alert.LOW, Alert.SEVERE, Alert.NONE)) {
+                saved = DemoTyres(saved).next(Wheel.REAR_RIGHT)
+                val now = Wheel.entries.map { alertFor(DemoTyres(saved).tyre(it, limit), limit) }
+                assertEquals(listOf(Alert.NONE, Alert.NONE, Alert.NONE, want), now)
+            }
+        }
+        for (odd in listOf(null, "", "9x")) assertEquals(listOf(1, 0, 0, 1), DemoTyres(odd).levels.toList())
+    }
+
+    @Test
+    fun `tyre marks sit on the tyres of the photo`() {
+        // the wheels in view, measured in the photo (see body.vert)
+        val front = TyreShape.of(Wheel.FRONT_LEFT)
+        val rear = TyreShape.of(Wheel.REAR_LEFT)
+        assertEquals(1242f, front.x, 5f)
+        assertEquals(550.5f, front.y, 5f)
+        assertEquals(1556f, rear.x, 5f)
+        assertEquals(475.5f, rear.y, 5f)
+        for (w in Wheel.entries) {
+            val t = TyreShape.of(w)
+            // the edge of the tyre is inside the area that is drawn
+            val (x, y, width, height) = t.area.toList()
+            assertTrue("$w", t.x > x && t.x < x + width && t.y > y && t.y < y + height)
+            assertEquals("$w", 1f, t.inverse[3] * (TyreShape.project(if (w.code < 0x10) 0f else 2.455f, if (w.ordinal % 2 == 0) -0.045f else 1.375f, 0f)[1] - t.y), 0.05f)
+        }
+        // the hidden ones are on the far side of the car: further left, higher up and smaller
+        val hidden = TyreShape.of(Wheel.FRONT_RIGHT)
+        assertTrue(hidden.x < front.x && hidden.y < front.y && hidden.area[3] < front.area[3])
+    }
 }

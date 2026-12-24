@@ -67,6 +67,7 @@ class MainActivity : Activity() {
     private lateinit var statusMonitor: StatusMonitor
     private lateinit var btStart: BluetoothStart
     private lateinit var joltSensor: JoltSensor
+    private lateinit var receiver: TyreReceiver
     private var resumed = false
     private val io = Executors.newSingleThreadExecutor()
 
@@ -107,6 +108,10 @@ class MainActivity : Activity() {
     private lateinit var navPanel: GlassPanel
     private var panels: List<GlassPanel> = emptyList()
     private var dateUp = 0f
+    private var tyreTags: List<TextView> = emptyList()
+    private var tyreButtons: List<View> = emptyList()
+    private var tapped: Wheel? = null
+    private var alerts = List(Wheel.entries.size) { Alert.NONE }
 
     private val timeReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = showTime()
@@ -147,6 +152,7 @@ class MainActivity : Activity() {
         }
 
         joltSensor = JoltSensor(this) { scene.jolt(it) }
+        receiver = TyreReceiver(this, ::showTyres)
         btStart = BluetoothStart(this, prefs, { catalog.launch(it).also { ok -> if (!ok) toast(R.string.cannot_open) } }, { built && !sheetOpen }, { status.bluetooth }) {
             // from the activity itself, some Android versions leave it behind the app that covers it
             val home = Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
@@ -189,6 +195,7 @@ class MainActivity : Activity() {
             },
         )
         loadApps()
+        applyTyres()
         if (!tracker.allowed && !prefs.getBoolean("asked_location", false)) {
             prefs.edit().putBoolean("asked_location", true).apply()
             askLocation()
@@ -249,6 +256,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        receiver.stop()
         unregisterReceiver(packageReceiver)
         super.onDestroy()
     }
@@ -422,6 +430,40 @@ class MainActivity : Activity() {
         ui.addView(tappable(navCard, navPanel, title = null, click = ::openNavigation), box(170f, ny, 510f, 210f))
         dateUp = ny - 66f - (262f + lift)
 
+        // the pressure of a tyre, next to it for a moment after a tap on it
+        tyreTags = Wheel.entries.map { w ->
+            val (x, y) = when (w) {
+                Wheel.FRONT_LEFT -> 1420f to 606f
+                Wheel.FRONT_RIGHT -> 866f to 610f
+                Wheel.REAR_LEFT -> 1460f to 372f    // from here to the left, or it would not fit on the screen
+                Wheel.REAR_RIGHT -> 1260f to 340f
+            }
+            val tag = label(26f).apply {
+                gravity = Gravity.CENTER
+                maxLines = 2
+                visibility = View.GONE
+                setPadding(px(20f), px(8f), px(20f), px(8f))
+            }
+            val side = if (w == Wheel.REAR_LEFT) Gravity.END else Gravity.CENTER_HORIZONTAL
+            val holder = FrameLayout(this).apply { addView(tag, FrameLayout.LayoutParams(-2, -2, side or Gravity.CENTER_VERTICAL)) }
+            ui.addView(holder, box(x - 200f + vp.offX, y - 50f + vp.offY, 400f, 100f))
+            tag
+        }
+        tyreButtons = Wheel.entries.map { w ->
+            // left, top, width, height; the front left tyre covers part of the hidden one behind it
+            val (l, t, wide, high) = when (w) {
+                Wheel.FRONT_LEFT -> listOf(1120f, 482f, 200f, 176f)
+                Wheel.FRONT_RIGHT -> listOf(766f, 405f, 200f, 200f)
+                Wheel.REAR_LEFT -> listOf(1480f, 380f, 150f, 190f)
+                Wheel.REAR_RIGHT -> listOf(1170f, 360f, 160f, 122f)
+            }
+            View(this).apply {
+                contentDescription = getString(w.label)
+                setOnClickListener { tapTyre(w) }
+                ui.addView(this, box(l + vp.offX, t + vp.offY, wide, high))
+            }
+        }
+
         // dock
         val dy = top + 664f
         val dw = vp.dw - 180f - 90f
@@ -445,6 +487,7 @@ class MainActivity : Activity() {
         showRoute()
         showStatus()
         showSpeed()
+        showTyres()
     }
 
     private var dockTiles: List<GlassPanel> = emptyList()
@@ -599,6 +642,89 @@ class MainActivity : Activity() {
             !joltSensor.alive -> getString(R.string.shake_silent)
             else -> getString(R.string.shake_info, joltSensor.takePeak())
         }
+    }
+
+    private fun applyTyres() {
+        when (prefs.getString("tyres", null)) {
+            "usb" -> receiver.start()
+            else -> receiver.forget()
+        }
+        showTyres()
+    }
+
+    private val tyreLimit get() = prefs.getString("tyre_limit", null)?.toIntOrNull() ?: TYRE_LIMIT
+    private val demoTyres get() = DemoTyres(prefs.getString("tyre_demo", null))
+
+    private fun tyres(): List<Tyre?> = when (prefs.getString("tyres", null)) {
+        "usb" -> receiver.tyres.toList()
+        "demo" -> demoTyres.let { d -> Wheel.entries.map { d.tyre(it, tyreLimit) } }
+        else -> List(Wheel.entries.size) { null }
+    }
+
+    private fun tyreText(t: Tyre) = getString(if (t.leaking) R.string.t_leaking else R.string.psi, t.psi)
+
+    private fun showTyres() {
+        val now = tyres()
+        val simulated = prefs.getString("tyres", null) == "demo"
+        val next = now.mapIndexed { i, t -> alertFor(t, tyreLimit, alerts[i]) }
+        if (next != alerts || next != scene.renderer.alerts) {
+            alerts = next
+            scene.update { this.alerts = next }
+        }
+        val on = prefs.getString("tyres", null) != null
+        tyreButtons.forEach { it.visibility = if (on) View.VISIBLE else View.GONE }
+        tyreTags.forEachIndexed { i, tag ->
+            val shown = on && tapped?.ordinal == i
+            tag.visibility = if (shown) View.VISIBLE else View.GONE
+            if (!shown) return@forEachIndexed
+            val t = now[i]
+            val value = if (t == null || t.noSignal) getString(R.string.t_silent) else tyreText(t)
+            // never to be taken for the real thing
+            val text = getString(Wheel.entries[i].label) + "\n" + if (simulated) getString(R.string.t_simulated, value) else value
+            if (tag.text.toString() != text) tag.text = text
+            tag.background = GradientDrawable().apply {
+                cornerRadius = 22f * vp.scale
+                setColor(0xD9141820.toInt())
+                setStroke(
+                    px(2.5f),
+                    when (next[i]) {
+                        Alert.SEVERE -> 0xFFFF4D3D.toInt()
+                        Alert.LOW -> 0xFFFFCC1A.toInt()
+                        Alert.NONE -> 0x80FFFFFF.toInt()
+                    },
+                )
+            }
+        }
+    }
+
+    private val untap = Runnable { tapTyre(null) }
+
+    /** Shows the pressure of [w] for a while; a second tap puts it away. */
+    private fun tapTyre(w: Wheel?) {
+        tapped = w.takeIf { it != tapped }
+        ui.removeCallbacks(untap)
+        if (tapped != null) ui.postDelayed(untap, TYRE_TAG_MS)
+        showTyres()
+    }
+
+    private fun tyresInfo(): String = when (prefs.getString("tyres", null)) {
+        "demo" -> getString(R.string.tyres_demo_info)
+        "usb" -> when (receiver.state) {
+            TyreReceiver.State.OFF, TyreReceiver.State.NO_RECEIVER -> getString(R.string.tyres_no_receiver)
+            TyreReceiver.State.UNKNOWN -> getString(R.string.tyres_unknown, receiver.stranger)
+            TyreReceiver.State.NOT_ALLOWED -> getString(R.string.tyres_not_allowed)
+            TyreReceiver.State.FAILED -> getString(R.string.tyres_failed)
+            TyreReceiver.State.SILENT -> getString(R.string.tyres_silent)
+            TyreReceiver.State.READING -> Wheel.entries.joinToString("  ·  ") { w ->
+                val t = receiver.tyres[w.ordinal]
+                val name = getString(w.label)
+                when {
+                    t == null || t.noSignal -> getString(R.string.t_no_signal, name)
+                    else -> getString(R.string.t_reading, name, t.psi, t.celsius) + if (t.weakBattery) getString(R.string.t_battery) else ""
+                }
+            }
+        }
+        else -> getString(R.string.tyres_off_info)
     }
 
     private fun showSpeed() {
@@ -784,6 +910,40 @@ class MainActivity : Activity() {
                 if (felt.isAttachedToWindow) felt.postDelayed(this, 1_000)
             }
         })
+        choice(
+            R.string.s_tyres, "tyres",
+            listOf(null to getString(R.string.tyres_off), "usb" to getString(R.string.tyres_usb), "demo" to getString(R.string.tyres_demo)),
+            ::applyTyres,
+        )
+        val tyreMode = prefs.getString("tyres", null)
+        if (tyreMode == "demo") {
+            val demo = demoTyres
+            fun side(name: Int, w: Wheel) =
+                Triple(getString(R.string.t_demo, getString(name), tyreText(demo.tyre(w, tyreLimit))), demo.levels[w.ordinal] != 0) {
+                    prefs.edit().putString("tyre_demo", demo.next(w)).apply()
+                    showTyres()
+                    refresh()
+                }
+            row(R.string.s_tyres_front, listOf(side(R.string.t_left, Wheel.FRONT_LEFT), side(R.string.t_right, Wheel.FRONT_RIGHT)))
+            row(R.string.s_tyres_rear, listOf(side(R.string.t_left, Wheel.REAR_LEFT), side(R.string.t_right, Wheel.REAR_RIGHT)))
+        }
+        val air = label(22f, alpha = 0.55f)
+        body.addView(air, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
+        air.post(object : Runnable {
+            override fun run() {
+                air.text = tyresInfo()
+                if (air.isAttachedToWindow) air.postDelayed(this, 1_000)
+            }
+        })
+        if (tyreMode != null) {
+            row(R.string.s_tyres_limit, listOf(26, 28, 30, 32).map { psi ->
+                Triple(getString(R.string.psi, psi), psi == tyreLimit) {
+                    prefs.edit().putString("tyre_limit", "$psi").apply()
+                    showTyres()
+                    refresh()
+                }
+            } + if (tyreMode == "usb") listOf(Triple(getString(R.string.tyres_retry), false) { receiver.retry() }) else emptyList())
+        }
         choice(
             R.string.s_graphics, "graphics",
             listOf(null to getString(R.string.auto), "lite" to getString(R.string.lite), "full" to getString(R.string.full)),
@@ -1054,5 +1214,7 @@ class MainActivity : Activity() {
         const val PAGES = 3
         const val GAP = 22f
         const val DEMO_KMH = 60
+        const val TYRE_LIMIT = 28   // psi
+        const val TYRE_TAG_MS = 6_000L
     }
 }
