@@ -452,4 +452,50 @@ class LogicTest {
         val hidden = TyreShape.of(Wheel.FRONT_RIGHT)
         assertTrue(hidden.x < front.x && hidden.y < front.y && hidden.area[3] < front.area[3])
     }
+
+    @Test
+    fun `tyre alarm sounds when it gets worse, repeats a leak, and does not nag`() {
+        val alarm = TyreAlarm()
+        val all = List(4) { true }
+        fun at(s: Int, vararg a: Alert, known: List<Boolean> = all) =
+            alarm.next(List(4) { a.getOrElse(it) { Alert.NONE } }, known, s * 1000L)
+        assertEquals(Alert.NONE, at(1))
+        assertEquals(Alert.LOW, at(2, Alert.LOW))
+        assertEquals(null, alarm.due())
+        assertEquals(Alert.NONE, at(100, Alert.LOW))
+        // another tyre, and the first one getting worse
+        assertEquals(Alert.LOW, at(110, Alert.LOW, Alert.LOW))
+        assertEquals(Alert.SEVERE, at(120, Alert.SEVERE, Alert.LOW))
+        // twice more, a minute apart, and then no more
+        assertEquals(180_000L, alarm.due())
+        assertEquals(Alert.NONE, at(179, Alert.SEVERE, Alert.LOW))
+        assertEquals(Alert.SEVERE, at(180, Alert.SEVERE, Alert.LOW))
+        assertEquals(Alert.SEVERE, at(240, Alert.SEVERE, Alert.LOW))
+        assertEquals(null, alarm.due())
+        assertEquals(Alert.NONE, at(400, Alert.SEVERE, Alert.LOW))
+        // a lost signal is no recovery
+        assertEquals(Alert.NONE, at(900, known = List(4) { false }))
+        assertEquals(Alert.NONE, at(901, Alert.SEVERE, Alert.LOW))
+        // air put in long ago: new again, even if nothing was reported since
+        assertEquals(Alert.NONE, at(1000))
+        assertEquals(Alert.LOW, at(5000, Alert.LOW))
+        // a bad contact
+        assertEquals(Alert.NONE, at(5010))
+        assertEquals(Alert.NONE, at(5011, Alert.LOW))
+        assertEquals(Alert.NONE, at(5020))
+        assertEquals(Alert.LOW, at(5400, Alert.LOW))
+    }
+
+    @Test
+    fun `warning sounds are short, loud enough and free of clicks`() {
+        for (alert in listOf(Alert.LOW, Alert.SEVERE)) {
+            val pcm = TyreSound.samples(alert).map { it.toInt() }
+            assertTrue(pcm.size in 30_000..80_000)
+            assertTrue(pcm.max() in 12_000..26_000)
+            assertEquals(0, pcm.first())
+            assertEquals(0, pcm.last())
+            // no step larger than the tone itself makes
+            assertTrue(pcm.zipWithNext { a, b -> kotlin.math.abs(a - b) }.max() < 6_500)
+        }
+    }
 }

@@ -20,6 +20,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.InputFilter
 import android.text.InputType
@@ -257,6 +258,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         receiver.stop()
+        ui.removeCallbacks(soundAgain)
         unregisterReceiver(packageReceiver)
         super.onDestroy()
     }
@@ -671,6 +673,7 @@ class MainActivity : Activity() {
             alerts = next
             scene.update { this.alerts = next }
         }
+        soundTyres(now)
         val on = prefs.getString("tyres", null) != null
         tyreButtons.forEach { it.visibility = if (on) View.VISIBLE else View.GONE }
         tyreTags.forEachIndexed { i, tag ->
@@ -695,6 +698,19 @@ class MainActivity : Activity() {
                 )
             }
         }
+    }
+
+    private val tyreSound get() = prefs.getString("tyre_sound", null) != "off"
+    private val soundAgain = Runnable { showTyres() }
+
+    /** Works behind other apps too: as the home screen the launcher stays alive, and the receiver goes on. */
+    private fun soundTyres(now: List<Tyre?>) {
+        ui.removeCallbacks(soundAgain)
+        // a simulated tyre is heard when it is tapped in the settings, not on every start
+        if (prefs.getString("tyres", null) != "usb" || !tyreSound) return
+        val time = SystemClock.elapsedRealtime()
+        TyreSound.play(tyreAlarm.next(alerts, now.map { it != null && !it.noSignal }, time))
+        tyreAlarm.due()?.let { ui.postDelayed(soundAgain, (it - time).coerceAtLeast(0)) }
     }
 
     private val untap = Runnable { tapTyre(null) }
@@ -922,6 +938,7 @@ class MainActivity : Activity() {
                 Triple(getString(R.string.t_demo, getString(name), tyreText(demo.tyre(w, tyreLimit))), demo.levels[w.ordinal] != 0) {
                     prefs.edit().putString("tyre_demo", demo.next(w)).apply()
                     showTyres()
+                    if (tyreSound) TyreSound.play(alerts[w.ordinal])
                     refresh()
                 }
             row(R.string.s_tyres_front, listOf(side(R.string.t_left, Wheel.FRONT_LEFT), side(R.string.t_right, Wheel.FRONT_RIGHT)))
@@ -943,6 +960,16 @@ class MainActivity : Activity() {
                     refresh()
                 }
             } + if (tyreMode == "usb") listOf(Triple(getString(R.string.tyres_retry), false) { receiver.retry() }) else emptyList())
+            fun sound(name: Int, value: String?) = Triple(getString(name), prefs.getString("tyre_sound", null) == value) {
+                prefs.edit().putString("tyre_sound", value).apply()
+                showTyres()
+                refresh()
+            }
+            row(R.string.s_tyres_sound, listOf(
+                sound(R.string.turned_on, null), sound(R.string.tyres_off, "off"),
+                Triple(getString(R.string.tyres_try_low), false) { TyreSound.play(Alert.LOW) },
+                Triple(getString(R.string.tyres_try_severe), false) { TyreSound.play(Alert.SEVERE) },
+            ))
         }
         choice(
             R.string.s_graphics, "graphics",
@@ -1216,5 +1243,8 @@ class MainActivity : Activity() {
         const val DEMO_KMH = 60
         const val TYRE_LIMIT = 28   // psi
         const val TYRE_TAG_MS = 6_000L
+
+        /** Outlives the activity, so a new one does not repeat what was heard already. */
+        private val tyreAlarm = TyreAlarm()
     }
 }

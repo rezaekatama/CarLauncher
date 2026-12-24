@@ -84,7 +84,9 @@ bersama aplikasi `com.syt.tmps`. **Bagian ini ditulis dari dokumentasi protokol 
 2. Tutup paksa aplikasi itu dan matikan mulai otomatisnya: hanya satu aplikasi yang bisa memegang penerimanya.
 3. Pilih **Sensor USB**, izinkan akses USB, dan centang "selalu" kalau ditawarkan.
 
-Launcher hanya menampilkan peringatan di layar utamanya, tanpa suara dan tidak di atas aplikasi lain. Protokolnya dipelajari
+**Bunyi peringatan** (bawaan nyala): dua nada sekali saat ban mulai kurang, enam nada cepat saat bocor yang diulang dua kali
+berjarak satu menit. Bunyinya juga terdengar saat aplikasi lain tampil, mengikuti volume media, dan tidak menjeda musik.
+Gambarnya sendiri hanya ada di layar utama. Protokolnya dipelajari
 dari [cedricp/USB-TPMS](https://github.com/cedricp/USB-TPMS), [SamSkjord/TPMS](https://github.com/SamSkjord/TPMS), dan
 [zugetor/usb-tpms-reverse-engineer](https://github.com/zugetor/usb-tpms-reverse-engineer).
 

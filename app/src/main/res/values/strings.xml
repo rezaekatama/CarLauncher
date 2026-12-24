@@ -71,6 +71,9 @@
     <string name="tyres_demo">Simulasi</string>
     <string name="tyres_retry">Coba lagi</string>
     <string name="s_tyres_limit">Batas kurang</string>
+    <string name="s_tyres_sound">Bunyi peringatan</string>
+    <string name="tyres_try_low">Coba: kurang</string>
+    <string name="tyres_try_severe">Coba: bocor</string>
     <string name="s_tyres_front">Simulasi depan</string>
     <string name="s_tyres_rear">Simulasi belakang</string>
     <string name="t_left">Kiri</string>
