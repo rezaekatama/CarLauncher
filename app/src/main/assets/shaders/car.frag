@@ -14,6 +14,7 @@ uniform sampler2D uEnv;    // blurred surroundings, tiling in x
 uniform vec2 uShine;       // offset of the surroundings, of the street lights
 uniform vec3 uHaze;
 uniform float uLamp;
+uniform vec4 uAround;       // colour of the trees, hills or water beside the road, and how much of it shows
 void main() {
     vec4 t = texture2D(uTex, vUv);   // premultiplied
     float l = dot(t.rgb, vec3(0.30, 0.59, 0.11));
@@ -28,5 +29,8 @@ void main() {
     band *= band * uLamp * g.g;
     c *= 1.0 + g.b * e * 1.25;
     c += g.b * (max(e, 0.0) * 0.34 * uHaze + band * (t.rgb + 0.09) * vec3(1.0, 0.70, 0.40));
+    // they colour whatever faces the horizon: doors, flanks and windows
+    float side = g.b * uAround.a * max(1.0 - abs(g.g - 0.42) * 1.7, 0.0);
+    c = mix(c, uAround.rgb * t.a * (1.0 + e * 1.6), side);
     gl_FragColor = vec4(min(c, vec3(t.a)), t.a);
 }

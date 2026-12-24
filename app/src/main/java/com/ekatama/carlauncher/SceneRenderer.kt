@@ -96,6 +96,11 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         val near = json.optJSONArray("near")?.let(::Strip)
         val ground: String = json.getString("ground")
         val strips get() = listOfNotNull(far, near)
+
+        /** What slides over the paint, and the colour the surroundings give it. */
+        val mirror: String = json.getString("mirror")
+        val around = json.getJSONArray("around").let { a -> FloatArray(4) { a.getDouble(it).toFloat() } }
+        val files get() = strips.map { it.file } + mirror
         val city get() = ground == "street"
     }
 
@@ -218,7 +223,6 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         tCar = upload(carWith(carPlate), GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
         tRim = upload(bitmap("rim.png"), GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
         tGloss = upload(bitmap("gloss.png"), GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE, mip = false)
-        tEnv = upload(bitmap("env.png"), GL_REPEAT, GL_CLAMP_TO_EDGE, mip = false)
         tRain = upload(bitmap("rain.png"), GL_REPEAT, GL_REPEAT)
 
         // the GL context is new: every texture and framebuffer name from before is gone
@@ -232,7 +236,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         loadingLand = null
         pendingLand = null
         land = land(scenery)
-        show(land, land.strips.map { bitmap(it.file) })
+        show(land, land.files.map(::bitmap))
         val s = wanted ?: SceneState(DayPart.now(), Sky.CLOUDY)
         skyA = makeSky(s.key, bitmap("sky_${s.key}.webp"))
         rain = s.rain
@@ -453,6 +457,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
             loadingLand = null
             if (l.scenery == scenery) {
                 glDeleteTextures(land.strips.size, land.strips.map { it.tex }.toIntArray(), 0)
+                glDeleteTextures(1, intArrayOf(tEnv), 0)
                 show(l, pictures)
                 land = l
                 stale = true
@@ -476,7 +481,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         if (land.scenery != scenery && loadingLand == null) {
             val l = land(scenery)
             loadingLand = l.scenery
-            loader.execute { pendingLand = l to l.strips.map { bitmap(it.file) } }
+            loader.execute { pendingLand = l to l.files.map(::bitmap) }
         }
         val la = skyA!!.look
         val lb = (skyB ?: skyA!!).look
@@ -712,6 +717,8 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         f("uShine", if (moving) panShine.toFloat() else 0f, dist.toFloat() / 24f)
         rgb("uHaze", HAZE)
         f("uLamp", if (moving) lamp * pool else 0f)
+        val a = land.around
+        f("uAround", look[CITY] * LAND * a[0], look[CITY + 1] * LAND * a[1], look[CITY + 2] * LAND * a[2], a[3])
         draw()
     }
 
@@ -829,8 +836,11 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private fun makeSky(key: String, bmp: Bitmap) =
         SkyTex(key, upload(bmp, GL_REPEAT, GL_CLAMP_TO_EDGE), looks.getValue(key))
 
-    private fun show(l: Land, pictures: List<Bitmap>) =
+    /** [pictures] as in [Land.files]. */
+    private fun show(l: Land, pictures: List<Bitmap>) {
         l.strips.zip(pictures).forEach { (s, bmp) -> s.tex = upload(bmp, GL_REPEAT, GL_CLAMP_TO_EDGE) }
+        tEnv = upload(pictures.last(), GL_REPEAT, GL_CLAMP_TO_EDGE, mip = false)
+    }
 
     private fun upload(bmp: Bitmap, wrapS: Int, wrapT: Int, mip: Boolean = true): Int {
         val id = IntArray(1)

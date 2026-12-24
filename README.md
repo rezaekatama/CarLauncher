@@ -8,7 +8,8 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 - **Nomor plat bisa diganti**, papan putih dengan huruf hitam.
 - **Langit mengikuti cuaca** di lokasi mobil: cerah, berawan, mendung, kabut, hujan, badai.
 - **Roda berputar dan jalan bergerak** sesuai kecepatan GPS, dan berhenti saat mobil berhenti.
-- **Pantulan di bodi mobil ikut bergerak**: langit dan gedung di siang hari, lampu jalan di malam hari.
+- **Pantulan di bodi mobil ikut bergerak** dan menyesuaikan pemandangan: gedung dan lampu jalan di kota, pucuk pinus di
+  hutan, punggung gunung, atau laut terbuka.
 - **Kartu musik** menampilkan apa pun yang sedang diputar: Bluetooth, YouTube, YouTube Music, Spotify, dan lainnya.
 - **Kartu navigasi CarPlay**: arah belok, jarak, nama jalan, dan waktu tiba dari CarLink, tampil selama ada rute.
 - **Lanjut otomatis**: musik yang berhenti karena suara arahan navigasi diputar lagi setelah suaranya selesai.
@@ -94,7 +95,7 @@ Perlu JDK 17+ dan Android SDK 35. APK rilis ditandatangani dengan kunci debug me
 
 Pratinjau latar di browser, dengan shader dan gambar yang sama: jalankan `python3 -m http.server` di folder ini, lalu buka
 `http://localhost:8000/tools/preview/index.html?part=sore&wx=rain&v=60` (tambahkan `&lite=1` untuk mode ringan,
-`&scn=gunung|hutan|danau|laut` untuk pemandangan lain). Nomor plat digambar oleh aplikasi, jadi di pratinjau masih plat hitam bawaan foto.
+`&scn=gunung|hutan|danau|laut` untuk pemandangan lain, `&plate=D+1234+XYZ` untuk plat lain).
 
 ## Data dan privasi
 
