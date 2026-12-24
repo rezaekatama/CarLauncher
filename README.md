@@ -4,7 +4,7 @@ Peluncur (launcher) Android untuk head unit mobil: sederhana, modern, gaya kaca,
 Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 
 - **Latar mengikuti waktu**: pagi (05.00), siang (10.00), sore (15.30), malam (18.15).
-- **Lima pemandangan**: kota, pegunungan, hutan, danau, atau laut.
+- **Lima pemandangan**: kota, pegunungan, hutan dengan Tangkuban Perahu di belakangnya, danau, atau laut.
 - **Nomor plat bisa diganti**, papan putih dengan huruf hitam.
 - **Langit mengikuti cuaca** di sekitar mobil, dari pengamatan bandara terdekat: cerah, berawan, mendung, kabut, hujan, badai.
 - **Roda berputar dan jalan bergerak** sesuai kecepatan GPS, dan berhenti saat mobil berhenti.
@@ -146,5 +146,7 @@ mengunduh sampul album bila pemutar memberikannya sebagai tautan.
   disunting; pelek dan dinding ban depan dibuat dari foto roda asli kiriman pemilik mobil. **Hak cipta foto milik pemiliknya: untuk pemakaian pribadi, jangan disebarkan tanpa izin.**
 - Langit, aspal, dan pemandangan: [Poly Haven](https://polyhaven.com) (CC0). Pemandangan dibuat dari panorama Champagne
   Castle 1, Steinbach Field, Whipple Creek Regional Park 04, Immenstädter Horn, Radkow Lake, dan Dalkey View.
+- Gunung di pemandangan hutan: Tangkuban Perahu dilihat dari Lembang, dihitung dari data ketinggian
+  [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen; di daerah ini dari SRTM, NASA/USGS).
 - Cuaca: [NOAA Aviation Weather Center](https://aviationweather.gov).
 - Huruf pelat: Barlow Condensed (OFL, lisensinya di `app/src/main/assets/font/OFL.txt`).

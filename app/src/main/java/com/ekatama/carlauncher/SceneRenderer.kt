@@ -113,7 +113,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         val files get() = strips.map { it.file } + mirror
         val city get() = ground == "street"
 
-        /** Trees right behind the guard rail, instead of a landscape in the distance. */
+        /** Trees right behind the guard rail, with the landscape showing above them. */
         val forest get() = ground == "forest"
     }
 
@@ -634,9 +634,10 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         rgb("uHaze", HAZE)
         rgb("uTint", CITY, if (land.city) 1f else LAND)
         f("uLights", look[LIGHTS])
-        f("uMist", if (land.forest) 0f else 0.30f)
-        strip(land.far, if (land.forest) (0.5f + 0.5f * clearNear) * (1 - fog * 0.5f) else clear * (1 - fog * 0.85f))
-        land.near?.let { strip(it, clearNear) }
+        f("uMist", if (land.forest) 0.18f else 0.30f)
+        strip(land.far, (if (land.forest) min(1f, clear * 1.25f) else clear) * (1 - fog * 0.85f))
+        if (land.forest) f("uMist", 0f)   // it stands right behind the guard rail
+        land.near?.let { strip(it, if (land.forest) (0.5f + 0.5f * clearNear) * (1 - fog * 0.5f) else clearNear) }
         if (!land.city) ground()
     }
 
