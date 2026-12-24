@@ -20,7 +20,7 @@ void main() {
     w = min(w, min(outside(p, vec2(1556.0, 475.5), vec2(30.0, 71.0), 1.18),
                    outside(p, vec2(1534.5, 523.0), vec2(37.0, 25.0), 1.30)));
     // nothing moves at the edge of the mesh
-    w *= smoothstep(722.0, 748.0, p.x) * smoothstep(1622.0, 1596.0, p.x)
+    w *= smoothstep(736.0, 756.0, p.x) * smoothstep(1622.0, 1596.0, p.x)
         * smoothstep(128.0, 148.0, p.y) * smoothstep(652.0, 622.0, p.y);
     // light mode has the horizon in the same picture: it stays straight right up to the car
     float level = smoothstep(236.0, 250.0, p.y) * smoothstep(392.0, 366.0, p.y);

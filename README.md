@@ -145,6 +145,6 @@ mengunduh sampul album bila pemutar memberikannya sebagai tautan.
 - Foto dasar mobil: [Moladin](https://moladin.com/news/daihatsu-ayla-r-2017-bekas/). Latar, pelat, dan roda depannya
   disunting; pelek dan dinding ban depan dibuat dari foto roda asli kiriman pemilik mobil. **Hak cipta foto milik pemiliknya: untuk pemakaian pribadi, jangan disebarkan tanpa izin.**
 - Langit, aspal, dan pemandangan: [Poly Haven](https://polyhaven.com) (CC0). Pemandangan dibuat dari panorama Champagne
-  Castle 1, Steinbach Field, Autumn Hill View, Immenstädter Horn, Radkow Lake, dan Dalkey View.
+  Castle 1, Steinbach Field, Whipple Creek Regional Park 04, Immenstädter Horn, Radkow Lake, dan Dalkey View.
 - Cuaca: [NOAA Aviation Weather Center](https://aviationweather.gov).
 - Huruf pelat: Barlow Condensed (OFL, lisensinya di `app/src/main/assets/font/OFL.txt`).

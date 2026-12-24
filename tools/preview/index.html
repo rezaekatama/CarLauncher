@@ -41,11 +41,11 @@ function scene(m){backdrop(m);gl.disable(gl.BLEND);road_(m);walls(m);over();car_
 function backdrop(m){gl.disable(gl.BLEND);
  use(sky);f('uRect',-ox,-oy,DW,297+oy+16);samp('uSkyA',0,T.sky);samp('uSkyB',1,T.sky);f('uMix',0);f('uPan',m.sky);f('uSpan',DW/1827);f('uHaze',...haze);f('uFog',fogA);f('uFlash',flash);draw();
  over();use(street?city:land_);f('uHaze',...haze);f('uTint',...L.slice(3,6).map(x=>x*(street?1:LAND)));f('uLights',L[7]);const clear=street?L[6]:Math.min(1,L[6]*.6+.4);
- layer(SC.far,m.far,T.far,clear*(1-fogA*.85));if(SC.near)layer(SC.near,m.near,T.near,Math.min(1,clear*1.35)*(1-fogA*.7));if(!street)ground(m,clear*(1-fogA*.7))}
+ const forest=SC.ground=='forest';f('uMist',forest?0:.3);layer(SC.far,m.far,T.far,forest?(.5+.5*Math.min(1,clear*1.35)*(1-fogA*.7))*(1-fogA*.5):clear*(1-fogA*.85));if(SC.near)layer(SC.near,m.near,T.near,Math.min(1,clear*1.35)*(1-fogA*.7));if(!street)ground(m,clear*(1-fogA*.7))}
 function layer([,w,y,h],pan,t,c){f('uSpan',DW/w);f('uClear',c);f('uRect',-ox,y,DW,h);f('uPan',pan);samp('uTex',0,t);draw()}
 function ground(m,clear){gl.disable(gl.BLEND);const wide=()=>{f('uAxA',1500,0,0);f('uAxB',0,700,0)};
  if(SC.ground=='water'){use(water);f('uDist',m.d);samp('uTex',0,T.road);samp('uSkyA',1,T.sky);samp('uSkyB',2,T.sky);const n=SC.near||SC.far;samp('uLand',3,SC.near?T.near:T.far);f('uMirror',1/n[1],ox/n[1]-(SC.near?m.near:m.far),1/n[3],.75);f('uClear',clear);f('uMix',0);f('uPan',m.sky);f('uHaze',...haze);f('uTint',...L.slice(3,6).map(x=>x*LAND));f('uFog',fogA);f('uOrg',-6,10,-1.2);wide();draw()}
- use(grass);f('uDist',m.d);samp('uTex',0,T.road);f('uHaze',...haze);f('uTint',...L.slice(8,11));f('uFog',fogA);f('uSmear',Math.min(1,m.v/7));f('uOrg',-6,8.9,0);wide();if(SC.ground=='water')f('uAxB',0,1.2,0);draw()}
+ use(grass);f('uDist',m.d);samp('uTex',0,T.road);f('uHaze',...haze);f('uTint',...L.slice(8,11));f('uFog',fogA);f('uSmear',Math.min(1,m.v/7));f('uOrg',-6,8.9,0);wide();if(SC.ground!='grass')f('uAxB',0,SC.ground=='forest'?2.6:1.2,0);draw()}
 function road_(m){const v=m.v,step=v/60;use(road);f('uDist',m.d);samp('uTex',0,T.road);samp('uSkyA',1,T.sky);samp('uSkyB',2,T.sky);f('uMix',0);f('uPan',m.sky);f('uHaze',...haze);f('uTint',...L.slice(8,11));f('uFog',fogA);f('uWet',wet);f('uShadow',L[18]);f('uLamp',lamp);f('uPool',+street);f('uSmear',Math.min(1,v/7));f('uStep',step);f('uFlash',flash);
  f('uOrg',-14,-9,0);f('uAxA',214,0,0);f('uAxB',0,18,0);draw()}
 function walls(m){const step=m.v/(lite?30:60);use(wall);f('uDist',m.d);samp('uTex',0,T.road);f('uHaze',...haze);f('uTint',...L.slice(8,11).map(x=>x*1.15));f('uFog',fogA);f('uLamp',street?lamp:0);f('uStep',step);f('uAxA',214,0,0);

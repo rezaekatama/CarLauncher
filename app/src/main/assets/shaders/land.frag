@@ -11,7 +11,8 @@ uniform float uSpan;
 uniform vec3 uHaze;
 uniform vec3 uTint;
 uniform float uClear;     // 1 = crisp, 0 = lost in haze
+uniform float uMist;      // extra haze at the foot
 void main() {
     vec4 t = texture2D(uTex, vec2(vUv.x * uSpan - uPan, vUv.y));
-    gl_FragColor = vec4(mix(uHaze * t.a, uTint * t.rgb, uClear * (1.0 - 0.30 * vUv.y)), t.a);
+    gl_FragColor = vec4(mix(uHaze * t.a, uTint * t.rgb, uClear * (1.0 - uMist * vUv.y)), t.a);
 }

@@ -1,7 +1,7 @@
 {
   "kota":   {"far": ["city_far.png", 1800, 130, 170, 0.45], "near": ["city_near.png", 1800, 178, 134, 1.6], "ground": "street", "mirror": "env.png", "around": [0, 0, 0, 0]},
   "gunung": {"far": ["gunung_far.webp", 2254, 72, 230, 0.35], "near": ["gunung_near.webp", 1690, 162, 140, 1.6], "ground": "grass", "mirror": "env_gunung.png", "around": [0.34, 0.42, 0.22, 0.13]},
-  "hutan":  {"far": ["hutan_far.webp", 2000, 122, 180, 0.45], "near": ["hutan_near.webp", 1241, 12, 290, 3.0], "ground": "grass", "mirror": "env_hutan.png", "around": [0.18, 0.32, 0.14, 0.19]},
+  "hutan":  {"far": ["hutan.webp", 1840, 6, 460, 5.0], "near": null, "ground": "forest", "mirror": "env_hutan.png", "around": [0.18, 0.32, 0.14, 0.19]},
   "danau":  {"far": ["gunung_far.webp", 2100, 87, 214, 0.35], "near": ["danau_near.webp", 1941, 150, 150, 1.2], "ground": "water", "mirror": "env_danau.png", "around": [0.24, 0.42, 0.40, 0.14]},
   "laut":   {"far": ["laut_far.webp", 2100, 219, 80, 0.4], "near": null, "ground": "water", "mirror": "env_laut.png", "around": [0.30, 0.52, 0.64, 0.13]}
 }

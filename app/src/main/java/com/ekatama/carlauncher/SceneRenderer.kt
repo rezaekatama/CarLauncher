@@ -112,6 +112,9 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         val around = json.getJSONArray("around").let { a -> FloatArray(4) { a.getDouble(it).toFloat() } }
         val files get() = strips.map { it.file } + mirror
         val city get() = ground == "street"
+
+        /** Trees right behind the guard rail, instead of a landscape in the distance. */
+        val forest get() = ground == "forest"
     }
 
     private val loader = Executors.newSingleThreadExecutor()
@@ -631,7 +634,8 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         rgb("uHaze", HAZE)
         rgb("uTint", CITY, if (land.city) 1f else LAND)
         f("uLights", look[LIGHTS])
-        strip(land.far, clear * (1 - fog * 0.85f))
+        f("uMist", if (land.forest) 0f else 0.30f)
+        strip(land.far, if (land.forest) (0.5f + 0.5f * clearNear) * (1 - fog * 0.5f) else clear * (1 - fog * 0.85f))
         land.near?.let { strip(it, clearNear) }
         if (!land.city) ground()
     }
@@ -649,7 +653,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         draw()
     }
 
-    /** Grass, or water behind a verge, from the road to the horizon. */
+    /** Grass from the road to the horizon, or a verge with water or a forest behind it. */
     private fun ground() {
         glDisable(GL_BLEND)
         val water = land.ground == "water"
@@ -678,7 +682,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         rgb("uTint", ROAD)
         f("uFog", fog)
         f("uSmear", min(1f, speed / 7f))
-        groundQuad(8.9f, 0f, if (water) 1.2f else 700f)
+        groundQuad(8.9f, 0f, if (water) 1.2f else if (land.forest) 2.6f else 700f)
     }
 
     private fun groundQuad(t: Float, h: Float, width: Float) {

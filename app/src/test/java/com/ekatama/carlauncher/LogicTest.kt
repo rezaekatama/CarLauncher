@@ -107,7 +107,7 @@ class LogicTest {
             val land = json.getJSONObject(s.key)
             assertTrue(File("src/main/assets/tex/${land.getString("mirror")}").exists())
             assertEquals(4, land.getJSONArray("around").length())
-            assertTrue(land.getString("ground") in listOf("street", "grass", "water"))
+            assertTrue(land.getString("ground") in listOf("street", "grass", "water", "forest"))
             for (strip in listOfNotNull(land.getJSONArray("far"), land.optJSONArray("near"))) {
                 assertEquals(5, strip.length())
                 assertTrue(strip.getString(0), File("src/main/assets/tex/${strip.getString(0)}").exists())
