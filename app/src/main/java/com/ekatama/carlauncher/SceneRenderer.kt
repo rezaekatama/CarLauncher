@@ -15,11 +15,13 @@ import java.util.concurrent.Executors
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.tanh
 import kotlin.random.Random
 
 /** A frosted-glass panel in design pixels. The renderer draws it with the live, blurred scene behind. */
@@ -50,7 +52,8 @@ class Viewport(val width: Int, val height: Int) {
  * Draws sky, skyline, road, car and glass. Mirrors tools/preview/index.html, which runs the same shaders in a browser.
  *
  * In [lite] mode everything that stays put on screen (car, shadow, headlights, haze, glass) is drawn once into [still];
- * a frame is then little more than the asphalt, the wheels and that one picture on top.
+ * a frame is then little more than the asphalt, the wheels and that one picture on top. Its part with the car bends when
+ * the car goes over a bump.
  */
 class SceneRenderer(private val context: Context, private val onNeedsFrames: (Boolean) -> Unit) : GLSurfaceView.Renderer {
 
@@ -67,6 +70,12 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
 
     /** Weak hardware: no moving reflections, half the frame rate, most of the picture reused. */
     @Volatile var lite = false
+
+    /** What the head unit feels right now, m/s² upwards. The body of the car answers to it. */
+    @Volatile var jolt = 0f
+
+    /** Shake the car on an invented road instead. */
+    @Volatile var bumpy = false
 
     /** Receives the average frame time about every two seconds of animation. */
     @Volatile var onFrameTime: ((Float) -> Unit)? = null
@@ -135,6 +144,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private lateinit var pRoadLite: Program
     private lateinit var pRoadStill: Program
     private lateinit var pPlain: Program
+    private lateinit var pBody: Program
     private var cur = Program(0)
 
     private var tRoad = 0
@@ -166,6 +176,10 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private var clock = 0.0
     private var panSky = 0.0
     private var panShine = 0.0
+    private val springs = Suspension()
+    private val bumps = BumpyRoad()
+    private var liftFront = 0f
+    private var liftRear = 0f
     private var lastNs = 0L
     private var mix = 0f
     private var rain = 0f
@@ -205,7 +219,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         pWater = program("world", "water")
         pRoad = program("world", "road")
         pWall = program("world", "wall")
-        pCar = program("flat", "car")
+        pCar = program("body", "car")
         pRim = program("rim", "rim")
         pGlow = program("flat", "glow")
         pRain = program("flat", "rain")
@@ -215,6 +229,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         pRoadLite = program("world", "road_lite")
         pRoadStill = program("world", "road_still")
         pPlain = program("flat", "plain")
+        pBody = program("body", "plain")
 
         tRoad = upload(bitmap("road.png"), GL_REPEAT, GL_REPEAT)
         loadingCar = false
@@ -243,12 +258,14 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         fog = s.sky.fog
         mix = 0f
 
-        val quad = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer()
-        quad.put(floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)).position(0)
+        // one quad, and after it the same square as a fine mesh
+        val points = floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f) + mesh()
+        val quad = ByteBuffer.allocateDirect(points.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        quad.put(points).position(0)
         val b = IntArray(1)
         glGenBuffers(1, b, 0)
         glBindBuffer(GL_ARRAY_BUFFER, b[0])
-        glBufferData(GL_ARRAY_BUFFER, 32, quad, GL_STATIC_DRAW)
+        glBufferData(GL_ARRAY_BUFFER, points.size * 4, quad, GL_STATIC_DRAW)
         glEnableVertexAttribArray(0)
         glVertexAttribPointer(0, 2, GL_FLOAT, false, 0, 0)
         glDisable(GL_DEPTH_TEST)
@@ -317,7 +334,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
             over()
             roadStill()
             car(moving = false)
-            glows()
+            glows(0f)
             over()
             scrim()
             use(pGlass)
@@ -336,10 +353,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
             roadLite()
             walls()
             over()
-            use(pPlain)
-            f("uRect", -vp.offX, -vp.offY, vp.dw, vp.dh)
-            tex("uTex", 0, still!!.tex)
-            draw()
+            stillPicture(still!!)
             rims()
             if (rain > 0.01f) rain()
         }
@@ -348,6 +362,45 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         tex("uTex", 0, b.tex)
         if (!covered && glass > 0.01f) panes(if (baked.isEmpty()) panels else panels.filter { it.press > 0f })
         if (sheet > 0.01f) sheetPane()
+    }
+
+    private fun stillPicture(t: Target) {
+        val x = -vp.offX
+        val y = -vp.offY
+        if (liftFront == 0f && liftRear == 0f) {
+            use(pPlain)
+            f("uRect", x, y, vp.dw, vp.dh)
+            tex("uTex", 0, t.tex)
+            draw()
+            return
+        }
+        // the same pixels, but the part with the car in it as a mesh that gives
+        use(pBody)
+        tex("uTex", 0, t.tex)
+        val right = CAR_X + CAR_W
+        val bottom = CAR_Y + CAR_H
+        part(x, y, vp.dw, CAR_Y - y)
+        part(x, bottom, vp.dw, y + vp.dh - bottom)
+        part(x, CAR_Y, CAR_X - x, CAR_H)
+        part(right, CAR_Y, x + vp.dw - right, CAR_H)
+        part(CAR_X, CAR_Y, CAR_W, CAR_H, moves = true)
+    }
+
+    private fun part(x: Float, y: Float, w: Float, h: Float, moves: Boolean = false) {
+        f("uRect", x, y, w, h)
+        f("uPart", (x + vp.offX) / vp.dw, (y + vp.offY) / vp.dh, w / vp.dw, h / vp.dh)
+        body(moves)
+    }
+
+    /** The rectangle set before, with the body of the car up or down if it [moves]. */
+    private fun body(moves: Boolean) {
+        if (moves && (liftFront != 0f || liftRear != 0f)) {
+            f("uMove", liftFront, liftRear)
+            glDrawArrays(GL_TRIANGLE_STRIP, 4, MESH_POINTS)
+        } else {
+            f("uMove", 0f, 0f)
+            draw()
+        }
     }
 
     private fun screen() {
@@ -415,6 +468,11 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         panSky = (panSky + step * 2e-5) % 1.0
         for (l in land.strips) l.pan = (l.pan + step * l.pace / l.w) % 1.0
         panShine = (panShine + step / SHINE_M) % 1.0
+        val felt = if (bumpy) bumps.jolt(dt, speed) else jolt
+        springs.advance(dt, felt, speed)
+        liftFront = lift(springs.front)
+        liftRear = lift(springs.rear) * 0.75f   // further away
+        val shaking = bumpy || springs.moving || abs(felt) > Suspension.DEAD
 
         val fade = dt / 0.28f
         glass += (glassTarget - glass).coerceIn(-fade, fade)
@@ -499,7 +557,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         if (changing) stale = true
         // an open sheet hides everything that moves
         val hidden = lite && sheet >= 1f && sheetTarget >= 1f && !stale
-        val busy = !hidden && (speed > 0f || targetSpeed > 0f || rain > 0f || flash > 0f || thunder || changing ||
+        val busy = !hidden && (speed > 0f || targetSpeed > 0f || shaking || rain > 0f || flash > 0f || thunder || changing ||
             lite && stale || glass != glassTarget || sheet != sheetTarget)
         if (busy != animating) {
             animating = busy
@@ -538,7 +596,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         over()
         car(moving = true)
         rims()
-        glows()
+        glows(liftFront)
         over()
         if (rain > 0.01f) rain()
         scrim()
@@ -705,7 +763,8 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
 
     private fun car(moving: Boolean) {
         use(pCar)
-        f("uRect", CAR_X, CAR_Y, 900f, 559.5f)
+        f("uRect", CAR_X, CAR_Y, CAR_W, CAR_H)
+        f("uPart", 0f, 0f, 1f, 1f)
         tex("uTex", 0, tCar)
         rgb("uTint", CAR)
         rgb("uLift", LIFT)
@@ -719,7 +778,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         f("uLamp", if (moving) lamp * pool else 0f)
         val a = land.around
         f("uAround", look[CITY] * LAND * a[0], look[CITY + 1] * LAND * a[1], look[CITY + 2] * LAND * a[2], a[3])
-        draw()
+        body(moving)
     }
 
     /**
@@ -739,13 +798,13 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         rim(1671.5f, 696f, 35.5f, 102.5f, 0.03f, 0.86f)
     }
 
-    private fun glows() {
+    private fun glows(lift: Float) {
         glBlendFunc(GL_ONE, GL_ONE)
         use(pGlow)
-        glow(810f, 497f, 150f, 1f, 0.95f, 0.84f, lamp)
-        glow(145f, 490f, 95f, 1f, 0.95f, 0.84f, lamp * 0.8f)
-        glow(478f, 832f, 30f, 0.9f, 0.96f, 1f, 0.25f + 0.5f * lamp)
-        glow(210f, 798f, 26f, 0.9f, 0.96f, 1f, 0.25f + 0.5f * lamp)
+        glow(810f, 497f, lift, 150f, 1f, 0.95f, 0.84f, lamp)
+        glow(145f, 490f, lift, 95f, 1f, 0.95f, 0.84f, lamp * 0.8f)
+        glow(478f, 832f, lift, 30f, 0.9f, 0.96f, 1f, 0.25f + 0.5f * lamp)
+        glow(210f, 798f, lift, 26f, 0.9f, 0.96f, 1f, 0.25f + 0.5f * lamp)
     }
 
     private fun rain() {
@@ -786,9 +845,9 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         draw()
     }
 
-    private fun glow(x: Float, y: Float, r: Float, cr: Float, cg: Float, cb: Float, k: Float) {
+    private fun glow(x: Float, y: Float, lift: Float, r: Float, cr: Float, cg: Float, cb: Float, k: Float) {
         if (k < 0.01f) return
-        f("uRect", CAR_X + x * CAR_K - r, CAR_Y + y * CAR_K - r, 2 * r, 2 * r)
+        f("uRect", CAR_X + x * CAR_K - r, CAR_Y + y * CAR_K - lift - r, 2 * r, 2 * r)
         f("uColor", cr * k, cg * k, cb * k)
         draw()
     }
@@ -913,6 +972,36 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         private const val CAR_X = 722f
         private const val CAR_Y = 128f
         private const val CAR_K = 0.5f
+        private const val CAR_W = 900f
+        private const val CAR_H = 559.5f
+
+        /** Design pixels the body moves up or down at most. */
+        private const val LIFT_MAX = 9f
+        private const val PX_PER_M = 220f
+        private const val MESH_X = 96
+        private const val MESH_Y = 60
+        private const val MESH_POINTS = MESH_Y * (2 * MESH_X + 4)
+
+        private fun lift(m: Float) = LIFT_MAX * tanh(m * PX_PER_M / LIFT_MAX)
+
+        /** The unit square as one long strip, its rows joined by triangles without area. */
+        private fun mesh(): FloatArray {
+            val out = FloatArray(MESH_POINTS * 2)
+            var n = 0
+            fun point(x: Int, y: Int) {
+                out[n++] = x.toFloat() / MESH_X
+                out[n++] = y.toFloat() / MESH_Y
+            }
+            for (y in 0 until MESH_Y) {
+                point(0, y)
+                for (x in 0..MESH_X) {
+                    point(x, y)
+                    point(x, y + 1)
+                }
+                point(MESH_X, y + 1)
+            }
+            return out
+        }
         private val BLUR = floatArrayOf(0f, 10f, 24f, 45f)
 
         // field offsets in looks.json

@@ -8,6 +8,7 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 - **Nomor plat bisa diganti**, papan putih dengan huruf hitam.
 - **Langit mengikuti cuaca** di sekitar mobil, dari pengamatan bandara terdekat: cerah, berawan, mendung, kabut, hujan, badai.
 - **Roda berputar dan jalan bergerak** sesuai kecepatan GPS, dan berhenti saat mobil berhenti.
+- **Bodi mobil naik turun saat mobil terguncang**, menurut sensor guncangan head unit. Rodanya tetap di jalan.
 - **Pantulan di bodi mobil ikut bergerak** dan menyesuaikan pemandangan: gedung dan lampu jalan di kota, pucuk pinus di
   hutan, punggung gunung, atau laut terbuka.
 - **Kartu musik** menampilkan apa pun yang sedang diputar: Bluetooth, YouTube, YouTube Music, Spotify, dan lainnya.
@@ -58,7 +59,7 @@ adb shell appwidget grantbind --package com.ekatama.carlauncher --user 0
   digambar sekali lalu dipakai ulang; yang digambar terus hanya langit, jalan, dan roda.
 - **Penuh**: mengikuti layar (biasanya 60 fps). Kalau tidak kuat, hanya ketajaman latarnya yang turun.
 
-Di semua mode, latar berhenti digambar saat mobil berhenti, kecuali saat hujan atau badai.
+Di semua mode, latar berhenti digambar saat mobil berhenti, kecuali saat hujan, badai, atau terguncang.
 
 ### Cuaca
 
@@ -66,6 +67,14 @@ Cuaca otomatis adalah pengamatan saat ini, bukan prakiraan: laporan METAR dari b
 tiap 30-60 menit. Laporan yang lebih tua dari 100 menit tidak dipakai. Kalau tidak ada, langitnya berawan biasa tanpa hujan
 dan suhunya tidak ditampilkan. Baris kecil di bawah **Pengaturan › Cuaca** menampilkan bandara, jarak, dan jamnya. Hujan
 lokal bisa tetap meleset: bandaranya kering, tempatmu hujan.
+
+### Guncangan
+
+Launcher membaca akselerometer head unit dan mengambil bagian naik-turunnya saja, jadi posisi pasang head unit tidak
+berpengaruh dan rem atau tikungan hampir tidak terasa. Getaran mesin diabaikan. Roda belakang menyusul roda depan sesuai
+kecepatan. Pilihannya di **Pengaturan › Guncangan**: **Sensor** (bawaan), **Demo guncangan** untuk melihat gerakannya sambil
+parkir (bisa digabung dengan Demo 60 km/jam), dan **Mati**. Baris kecil di bawahnya menampilkan angka sensornya. Banyak head
+unit tidak punya akselerometer; di situ hanya Demo yang bergerak.
 
 ### Lanjut otomatis
 
@@ -120,7 +129,8 @@ Perlu JDK 17+ dan Android SDK 35. APK rilis ditandatangani dengan kunci debug me
 
 Pratinjau latar di browser, dengan shader dan gambar yang sama: jalankan `python3 -m http.server` di folder ini, lalu buka
 `http://localhost:8000/tools/preview/index.html?part=sore&wx=rain&v=60` (tambahkan `&lite=1` untuk mode ringan,
-`&scn=gunung|hutan|danau|laut` untuk pemandangan lain, `&plate=D+1234+XYZ` untuk plat lain).
+`&scn=gunung|hutan|danau|laut` untuk pemandangan lain, `&plate=D+1234+XYZ` untuk plat lain,
+`&bob=9,-6` untuk bodi depan naik dan belakang turun sekian piksel).
 
 ## Data dan privasi
 

@@ -7,6 +7,7 @@ import android.view.Choreographer
 import javax.microedition.khronos.egl.EGL10
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.egl.EGLDisplay
+import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -125,6 +126,12 @@ class SceneView(context: Context, lite: Boolean) : GLSurfaceView(context) {
     inline fun update(block: SceneRenderer.() -> Unit) {
         renderer.block()
         requestRender()
+    }
+
+    /** The head unit felt this, m/s² upwards. */
+    fun jolt(v: Float) {
+        renderer.jolt = v
+        if (!busy && abs(v) > Suspension.DEAD) requestRender()   // parked: wake the picture up
     }
 
     /** Weak head-unit GPUs: trade background sharpness for smooth motion. The UI on top stays at full resolution. */

@@ -54,6 +54,15 @@
     <string name="gps">GPS</string>
     <string name="demo">Demo %d km/jam</string>
     <string name="still">Diam</string>
+    <string name="s_shake">Guncangan</string>
+    <string name="shake_sensor">Sensor</string>
+    <string name="shake_demo">Demo guncangan</string>
+    <string name="shake_off">Mati</string>
+    <string name="shake_info">Sensor membaca %1$.1f m/s². Ketuk head unit untuk mengetes</string>
+    <string name="shake_none">Head unit ini tidak punya sensor guncangan (akselerometer)</string>
+    <string name="shake_silent">Sensornya ada, tapi tidak mengirim data</string>
+    <string name="shake_demo_info">Mobil di gambar melewati lubang dan gundukan buatan</string>
+    <string name="shake_off_info">Bodi mobil diam</string>
     <string name="s_graphics">Grafis</string>
     <string name="lite">Ringan</string>
     <string name="full">Penuh</string>

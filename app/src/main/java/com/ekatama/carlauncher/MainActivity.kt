@@ -66,6 +66,8 @@ class MainActivity : Activity() {
     private lateinit var nav: NavHub
     private lateinit var statusMonitor: StatusMonitor
     private lateinit var btStart: BluetoothStart
+    private lateinit var joltSensor: JoltSensor
+    private var resumed = false
     private val io = Executors.newSingleThreadExecutor()
 
     private var vp = Viewport(1672, 941)
@@ -144,6 +146,7 @@ class MainActivity : Activity() {
             showStatus()
         }
 
+        joltSensor = JoltSensor(this) { scene.jolt(it) }
         btStart = BluetoothStart(this, prefs, { catalog.launch(it).also { ok -> if (!ok) toast(R.string.cannot_open) } }, { built && !sheetOpen }, { status.bluetooth }) {
             // from the activity itself, some Android versions leave it behind the app that covers it
             val home = Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
@@ -222,11 +225,15 @@ class MainActivity : Activity() {
         // not before the scene has been drawn: the question would sit on a black screen
         root.postDelayed(offerNavigation, 1500)
         btStart.resume()
+        resumed = true
+        applyShake()
     }
 
     override fun onPause() {
         root.removeCallbacks(offerNavigation)
         btStart.pause()
+        resumed = false
+        joltSensor.stop()
         scene.onPause()
         super.onPause()
     }
@@ -571,6 +578,20 @@ class MainActivity : Activity() {
         showSpeed()
     }
 
+    private fun applyShake() {
+        val mode = prefs.getString("shake", null)
+        if (mode == null && resumed) joltSensor.start() else joltSensor.stop()
+        scene.update { bumpy = mode == "demo" }
+    }
+
+    private fun shakeInfo(): String = when {
+        prefs.getString("shake", null) == "demo" -> getString(R.string.shake_demo_info)
+        prefs.getString("shake", null) != null -> getString(R.string.shake_off_info)
+        !joltSensor.exists -> getString(R.string.shake_none)
+        !joltSensor.alive -> getString(R.string.shake_silent)
+        else -> getString(R.string.shake_info, joltSensor.takePeak())
+    }
+
     private fun showSpeed() {
         if (!built) return
         speedText.visibility = if (prefs.getBoolean("show_speed", true)) View.VISIBLE else View.GONE
@@ -738,6 +759,18 @@ class MainActivity : Activity() {
             R.string.s_motion, "motion",
             listOf(null to getString(R.string.gps), "demo" to getString(R.string.demo, DEMO_KMH), "still" to getString(R.string.still)), ::applyMotion,
         )
+        choice(
+            R.string.s_shake, "shake",
+            listOf(null to getString(R.string.shake_sensor), "demo" to getString(R.string.shake_demo), "off" to getString(R.string.shake_off)), ::applyShake,
+        )
+        val felt = label(22f, alpha = 0.55f)
+        body.addView(felt, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
+        felt.post(object : Runnable {
+            override fun run() {
+                felt.text = shakeInfo()
+                if (felt.isAttachedToWindow) felt.postDelayed(this, 1_000)
+            }
+        })
         choice(
             R.string.s_graphics, "graphics",
             listOf(null to getString(R.string.auto), "lite" to getString(R.string.lite), "full" to getString(R.string.full)),

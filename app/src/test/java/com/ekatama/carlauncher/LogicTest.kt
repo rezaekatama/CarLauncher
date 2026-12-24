@@ -272,4 +272,61 @@ class LogicTest {
             assertEquals(null, due())
         }
     }
+
+    /** The largest and last output of a sensor that sits at an angle; [force] gives forward and upward m/s² over time. */
+    private fun felt(force: (Float) -> Pair<Float, Float>): Float {
+        val v = Vertical()
+        var most = 0f
+        for (i in 0..500) {
+            val (forward, up) = force(i * 0.02f)
+            val u = 9.81f + up
+            // leaning back by 30 degrees
+            most = maxOf(most, kotlin.math.abs(v.feed(0.4f, forward * 0.866f + u * 0.5f, u * 0.866f - forward * 0.5f, if (i == 0) 0f else 0.02f)))
+        }
+        return most
+    }
+
+    @Test
+    fun `feels bumps but not brakes or the engine`() {
+        assertEquals(0f, felt { 0f to 0f }, 0.01f)
+        assertTrue(felt { t -> 0f to if (t in 5f..5.15f) 4f else 0f } > 3f)
+        assertTrue(felt { t -> (if (t in 5f..7f) -3f else 0f) to 0f } < 0.7f)
+        assertTrue(felt { t -> 0f to 0.8f * kotlin.math.sin(t * 6.28f * 20f) } < Suspension.DEAD)
+        // a sensor that is not there
+        val none = Vertical()
+        repeat(5) { assertEquals(0f, none.feed(0f, 0f, 0f, 0.02f), 0f) }
+        assertEquals(false, none.alive)
+    }
+
+    @Test
+    fun `body rides over a bump, rear after front, and comes to rest`() {
+        for (frame in floatArrayOf(1 / 60f, 1 / 30f)) {
+            val s = Suspension()
+            val front = ArrayList<Float>()
+            val rear = ArrayList<Float>()
+            var t = 0f
+            while (t < 6f) {
+                s.advance(frame, if (t < 0.12f) 4f else 0f, 10f)
+                front += s.front
+                rear += s.rear
+                t += frame
+            }
+            assertTrue("" + front.max(), front.max() in 0.02f..0.05f)
+            assertEquals(front.max(), rear.max(), 0.002f)
+            assertEquals(0.245f, (rear.indexOf(rear.max()) - front.indexOf(front.max())) * frame, 0.04f)
+            assertEquals(false, s.moving)
+        }
+        val still = Suspension()
+        repeat(100) { still.advance(0.02f, 0.3f, 0f) }
+        assertEquals(false, still.moving)
+        // the demo keeps within what the picture can show, and does move
+        val road = BumpyRoad(kotlin.random.Random(1))
+        val demo = Suspension()
+        var most = 0f
+        repeat(3600) {
+            demo.advance(1 / 60f, road.jolt(1 / 60f, 16.7f), 16.7f)
+            most = maxOf(most, kotlin.math.abs(demo.front))
+        }
+        assertTrue("$most", most in 0.02f..0.09f)
+    }
 }
