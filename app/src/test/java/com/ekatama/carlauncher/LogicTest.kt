@@ -154,6 +154,22 @@ class LogicTest {
     }
 
     @Test
+    fun `tells why there is no navigation card`() {
+        assertEquals(NavState.ROUTE, navState("350 m"))
+        assertEquals(NavState.NO_TURNS, navState("CarPlay"))
+        assertEquals(NavState.NO_CARPLAY, navState("DiPlay"))
+        assertEquals(NavState.SILENT, navState(null))
+    }
+
+    @Test
+    fun `keeps the last turn at a standstill only`() {
+        assertTrue(holdsTurn(NavState.NO_TURNS, 0f, 60_000))
+        assertTrue(!holdsTurn(NavState.NO_TURNS, 5f, 1_000))      // moving on: it may be wrong now
+        assertTrue(!holdsTurn(NavState.NO_TURNS, 0f, 200_000))
+        assertTrue(!holdsTurn(NavState.NO_CARPLAY, 0f, 1_000))
+    }
+
+    @Test
     fun `light mode starts on weak devices and caps the background size`() {
         val gb = 1_000_000_000L
         assertTrue(isWeak(false, 2 * gb, 8))

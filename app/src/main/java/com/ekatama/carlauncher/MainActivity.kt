@@ -131,7 +131,7 @@ class MainActivity : Activity() {
             playing = it
             showMedia()
         }
-        nav = NavHub(this, prefs) {
+        nav = NavHub(this, prefs, { gpsSpeed }) {
             if (it != route) {
                 route = it
                 showRoute()
@@ -277,8 +277,8 @@ class MainActivity : Activity() {
 
     /** Asks once by itself as soon as CarLink is there; afterwards it is up to the settings. */
     private val offerNavigation = Runnable {
-        if (askingLocation || nav.linked || prefs.getBoolean("asked_nav", false) || !nav.available) return@Runnable
-        prefs.edit().putBoolean("asked_nav", true).apply()
+        if (askingLocation || nav.linked || prefs.getBoolean(NavHub.ASKED, false) || !nav.available) return@Runnable
+        prefs.edit().putBoolean(NavHub.ASKED, true).apply()
         linkNavigation()
     }
 
@@ -601,8 +601,11 @@ class MainActivity : Activity() {
         navArrow.setImageDrawable(r.arrow?.newDrawable(resources))
         navDistance.text = r.distance
         navRoad.text = r.road
-        navEta.text = r.eta
-        navEta.visibility = if (r.eta.isEmpty()) View.GONE else View.VISIBLE
+        val held = r.heldSince != 0L
+        val eta = if (held) getString(R.string.nav_held, DateFormat.format("HH:mm", r.heldSince)) else r.eta
+        navEta.text = eta
+        navEta.visibility = if (eta.isEmpty()) View.GONE else View.VISIBLE
+        navCard.alpha = if (held) 0.6f else 1f
     }
 
     // ---------------------------------------------------------------- sheets
@@ -768,6 +771,7 @@ class MainActivity : Activity() {
             if (nav.linked) nav.unlink() else linkNavigation()
             refresh()
         }
+        if (nav.available) body.addView(label(22f, alpha = 0.55f).apply { text = navInfo() }, LinearLayout.LayoutParams(-2, px(48f)).apply { leftMargin = px(286f) })
         access(R.string.a_location, tracker.allowed) {
             if (!tracker.allowed && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) && prefs.getBoolean("asked_twice", false)) {
                 catalog.start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
@@ -854,6 +858,17 @@ class MainActivity : Activity() {
     }
 
     /** What the automatic weather goes by, whatever is chosen. */
+    private fun navInfo(): String {
+        if (!nav.linked) return getString(R.string.nav_off)
+        val now = getString(when (nav.state) {
+            NavState.SILENT -> R.string.nav_silent
+            NavState.NO_CARPLAY -> R.string.nav_no_carplay
+            NavState.NO_TURNS -> R.string.nav_no_turns
+            NavState.ROUTE -> R.string.nav_route
+        })
+        return if (nav.lastTurn == 0L) now else now + getString(R.string.nav_last, DateFormat.format("HH:mm", nav.lastTurn))
+    }
+
     private fun weatherInfo(): String {
         val w = weather ?: return getString(R.string.weather_none)
         return getString(R.string.weather_seen, getString(w.sky.label), w.station, w.km, DateFormat.format("HH:mm", w.time))
