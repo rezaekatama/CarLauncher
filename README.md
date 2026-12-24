@@ -6,7 +6,7 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 - **Latar mengikuti waktu**: pagi (05.00), siang (10.00), sore (15.30), malam (18.15).
 - **Lima pemandangan**: kota, pegunungan, hutan, danau, atau laut.
 - **Nomor plat bisa diganti**, papan putih dengan huruf hitam.
-- **Langit mengikuti cuaca** di lokasi mobil: cerah, berawan, mendung, kabut, hujan, badai.
+- **Langit mengikuti cuaca** di sekitar mobil, dari pengamatan bandara terdekat: cerah, berawan, mendung, kabut, hujan, badai.
 - **Roda berputar dan jalan bergerak** sesuai kecepatan GPS, dan berhenti saat mobil berhenti.
 - **Pantulan di bodi mobil ikut bergerak** dan menyesuaikan pemandangan: gedung dan lampu jalan di kota, pucuk pinus di
   hutan, punggung gunung, atau laut terbuka.
@@ -59,6 +59,13 @@ adb shell appwidget grantbind --package com.ekatama.carlauncher --user 0
 
 Di semua mode, latar berhenti digambar saat mobil berhenti, kecuali saat hujan atau badai.
 
+### Cuaca
+
+Cuaca otomatis adalah pengamatan saat ini, bukan prakiraan: laporan METAR dari bandara terdekat dalam 60 km, yang terbit
+tiap 30-60 menit. Laporan yang lebih tua dari 100 menit tidak dipakai. Kalau tidak ada, langitnya berawan biasa tanpa hujan
+dan suhunya tidak ditampilkan. Baris kecil di bawah **Pengaturan › Cuaca** menampilkan bandara, jarak, dan jamnya. Hujan
+lokal bisa tetap meleset: bandaranya kering, tempatmu hujan.
+
 ### Lanjut otomatis
 
 Untuk head unit yang menghentikan musik CarPlay saat ada suara arahan dan tidak melanjutkannya. Nyalakan di
@@ -99,7 +106,8 @@ Pratinjau latar di browser, dengan shader dan gambar yang sama: jalankan `python
 
 ## Data dan privasi
 
-Untuk cuaca, koordinat yang dibulatkan ke dua desimal (sekitar 1 km) dikirim ke Open-Meteo. Selain itu aplikasi hanya
+Untuk cuaca, kotak wilayah di sekitar koordinat yang dibulatkan ke 0,1 derajat (sekitar 11 km) dikirim ke NOAA Aviation
+Weather Center. Selain itu aplikasi hanya
 mengunduh sampul album bila pemutar memberikannya sebagai tautan.
 
 ## Kredit
@@ -108,5 +116,5 @@ mengunduh sampul album bila pemutar memberikannya sebagai tautan.
   disunting; pelek dan dinding ban depan dibuat dari foto roda asli kiriman pemilik mobil. **Hak cipta foto milik pemiliknya: untuk pemakaian pribadi, jangan disebarkan tanpa izin.**
 - Langit, aspal, dan pemandangan: [Poly Haven](https://polyhaven.com) (CC0). Pemandangan dibuat dari panorama Champagne
   Castle 1, Steinbach Field, Autumn Hill View, Immenstädter Horn, Radkow Lake, dan Dalkey View.
-- Cuaca: [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
+- Cuaca: [NOAA Aviation Weather Center](https://aviationweather.gov).
 - Huruf pelat: Barlow Condensed (OFL, lisensinya di `app/src/main/assets/font/OFL.txt`).

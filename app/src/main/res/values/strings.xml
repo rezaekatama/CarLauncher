@@ -43,6 +43,8 @@
     <string name="siang">Siang</string>
     <string name="sore">Sore</string>
     <string name="malam">Malam</string>
+    <string name="weather_seen">Otomatis: %1$s, diamati di %2$s (%3$d km) pukul %4$s</string>
+    <string name="weather_none">Otomatis: belum ada pengamatan. Perlu internet, lokasi, dan bandara dalam 60 km</string>
     <string name="w_clear">Cerah</string>
     <string name="w_cloud">Berawan</string>
     <string name="w_overcast">Mendung</string>
@@ -76,7 +78,7 @@
     <string name="a_system">Pengaturan Android</string>
     <string name="on">Aktif</string>
     <string name="off">Belum aktif</string>
-    <string name="credit">Data cuaca: Open-Meteo.com (CC BY 4.0)</string>
+    <string name="credit">Data cuaca: NOAA Aviation Weather Center</string>
     <string name="speed">%d km/jam</string>
     <string name="degrees">%d°</string>
 </resources>

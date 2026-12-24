@@ -20,21 +20,38 @@ class LogicTest {
     }
 
     @Test
-    fun `weather codes map to skies`() {
-        val expected = mapOf(0 to Sky.CLEAR, 1 to Sky.CLEAR, 2 to Sky.CLOUDY, 3 to Sky.OVERCAST, 45 to Sky.FOG, 61 to Sky.RAIN, 82 to Sky.RAIN, 95 to Sky.STORM, 99 to Sky.STORM)
-        for ((code, sky) in expected) assertEquals("code $code", sky, Sky.fromWmo(code))
-        // it rains on screen exactly when the code says so
-        for (code in listOf(0, 1, 2, 3, 45, 48)) assertEquals(0f, Sky.rainAmount(code))
-        for (code in listOf(51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99)) {
-            assertTrue("code $code", Sky.rainAmount(code) > 0f)
-        }
+    fun `reads what airports observe`() {
+        val expected = mapOf(
+            "METAR WIII 240830Z 27012KT 9999 SCT018 32/24 Q1007 NOSIG" to (Sky.CLOUDY to 0f),
+            "METAR WIHH 240000Z 21005KT 7000 FEW020 28/25 Q1010 NOSIG" to (Sky.CLEAR to 0f),
+            "METAR WADD 231930Z VRB02KT 7000 -RA FEW015CB BKN016 27/27 Q1009 TEMPO TL2100 +TSRA" to (Sky.RAIN to 0.4f),
+            "METAR WIHH 230700Z 27010KT 7000 -TSRA SCT016 FEW017CB 31/24 Q1008 RMK CB TO W" to (Sky.STORM to 0.4f),
+            "METAR WIII 230700Z 27010KT 2000 +SHRA OVC010 25/24 Q1008" to (Sky.RAIN to 1f),
+            // rain that is only expected, or nearby, is not rain here
+            "METAR WIII 230700Z 27010KT 9999 VCSH SCT016 31/24 Q1008 TEMPO 3000 TSRA" to (Sky.CLOUDY to 0f),
+            "SPECI WARR 240843Z 10007KT 9999 TS SCT020CB 32/27 Q1006 NOSIG" to (Sky.STORM to 0f),
+            "METAR WIII 222230Z 25003KT 5000 HZ OVC017 25/25 Q1009" to (Sky.OVERCAST to 0f),
+            "METAR WICC 222230Z 00000KT 0300 FG VV001 20/20 Q1012" to (Sky.FOG to 0f),
+            "METAR WIII 222230Z 25003KT CAVOK 25/25 Q1009" to (Sky.CLEAR to 0f),
+        )
+        for ((raw, state) in expected) assertEquals(raw, state, Weather.metar(raw))
+        assertEquals(null, Weather.metar("METAR WIII 222230Z NIL="))
     }
 
     @Test
-    fun `parses an Open-Meteo reply`() {
-        val w = Weather.parse("""{"latitude":-6.25,"current":{"time":"2026-12-23T17:30","interval":900,"temperature_2m":28.6,"weather_code":63}}""")
-        assertEquals(Sky.RAIN, w.sky)
-        assertEquals(28.6f, w.temperature, 0.01f)
+    fun `takes the nearest airport with a recent report`() {
+        fun report(name: String, lat: Double, lon: Double, minutes: Int, wx: String) =
+            """{"obsTime":${600_000 - minutes * 60},"temp":32,"lat":$lat,"lon":$lon,"name":"$name, JK, ID","rawOb":"METAR XXXX 240830Z 29011KT 8000 ${wx}SCT018 32/24 Q1007"}"""
+        fun at(vararg r: String) = Weather.fromAirports(r.joinToString(",", "[", "]"), -6.2, 106.8, 600_000_000)
+        val halim = report("Halim", -6.267, 106.891, 20, "")
+        val hatta = report("Hatta", -6.125, 106.659, 10, "-RA ")
+        assertEquals(Weather(Sky.CLOUDY, 0f, 32f, 598_800_000, "Halim", 13), at(hatta, halim))
+        // a stale one does not count, a later one from the same place wins
+        assertEquals("Hatta", at(hatta, report("Halim", -6.267, 106.891, 120, ""))?.station)
+        assertEquals(0.4f, at(halim, report("Halim", -6.267, 106.891, 5, "-RA "))?.rain)
+        assertEquals(null, at(report("Bandung", -6.9, 107.58, 5, "")))
+        assertEquals(null, at())
+        assertEquals(null, Weather.fromAirports("", -6.2, 106.8, 0))
     }
 
     private val metre = 1 / 111_195.0   // degrees of latitude

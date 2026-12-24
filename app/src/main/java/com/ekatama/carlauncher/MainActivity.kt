@@ -719,6 +719,7 @@ class MainActivity : Activity() {
         row(R.string.s_plate, listOf(Triple(plateText(prefs.getString("plate", null)), false) { askPlate { refresh() } }))
         choice(R.string.s_time, "part", listOf(null to getString(R.string.auto)) + DayPart.entries.map { it.name to getString(it.label) }, ::showWeather)
         choice(R.string.s_weather, "sky", listOf(null to getString(R.string.auto)) + Sky.entries.map { it.name to getString(it.label) }, ::showWeather)
+        body.addView(label(22f, alpha = 0.55f).apply { text = weatherInfo() }, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
         choice(
             R.string.s_motion, "motion",
             listOf(null to getString(R.string.gps), "demo" to getString(R.string.demo, DEMO_KMH), "still" to getString(R.string.still)), ::applyMotion,
@@ -850,6 +851,12 @@ class MainActivity : Activity() {
             resume.lastResume == 0L -> getString(R.string.resume_voice, time(resume.lastVoice))
             else -> getString(R.string.resume_done, time(resume.lastVoice), time(resume.lastResume))
         }
+    }
+
+    /** What the automatic weather goes by, whatever is chosen. */
+    private fun weatherInfo(): String {
+        val w = weather ?: return getString(R.string.weather_none)
+        return getString(R.string.weather_seen, getString(w.sky.label), w.station, w.km, DateFormat.format("HH:mm", w.time))
     }
 
     private fun graphicsInfo(): String {
