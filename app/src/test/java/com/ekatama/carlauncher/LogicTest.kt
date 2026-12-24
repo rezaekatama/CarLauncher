@@ -162,6 +162,17 @@ class LogicTest {
     }
 
     @Test
+    fun `opens the Bluetooth app once per start of the head unit`() {
+        val last = Wake(5, 100_000, 0)
+        assertTrue(Wake(5, 100_000, 0).isNew(null))
+        assertTrue(!Wake(5, 900_000, 0).isNew(last))              // still the same journey
+        assertTrue(!Wake(5, 900_000, 20_000).isNew(last))
+        assertTrue(Wake(5, 9_000_000, 8_000_000).isNew(last))     // woke up
+        assertTrue(Wake(6, 200_000, 0).isNew(last))               // booted
+        assertTrue(Wake(5, 40_000, 0).isNew(last))
+    }
+
+    @Test
     fun `reads the song from the navigation widget`() {
         assertEquals(CarPlaySong("Gut Genug", "KITSCHKRIEG", true, "p"), carPlaySong("♪ Gut Genug — KITSCHKRIEG", "p"))
         assertEquals(CarPlaySong("A — B", "C", false, "p"), carPlaySong("❚❚ A — B — C", "p"))

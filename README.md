@@ -13,6 +13,7 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 - **Kartu musik** menampilkan apa pun yang sedang diputar: Bluetooth, YouTube, YouTube Music, Spotify, dan lainnya.
 - **Kartu navigasi CarPlay**: arah belok, jarak, nama jalan, dan waktu tiba dari CarLink, tampil selama ada rute.
 - **Lanjut otomatis**: musik yang berhenti karena suara arahan navigasi diputar lagi setelah suaranya selesai.
+- **Musik Bluetooth**: membuka aplikasi musik Bluetooth sebentar setiap head unit menyala, supaya suaranya keluar.
 - **18 pintasan** di 3 halaman, daftar aplikasi, status sinyal, Wi-Fi, Bluetooth, dan km/jam.
 
 ## Pasang
@@ -77,6 +78,12 @@ kalau musiknya berhenti gara-gara arahan itu. Tetap bekerja saat CarPlay tampil 
   menelepon, launcher tidak menekan apa-apa.
 - Baris kecil di bawahnya menampilkan jam suara arahan terakhir. Kalau jamnya tidak muncul setelah ada arahan, head unit
   memutar suaranya lewat jalur lain dan fitur ini tidak bisa bekerja.
+
+### Musik Bluetooth
+
+Untuk head unit yang baru mengeluarkan suara Bluetooth setelah aplikasi musik Bluetooth-nya dibuka. Pilih aplikasinya di
+**Pengaturan › Musik Bluetooth** (bawaan: Mati). Setiap head unit menyala atau bangun dari tidur, launcher membukanya
+5 detik, lalu kembali ke beranda. Tombol **Coba** menjalankannya saat itu juga.
 
 ### Batasan kartu musik
 

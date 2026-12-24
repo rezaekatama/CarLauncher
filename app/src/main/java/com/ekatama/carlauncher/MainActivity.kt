@@ -6,6 +6,7 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.app.AlertDialog
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -64,6 +65,7 @@ class MainActivity : Activity() {
     private lateinit var media: MediaHub
     private lateinit var nav: NavHub
     private lateinit var statusMonitor: StatusMonitor
+    private lateinit var btStart: BluetoothStart
     private val io = Executors.newSingleThreadExecutor()
 
     private var vp = Viewport(1672, 941)
@@ -142,6 +144,12 @@ class MainActivity : Activity() {
             showStatus()
         }
 
+        btStart = BluetoothStart(this, prefs, { catalog.launch(it).also { ok -> if (!ok) toast(R.string.cannot_open) } }, { built && !sheetOpen }, { status.bluetooth }) {
+            // from the activity itself, some Android versions leave it behind the app that covers it
+            val home = Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            runCatching { applicationContext.startActivity(home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+
         scene = SceneView(this, wantsLite())
         scene.renderer.scenery = Scenery.of(prefs.getString("scenery", null))
         scene.renderer.plate = plateText(prefs.getString("plate", null))
@@ -213,10 +221,12 @@ class MainActivity : Activity() {
         if (playing == null) media.start()
         // not before the scene has been drawn: the question would sit on a black screen
         root.postDelayed(offerNavigation, 1500)
+        btStart.resume()
     }
 
     override fun onPause() {
         root.removeCallbacks(offerNavigation)
+        btStart.pause()
         scene.onPause()
         super.onPause()
     }
@@ -649,6 +659,16 @@ class MainActivity : Activity() {
 
     /** App drawer; with a [slot] it becomes the picker for that dock shortcut. */
     private fun showApps(slot: Int?) {
+        if (slot == null) return pickApp(R.string.apps) { if (!catalog.launch(it)) toast(R.string.cannot_open) }
+        fun assign(app: ComponentName?) {
+            catalog.assign(slot, app)
+            fillDock()
+            closeSheet()
+        }
+        pickApp(R.string.pick_app, R.string.reset_slot to { assign(null) }, ::assign)
+    }
+
+    private fun pickApp(heading: Int, action: Pair<Int, () -> Unit>? = null, picked: (ComponentName) -> Unit) {
         val list = apps ?: catalog.load().also { apps = it }
         val grid = GridView(this).apply {
             numColumns = (vp.dw / 215f).toInt()
@@ -674,27 +694,17 @@ class MainActivity : Activity() {
                     return cell
                 }
             }
-            setOnItemClickListener { _, _, i, _ ->
-                if (slot == null) {
-                    if (!catalog.launch(list[i].component)) toast(R.string.cannot_open)
-                } else {
-                    catalog.assign(slot, list[i].component)
-                    fillDock()
-                    closeSheet()
-                }
-            }
+            setOnItemClickListener { _, _, i, _ -> picked(list[i].component) }
         }
-        val reset = if (slot == null) null else R.string.reset_slot to {
-            catalog.assign(slot, null)
-            fillDock()
-            closeSheet()
-        }
-        openSheet(getString(if (slot == null) R.string.apps else R.string.pick_app), grid, reset)
+        openSheet(getString(heading), grid, action)
     }
 
-    private fun showSettings() {
+    private var settingsY = 0
+
+    /** [at]: how far down to start, for a change that redraws the page. */
+    private fun showSettings(at: Int = 0) {
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val refresh = { showSettings() }
+        val refresh = { showSettings(settingsY) }
 
         fun row(name: Int, options: List<Triple<String, Boolean, () -> Unit>>) {
             val line = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -754,6 +764,23 @@ class MainActivity : Activity() {
             row(R.string.s_resume, listOf(Triple(getString(R.string.turned_off), !on) { set(false) }, Triple(getString(R.string.turned_on), on) { set(true) }))
             body.addView(label(22f, alpha = 0.55f).apply { text = resumeInfo(on) }, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
         }
+        val btApp = btStart.app?.let(catalog::describe)?.first
+        fun pickBt() = pickApp(R.string.pick_bt) {
+            btStart.app = it
+            btStart.on = true
+            refresh()
+        }
+        row(
+            R.string.s_bt,
+            listOf(
+                Triple(getString(R.string.turned_off), !btStart.on) { btStart.on = false; refresh() },
+                Triple(getString(R.string.turned_on), btStart.on) { if (btApp == null) pickBt() else { btStart.on = true; refresh() } },
+                Triple(getString(R.string.bt_app, btApp ?: getString(R.string.bt_none)), false, ::pickBt),
+            ) + if (btStart.on) listOf(Triple(getString(R.string.bt_try), false) { closeSheet(); btStart.open() }) else emptyList(),
+        )
+        body.addView(label(22f, alpha = 0.55f).apply {
+            text = if (btStart.on && btStart.lastOpened != 0L) getString(R.string.bt_last, DateFormat.format("HH:mm", btStart.lastOpened)) else getString(R.string.bt_hint)
+        }, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
 
         fun access(text: Int, ok: Boolean?, run: () -> Unit) {
             val state = when (ok) {
@@ -787,7 +814,10 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             addView(body)
+            setOnScrollChangeListener { _, _, y, _, _ -> settingsY = y }
         }
+        settingsY = at
+        scroll.post { scroll.scrollTo(0, at) }
         val open = sheetOpen
         openSheet(getString(R.string.settings), scroll)
         if (open) {

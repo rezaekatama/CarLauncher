@@ -59,6 +59,13 @@
     <string name="full">Penuh</string>
     <string name="graphics_info">Latar: %1$s, %2$s, %3$d fps</string>
     <string name="graphics_idle">Latar: %1$s, %2$s, fps diukur saat mobil bergerak</string>
+    <string name="s_bt">Musik Bluetooth</string>
+    <string name="bt_app">Aplikasi: %1$s</string>
+    <string name="bt_none">pilih</string>
+    <string name="bt_try">Coba</string>
+    <string name="pick_bt">Pilih aplikasi musik Bluetooth</string>
+    <string name="bt_hint">Membuka aplikasinya 5 detik setiap head unit menyala, supaya suara Bluetooth keluar</string>
+    <string name="bt_last">Terakhir dibuka pukul %1$s</string>
     <string name="s_resume">Lanjut otomatis</string>
     <string name="turned_off">Mati</string>
     <string name="turned_on">Nyala</string>
