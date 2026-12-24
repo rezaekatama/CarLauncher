@@ -329,4 +329,28 @@ class LogicTest {
         }
         assertTrue("$most", most in 0.02f..0.09f)
     }
+
+    @Test
+    fun `invented road is gentle, livelier with speed and still when parked`() {
+        fun ride(speed: Float): Pair<Float, Int> {
+            val road = SmoothRoad(kotlin.random.Random(3))
+            val s = Suspension()
+            var most = 0f
+            var bumps = 0
+            var before = 0f
+            repeat(60 * 120) {
+                val j = road.jolt(1 / 60f, speed)
+                if (j != 0f && before == 0f) bumps++
+                before = j
+                s.advance(1 / 60f, j, speed)
+                most = maxOf(most, kotlin.math.abs(s.front))
+            }
+            return most to bumps
+        }
+        assertEquals(0f to 0, ride(0f))
+        val (slow, few) = ride(5f)
+        val (fast, many) = ride(20f)
+        assertTrue("$slow $fast", slow > 0.002f && fast > slow && fast < 0.03f)
+        assertTrue("$few $many", few in 10..30 && many > 2 * few)
+    }
 }

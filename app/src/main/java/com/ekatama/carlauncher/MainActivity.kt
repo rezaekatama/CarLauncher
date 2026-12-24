@@ -581,15 +581,24 @@ class MainActivity : Activity() {
     private fun applyShake() {
         val mode = prefs.getString("shake", null)
         if (mode == null && resumed) joltSensor.start() else joltSensor.stop()
-        scene.update { bumpy = mode == "demo" }
+        scene.update {
+            road = when (mode) {
+                "speed" -> SceneRenderer.Road.SMOOTH
+                "demo" -> SceneRenderer.Road.BUMPY
+                else -> SceneRenderer.Road.FELT
+            }
+        }
     }
 
-    private fun shakeInfo(): String = when {
-        prefs.getString("shake", null) == "demo" -> getString(R.string.shake_demo_info)
-        prefs.getString("shake", null) != null -> getString(R.string.shake_off_info)
-        !joltSensor.exists -> getString(R.string.shake_none)
-        !joltSensor.alive -> getString(R.string.shake_silent)
-        else -> getString(R.string.shake_info, joltSensor.takePeak())
+    private fun shakeInfo(): String = when (prefs.getString("shake", null)) {
+        "speed" -> getString(R.string.shake_speed_info)
+        "demo" -> getString(R.string.shake_demo_info)
+        "off" -> getString(R.string.shake_off_info)
+        else -> when {
+            !joltSensor.exists -> getString(R.string.shake_none)
+            !joltSensor.alive -> getString(R.string.shake_silent)
+            else -> getString(R.string.shake_info, joltSensor.takePeak())
+        }
     }
 
     private fun showSpeed() {
@@ -761,7 +770,11 @@ class MainActivity : Activity() {
         )
         choice(
             R.string.s_shake, "shake",
-            listOf(null to getString(R.string.shake_sensor), "demo" to getString(R.string.shake_demo), "off" to getString(R.string.shake_off)), ::applyShake,
+            listOf(
+                null to getString(R.string.shake_sensor), "speed" to getString(R.string.shake_speed),
+                "demo" to getString(R.string.shake_demo), "off" to getString(R.string.shake_off),
+            ),
+            ::applyShake,
         )
         val felt = label(22f, alpha = 0.55f)
         body.addView(felt, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })

@@ -72,9 +72,11 @@ lokal bisa tetap meleset: bandaranya kering, tempatmu hujan.
 
 Launcher membaca akselerometer head unit dan mengambil bagian naik-turunnya saja, jadi posisi pasang head unit tidak
 berpengaruh dan rem atau tikungan hampir tidak terasa. Getaran mesin diabaikan. Roda belakang menyusul roda depan sesuai
-kecepatan. Pilihannya di **Pengaturan › Guncangan**: **Sensor** (bawaan), **Demo guncangan** untuk melihat gerakannya sambil
-parkir (bisa digabung dengan Demo 60 km/jam), dan **Mati**. Baris kecil di bawahnya menampilkan angka sensornya. Banyak head
-unit tidak punya akselerometer; di situ hanya Demo yang bergerak.
+kecepatan. Pilihannya di **Pengaturan › Guncangan**: **Sensor** (bawaan), **Ikut kecepatan**, **Demo guncangan** untuk
+melihat gerakannya sambil parkir, dan **Mati**. Baris kecil di bawahnya menampilkan angka sensornya.
+
+Banyak head unit tidak punya akselerometer. Untuk itu ada **Ikut kecepatan**: guncangan halus buatan yang makin sering dan
+makin terasa saat mobil makin cepat, dan tidak ada saat berhenti. Itu bukan guncangan jalan yang sebenarnya.
 
 ### Lanjut otomatis
 

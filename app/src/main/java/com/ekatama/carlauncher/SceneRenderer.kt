@@ -74,8 +74,9 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     /** What the head unit feels right now, m/s² upwards. The body of the car answers to it. */
     @Volatile var jolt = 0f
 
-    /** Shake the car on an invented road instead. */
-    @Volatile var bumpy = false
+    /** What shakes the car: the head unit's sensor through [jolt], or an invented road. */
+    enum class Road { FELT, SMOOTH, BUMPY }
+    @Volatile var road = Road.FELT
 
     /** Receives the average frame time about every two seconds of animation. */
     @Volatile var onFrameTime: ((Float) -> Unit)? = null
@@ -178,6 +179,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private var panShine = 0.0
     private val springs = Suspension()
     private val bumps = BumpyRoad()
+    private val smooth = SmoothRoad()
     private var liftFront = 0f
     private var liftRear = 0f
     private var lastNs = 0L
@@ -468,11 +470,16 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         panSky = (panSky + step * 2e-5) % 1.0
         for (l in land.strips) l.pan = (l.pan + step * l.pace / l.w) % 1.0
         panShine = (panShine + step / SHINE_M) % 1.0
-        val felt = if (bumpy) bumps.jolt(dt, speed) else jolt
+        val road = road
+        val felt = when (road) {
+            Road.FELT -> jolt
+            Road.SMOOTH -> smooth.jolt(dt, speed)
+            Road.BUMPY -> bumps.jolt(dt, speed)
+        }
         springs.advance(dt, felt, speed)
         liftFront = lift(springs.front)
         liftRear = lift(springs.rear) * 0.75f   // further away
-        val shaking = bumpy || springs.moving || abs(felt) > Suspension.DEAD
+        val shaking = road == Road.BUMPY || springs.moving || abs(felt) > Suspension.DEAD
 
         val fade = dt / 0.28f
         glass += (glassTarget - glass).coerceIn(-fade, fade)

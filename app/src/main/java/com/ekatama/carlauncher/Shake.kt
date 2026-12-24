@@ -137,6 +137,32 @@ class Suspension {
     }
 }
 
+/** An ordinary road, for head units without a sensor: small bumps every few dozen metres, and none while standing still. */
+class SmoothRoad(private val random: Random = Random.Default) {
+    private var ahead = 20f     // metres to the next bump
+    private var since = 1f      // seconds since the last one
+    private var strength = 0f
+
+    fun jolt(dt: Float, speed: Float): Float {
+        if (speed < 1f) {
+            since = 1f
+            return 0f
+        }
+        ahead -= speed * dt
+        since += dt
+        if (ahead <= 0f && since > 2 * HALF) {
+            ahead = 12f + 45f * random.nextFloat()
+            since = 0f
+            strength = (if (random.nextBoolean()) 1f else -1f) * (1.8f + 2.7f * random.nextFloat()) * min(1f, 0.4f + speed / 20f)
+        }
+        return if (since < HALF) strength else if (since < 2 * HALF) -strength else 0f
+    }
+
+    private companion object {
+        const val HALF = 0.11f
+    }
+}
+
 /** A road with a hole or bump every few seconds, to see the movement without driving. */
 class BumpyRoad(private val random: Random = Random.Default) {
     private var clock = 0f
