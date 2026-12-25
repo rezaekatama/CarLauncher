@@ -10,8 +10,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -59,7 +61,7 @@ internal class TurnMemory {
     fun lost(state: NavState, now: Long) {
         if (lost == state) return
         // from quiet to "no CarPlay": the drive is over
-        quiet = state == NavState.SILENT || state == NavState.NO_TURNS && (quiet && lost != null || now - changedAt >= SILENCE)
+        quiet = state < NavState.NO_CARPLAY || state == NavState.NO_TURNS && (quiet && lost != null || now - changedAt >= SILENCE)
         lost = state
     }
 
@@ -116,7 +118,8 @@ internal fun carPlaySong(text: String?, pkg: String): CarPlaySong? {
 }
 
 /** What CarLink's widget says. [SILENT]: nothing yet. */
-enum class NavState { SILENT, NO_CARPLAY, NO_TURNS, ROUTE }
+/** Up to NO_CARPLAY nothing is known about the drive. Never drawn: CarLink has not filled the widget yet. Unreadable: it did, but not with the texts that are expected. */
+enum class NavState { SILENT, NEVER_DRAWN, UNREADABLE, NO_CARPLAY, NO_TURNS, ROUTE }
 
 internal fun navState(distance: String?) = when {
     distance.isNullOrEmpty() -> NavState.SILENT
@@ -145,8 +148,12 @@ class NavHub(
     private var widget: Widget? = null
     private var catchingUp = false
     private var started = false
-    private var listening = false
+    private var updatedAt = 0L
+    /** What the widget said last, and when that was last looked at. */
+    private var said: Said? = null
+    private var lookedAt = 0L
     private var asking = false
+    private var renewed = false
     private val memory = TurnMemory()
     /** Something came in while listening, not from the system's memory. */
     private var confirmed = false
@@ -205,10 +212,32 @@ class NavHub(
 
     fun start() {
         started = true
-        if (!listening) catchUp { listening = runCatching { host.startListening() }.isSuccess }
+        renewed = false
+        listen()
         refresh()
+        handler.removeCallbacks(check)
+        handler.postDelayed(check, CHECK_MS)
         tickedAt = 0L
         tick.run()
+    }
+
+    /** Each time anew: Android drops a listener without a word, for one after the head unit has slept. */
+    private fun listen() = catchUp { runCatching { host.startListening() }.onFailure { Log.w(TAG, "listen", it) } }
+
+    /**
+     * Nothing came in for a while: that is normal without a route, but also what a lost listener looks like. Making the view
+     * anew fetches the picture that the system holds, listener or not.
+     */
+    private val check: Runnable = object : Runnable {
+        override fun run() {
+            if (!started) return
+            if (linked && System.currentTimeMillis() - updatedAt >= CHECK_MS) {
+                listen()
+                pull()
+                if (!renewed && (state == NavState.SILENT || state == NavState.NEVER_DRAWN)) renew()
+            }
+            handler.postDelayed(this, CHECK_MS)
+        }
     }
 
     /**
@@ -218,12 +247,12 @@ class NavHub(
     fun stop() {
         started = false
         handler.removeCallbacks(tick)
+        handler.removeCallbacks(check)
     }
 
     fun close() {
         stop()
         handler.removeCallbacks(expire)
-        listening = false
         runCatching { host.stopListening() }
     }
 
@@ -250,7 +279,37 @@ class NavHub(
                 prefs.edit().remove(ASKED).apply()
             }
         } else if (widget == null) {
-            catchUp { widget = runCatching { host.createView(activity.applicationContext, id, info) as Widget }.getOrNull() }
+            // CarLink draws every one there is, also those that were left behind
+            if (Build.VERSION.SDK_INT >= 26) runCatching { host.appWidgetIds.filter { it != id }.forEach(host::deleteAppWidgetId) }
+            pull()
+        }
+    }
+
+    /**
+     * CarLink draws the widget when it is asked to, and Android asks only for a new one. So this puts a new one in the place
+     * of a silent one, if the driver allowed that for good; otherwise the old one stays.
+     */
+    private fun renew() {
+        renewed = true
+        val m = manager ?: return
+        val old = prefs.getInt(KEY, 0)
+        val provider = info(old)?.provider ?: return
+        val id = runCatching { host.allocateAppWidgetId() }.getOrNull() ?: return
+        if (!runCatching { m.bindAppWidgetIdIfAllowed(id, provider) }.getOrDefault(false)) {
+            runCatching { host.deleteAppWidgetId(id) }
+            return
+        }
+        prefs.edit().putInt(KEY, id).apply()
+        runCatching { host.deleteAppWidgetId(old) }
+        pull()
+    }
+
+    private fun pull() {
+        val id = prefs.getInt(KEY, 0)
+        val info = info(id) ?: return
+        catchUp {
+            runCatching { host.createView(activity.applicationContext, id, info) as Widget }
+                .onSuccess { widget = it }.onFailure { Log.w(TAG, "view", it) }
         }
     }
 
@@ -284,6 +343,7 @@ class NavHub(
         if (id != 0) runCatching { host.deleteAppWidgetId(id) }
         prefs.edit().remove(KEY).apply()
         widget = null
+        said = null
         note(NavState.SILENT)
         connected = false
         onSong(null)
@@ -306,19 +366,26 @@ class NavHub(
         catchingUp = false
     }
 
-    private fun show(info: NavInfo?) {
+    private fun show(info: NavInfo?, fresh: Boolean) {
         handler.removeCallbacks(expire)
         val now = System.currentTimeMillis()
         if (info == null) {
             memory.lost(state, now)
         } else {
             memory.seen(info, now)
-            confirmed = !catchingUp
+            confirmed = fresh
             if (confirmed) lastTurn = now
             // during a route the widget is redrawn every second, so silence means that CarLink is stuck or gone
-            handler.postDelayed(expire, if (catchingUp) 3_000 else 10_000)
+            handler.postDelayed(expire, if (fresh) 10_000 else 3_000)
         }
         tick.run()
+    }
+
+    private class Said(val state: NavState, val turn: NavInfo?, val song: CarPlaySong?) {
+        // not the arrow: a new view may hold another copy of the same one
+        private val text = listOf(state, turn?.distance, turn?.road, turn?.eta, song)
+        override fun equals(other: Any?) = other is Said && other.text == text
+        override fun hashCode() = text.hashCode()
     }
 
     private inner class Host(context: Context) : AppWidgetHost(context, HOST_ID) {
@@ -328,18 +395,40 @@ class NavHub(
     private inner class Widget(context: Context) : AppWidgetHostView(context) {
         override fun updateAppWidget(views: RemoteViews?) {
             super.updateAppWidget(views)
-            show(read())
+            val before = said
+            // just an empty view in the place of the one before
+            if (catchingUp && views == null && before != null) return
+            val now = System.currentTimeMillis()
+            val recent = now - lookedAt < 3 * CHECK_MS
+            lookedAt = now
+            val new = read(views != null)
+            // fetched and the same as before is no news, or a turn from an app that is gone would never go away
+            if (catchingUp && new == before) return
+            said = new
+            // fetched and different: CarLink is alive, only the listener was not
+            val fresh = !catchingUp || before != null && recent
+            if (fresh) updatedAt = now
+            note(new.state)
+            connected = state == NavState.ROUTE || state == NavState.NO_TURNS
+            onSong(new.song)
+            show(new.turn, fresh)
         }
 
-        private fun read(): NavInfo? {
+        private fun read(drawn: Boolean): Said {
             val parts = parts()
             fun text(name: String) = (parts[name] as? TextView)?.takeIf { it.visibility == View.VISIBLE }?.text?.toString().orEmpty().trim()
             val distance = text("widget_distance")
-            note(navState(distance))
-            connected = state == NavState.ROUTE || state == NavState.NO_TURNS
-            onSong(carPlaySong(text("widget_song"), appWidgetInfo?.provider?.packageName.orEmpty()))
-            if (state != NavState.ROUTE) return null
-            return NavInfo((parts["widget_arrow"] as? ImageView)?.drawable?.constantState, distance, text("widget_road"), text("widget_eta"))
+            val state = when {
+                !drawn -> NavState.NEVER_DRAWN
+                distance.isEmpty() -> NavState.UNREADABLE
+                else -> navState(distance)
+            }
+            val arrow = (parts["widget_arrow"] as? ImageView)?.drawable?.constantState
+            return Said(
+                state,
+                if (state == NavState.ROUTE) NavInfo(arrow, distance, text("widget_road"), text("widget_eta")) else null,
+                carPlaySong(text("widget_song"), appWidgetInfo?.provider?.packageName.orEmpty()),
+            )
         }
 
         fun clickTarget() = parts()["widget_root"]?.takeIf { it.hasOnClickListeners() }
@@ -356,6 +445,8 @@ class NavHub(
 
     companion object {
         const val ASKED = "asked_nav"
+        private const val TAG = "Nav"
+        private const val CHECK_MS = 5_000L
         private const val PROVIDER = "com.shilapi.xcertplay.NavigationWidget"
         private const val HOST_ID = 2708
         private const val REQUEST = 2

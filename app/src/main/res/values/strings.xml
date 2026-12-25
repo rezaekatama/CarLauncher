@@ -124,6 +124,8 @@
     <string name="a_nav">Kartu navigasi CarPlay</string>
     <string name="nav_off">Belum tersambung ke CarLink. Ketuk untuk menyambungkan</string>
     <string name="nav_silent">Tersambung, tapi CarLink tidak memberi kabar</string>
+    <string name="nav_never">Tersambung, tapi CarLink belum pernah mengisi kartunya. Buka CarPlay di CarLink sekali</string>
+    <string name="nav_unreadable">Tersambung, tapi isi kartu CarLink tidak terbaca</string>
     <string name="nav_no_carplay">Tersambung, tapi CarPlay belum jalan</string>
     <string name="nav_no_turns">CarPlay jalan, tapi CarLink tidak menerima arah belok dari iPhone</string>
     <string name="nav_route">Arah belok sedang diterima</string>

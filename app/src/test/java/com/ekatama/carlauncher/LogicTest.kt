@@ -185,6 +185,17 @@ class LogicTest {
         for (s in from..from + seconds) seen(NavInfo(null, distance, "Jl. Asia Afrika", "17:42"), s * 1000L)
     }
 
+    @Test fun `a widget that is being replaced does not end the route`() {
+        val m = TurnMemory()
+        m.seen(NavInfo(null, "350 m", "Jl. Braga", "17:42"), 1_000)
+        m.lost(NavState.SILENT, 11_000)
+        m.lost(NavState.NEVER_DRAWN, 16_000)
+        m.lost(NavState.NO_TURNS, 17_000)
+        assertEquals("350 m", m.current(200_000)?.distance)
+        m.lost(NavState.NO_CARPLAY, 201_000)
+        assertEquals(null, m.current(202_000))
+    }
+
     @Test
     fun `keeps the turn while the iPhone is silent at a standstill`() {
         val m = TurnMemory()

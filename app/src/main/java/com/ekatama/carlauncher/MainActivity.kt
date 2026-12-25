@@ -1124,6 +1124,8 @@ class MainActivity : Activity() {
     /** What the automatic weather goes by, whatever is chosen. */
     private fun navText(s: NavState) = getString(when (s) {
         NavState.SILENT -> R.string.nav_silent
+        NavState.NEVER_DRAWN -> R.string.nav_never
+        NavState.UNREADABLE -> R.string.nav_unreadable
         NavState.NO_CARPLAY -> R.string.nav_no_carplay
         NavState.NO_TURNS -> R.string.nav_no_turns
         NavState.ROUTE -> R.string.nav_route
