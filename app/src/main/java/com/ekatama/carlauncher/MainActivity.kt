@@ -257,6 +257,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        nav.close()
         receiver.stop()
         ui.removeCallbacks(soundAgain)
         unregisterReceiver(packageReceiver)
@@ -784,11 +785,9 @@ class MainActivity : Activity() {
         navArrow.setImageDrawable(r.arrow?.newDrawable(resources))
         navDistance.text = r.distance
         navRoad.text = r.road
-        val held = r.heldSince != 0L
-        val eta = if (held) getString(R.string.nav_held, DateFormat.format("HH:mm", r.heldSince)) else r.eta
-        navEta.text = eta
-        navEta.visibility = if (eta.isEmpty()) View.GONE else View.VISIBLE
-        navCard.alpha = if (held) 0.6f else 1f
+        navEta.text = r.eta
+        navEta.visibility = if (r.eta.isEmpty()) View.GONE else View.VISIBLE
+        navCard.alpha = if (r.heldSince != 0L) 0.75f else 1f
     }
 
     // ---------------------------------------------------------------- sheets
@@ -1033,6 +1032,7 @@ class MainActivity : Activity() {
             refresh()
         }
         if (nav.available) body.addView(label(22f, alpha = 0.55f).apply { text = navInfo() }, LinearLayout.LayoutParams(-2, px(48f)).apply { leftMargin = px(286f) })
+        if (nav.linked) access(R.string.nav_history, null, ::showNavHistory)
         access(R.string.a_location, tracker.allowed) {
             if (!tracker.allowed && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) && prefs.getBoolean("asked_twice", false)) {
                 catalog.start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
@@ -1122,14 +1122,26 @@ class MainActivity : Activity() {
     }
 
     /** What the automatic weather goes by, whatever is chosen. */
+    private fun navText(s: NavState) = getString(when (s) {
+        NavState.SILENT -> R.string.nav_silent
+        NavState.NO_CARPLAY -> R.string.nav_no_carplay
+        NavState.NO_TURNS -> R.string.nav_no_turns
+        NavState.ROUTE -> R.string.nav_route
+    })
+
+    /** Fits on one screen, so a photo of it tells the whole story. */
+    private fun showNavHistory() {
+        val lines = nav.history.takeLast(12).asReversed().joinToString("\n") { (t, s) -> "${DateFormat.format("HH:mm:ss", t)}  ${navText(s)}" }
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(R.string.nav_history)
+            .setMessage(lines.ifEmpty { getString(R.string.nav_history_none) })
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
     private fun navInfo(): String {
         if (!nav.linked) return getString(R.string.nav_off)
-        val now = getString(when (nav.state) {
-            NavState.SILENT -> R.string.nav_silent
-            NavState.NO_CARPLAY -> R.string.nav_no_carplay
-            NavState.NO_TURNS -> R.string.nav_no_turns
-            NavState.ROUTE -> R.string.nav_route
-        })
+        val now = navText(nav.state)
         return if (nav.lastTurn == 0L) now else now + getString(R.string.nav_last, DateFormat.format("HH:mm", nav.lastTurn))
     }
 

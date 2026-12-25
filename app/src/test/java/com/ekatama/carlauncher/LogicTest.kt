@@ -180,12 +180,70 @@ class LogicTest {
         for (t in listOf(null, "", "♪ ")) assertEquals(null, carPlaySong(t, "p"))
     }
 
+    /** [seconds] of CarLink repeating the same turn, from second [from]. */
+    private fun TurnMemory.drive(from: Int, seconds: Int, distance: String = "350 m") {
+        for (s in from..from + seconds) seen(NavInfo(null, distance, "Jl. Asia Afrika", "17:42"), s * 1000L)
+    }
+
     @Test
-    fun `keeps the last turn at a standstill only`() {
-        assertTrue(holdsTurn(NavState.NO_TURNS, 0f, 60_000))
-        assertTrue(!holdsTurn(NavState.NO_TURNS, 5f, 1_000))      // moving on: it may be wrong now
-        assertTrue(!holdsTurn(NavState.NO_TURNS, 0f, 200_000))
-        assertTrue(!holdsTurn(NavState.NO_CARPLAY, 0f, 1_000))
+    fun `keeps the turn while the iPhone is silent at a standstill`() {
+        val m = TurnMemory()
+        m.drive(0, 30)
+        assertEquals(0L, m.current(30_000)!!.heldSince)
+        m.lost(NavState.NO_TURNS, 31_000)
+        assertEquals("350 m", m.current(32_000)!!.distance)
+        assertEquals(30_000L, m.current(500_000)!!.heldSince)
+        assertEquals(null, m.current(640_000))
+        // and it does not come back by itself
+        assertEquals(null, m.current(100_000))
+    }
+
+    @Test
+    fun `counts a held turn down when the car moves on, until it is reached`() {
+        val m = TurnMemory()
+        m.drive(0, 30)
+        m.lost(NavState.NO_TURNS, 31_000)
+        m.moved(120f)
+        assertEquals("±230 m", m.current(40_000)!!.distance)
+        m.moved(235f)
+        assertEquals(null, m.current(50_000))
+
+        // far away still, but too long ago to rely on
+        m.drive(100, 30, "4.2 km")
+        m.lost(NavState.NO_TURNS, 131_000)
+        m.moved(1_000f)
+        assertTrue(m.current(180_000)!!.distance.startsWith("±3"))
+        assertEquals(null, m.current(191_000))
+    }
+
+    @Test
+    fun `a route that ends or a dropped connection clears the card soon`() {
+        val m = TurnMemory()
+        // new distances up to the end: the iPhone was not silent
+        for (s in 0..40) m.seen(NavInfo(null, "${500 - s * 10} m", "", ""), s * 1000L)
+        m.lost(NavState.NO_TURNS, 41_000)
+        assertTrue(m.current(45_000) != null)      // could be a new route being worked out
+        assertEquals(null, m.current(61_000))
+        m.drive(100, 60)
+        m.lost(NavState.NO_TURNS, 161_000)
+        assertTrue(m.current(300_000) != null)
+        m.lost(NavState.NO_CARPLAY, 301_000)
+        assertEquals(null, m.current(302_000))
+        // back in time: the turn is current again
+        m.drive(400, 5)
+        m.lost(NavState.NO_CARPLAY, 406_000)
+        assertTrue(m.current(410_000)!!.heldSince != 0L)
+        m.drive(412, 1)
+        assertEquals(0L, m.current(413_000)!!.heldSince)
+    }
+
+    @Test
+    fun `reads distances as the widget writes them`() {
+        assertEquals(350f, metres("350 m"))
+        assertEquals(1200f, metres("1.2 km"))
+        assertEquals(1200f, metres("1,2 km"))
+        assertEquals(12000f, metres("12 km"))
+        assertEquals(null, metres("٣٥٠ م"))
     }
 
     @Test

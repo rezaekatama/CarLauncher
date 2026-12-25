@@ -17,6 +17,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.RemoteViews
 import android.widget.TextView
+import kotlin.math.roundToInt
 
 /**
  * The next turn. [distance], [road] and [eta] are ready-made texts such as "350 m" and "17:42 · 12 km · 25 min".
@@ -24,12 +25,80 @@ import android.widget.TextView
  */
 data class NavInfo(val arrow: Drawable.ConstantState?, val distance: String, val road: String, val eta: String, val heldSince: Long = 0L)
 
+/** "350 m" or "1.2 km" in metres; null if it cannot be told. */
+internal fun metres(text: String): Float? {
+    val (number, unit) = Regex("""(\d+(?:[.,]\d+)?)\s*(km|m)\b""").find(text)?.destructured ?: return null
+    return number.replace(',', '.').toFloat() * if (unit == "km") 1000 else 1
+}
+
 /**
- * CarLink drops the turn as soon as the iPhone falls silent for a while, which it also does at a standstill. The turn is
- * still right then, so it stays until the car moves on ([speed] in m/s), but not for ever: the route may have been ended.
+ * Remembers the next turn while CarLink is silent about it. CarLink drops it when the iPhone has said nothing for 30 seconds,
+ * which is what happens at a standstill, and for a moment while a new route is worked out or the connection is renewed.
+ * A turn stays right for as long as the car has not reached it, but the route may also have been ended: that shows at once
+ * and not after a silence. Times are in milliseconds.
  */
-internal fun holdsTurn(state: NavState, speed: Float, ageMs: Long) =
-    (state == NavState.NO_TURNS || state == NavState.SILENT) && speed < 2f && ageMs in 0 until 180_000
+internal class TurnMemory {
+    private var turn: NavInfo? = null
+    private var seenAt = 0L
+    private var changedAt = 0L
+    private var moved = 0f
+    private var lost: NavState? = null
+    private var quiet = false
+
+    /** CarLink shows [info] now, and repeats that every second. */
+    fun seen(info: NavInfo, now: Long) {
+        val old = turn
+        if (old == null || lost != null || old.distance != info.distance || old.road != info.road || old.eta != info.eta) changedAt = now
+        turn = info
+        seenAt = now
+        lost = null
+        moved = 0f
+    }
+
+    /** CarLink shows no turn any more, for the reason [state]. */
+    fun lost(state: NavState, now: Long) {
+        if (lost == state) return
+        // from quiet to "no CarPlay": the drive is over
+        quiet = state == NavState.SILENT || state == NavState.NO_TURNS && (quiet && lost != null || now - changedAt >= SILENCE)
+        lost = state
+    }
+
+    /** The car went on by [by] metres since the last call. */
+    fun moved(by: Float) {
+        if (lost != null) moved += by
+    }
+
+    fun forget() {
+        turn = null
+        lost = null
+        quiet = false
+    }
+
+    /** What to show: the turn as it is, one that is held, or null. */
+    fun current(now: Long): NavInfo? {
+        val t = turn ?: return null
+        if (lost == null) return t
+        val age = now - seenAt
+        val limit = if (!quiet) GLITCH else if (moved < STANDING) PARKED else MOVING
+        val left = (metres(t.distance) ?: 100f) - moved
+        if (age !in 0 until limit || moved > 0f && left <= 0f) {
+            forget()
+            return null
+        }
+        return t.copy(heldSince = seenAt, distance = if (moved < 10f) t.distance else about(left))
+    }
+
+    private fun about(m: Float) = if (m >= 1000) "±%.1f km".format(m / 1000) else "±${(m / 10).roundToInt() * 10} m"
+
+    private companion object {
+        /** CarLink waits 30 seconds, counted from an update that may have changed nothing. */
+        const val SILENCE = 28_000L
+        const val GLITCH = 20_000L
+        const val MOVING = 60_000L
+        const val PARKED = 600_000L
+        const val STANDING = 30f
+    }
+}
 
 /** Without a route the widget puts a name where the distance goes ("CarPlay"), so digits are what tells them apart. */
 internal fun isRoute(distance: String?) = distance.orEmpty().any(Char::isDigit)
@@ -76,35 +145,48 @@ class NavHub(
     private var widget: Widget? = null
     private var catchingUp = false
     private var started = false
+    private var listening = false
     private var asking = false
+    private val memory = TurnMemory()
+    /** Something came in while listening, not from the system's memory. */
+    private var confirmed = false
     private val expire = Runnable {
-        state = NavState.SILENT
+        note(NavState.SILENT)
         // a picture that was never confirmed may be days old
-        if (confirmed) hold.run() else drop()
+        if (confirmed) memory.lost(NavState.SILENT, System.currentTimeMillis()) else memory.forget()
+        tick.run()
     }
 
-    private var last: NavInfo? = null
-    private var lastAt = 0L
-    /** [last] came in while the launcher was watching, not from the system's memory. */
-    private var confirmed = false
-    private val hold: Runnable = object : Runnable {
+    private var tickedAt = 0L
+    /** Shows what is remembered; again every second while it is held, as the car goes on. */
+    private val tick: Runnable = object : Runnable {
         override fun run() {
-            val turn = last
-            if (turn != null && holdsTurn(state, speed(), System.currentTimeMillis() - lastAt)) {
-                lastTurn = lastAt
-                onChange(turn.copy(heldSince = lastAt))
-                handler.postDelayed(this, 1_000)
-            } else {
-                drop()
-            }
+            handler.removeCallbacks(this)
+            if (!started) return
+            val now = System.currentTimeMillis()
+            if (tickedAt != 0L) memory.moved(speed() * ((now - tickedAt) / 1000f).coerceIn(0f, 3f))
+            val turn = memory.current(now)
+            onChange(turn)
+            val held = turn != null && turn.heldSince != 0L
+            tickedAt = if (held) now else 0L
+            if (held) handler.postDelayed(this, 1_000)
         }
     }
 
     private fun drop() {
         handler.removeCallbacks(expire)
-        handler.removeCallbacks(hold)
-        last = null
-        onChange(null)
+        memory.forget()
+        tick.run()
+    }
+
+    /** When and what CarLink's widget changed to, newest last. For finding out why there is no card. */
+    val history = ArrayDeque<Pair<Long, NavState>>()
+
+    private fun note(s: NavState) {
+        if (s == state && history.isNotEmpty()) return
+        state = s
+        history += System.currentTimeMillis() to s
+        if (history.size > 40) history.removeFirst()
     }
 
     /** An app with the widget is installed. */
@@ -123,16 +205,25 @@ class NavHub(
 
     fun start() {
         started = true
-        catchUp { runCatching { host.startListening() } }
+        if (!listening) catchUp { listening = runCatching { host.startListening() }.isSuccess }
         refresh()
+        tickedAt = 0L
+        tick.run()
     }
 
+    /**
+     * Goes on listening behind other apps: CarLink forgets the turn after half a minute at a standstill, so asking only on
+     * the way back from CarPlay is often too late.
+     */
     fun stop() {
         started = false
+        handler.removeCallbacks(tick)
+    }
+
+    fun close() {
+        stop()
         handler.removeCallbacks(expire)
-        // on the way back the route may have been ended in CarPlay meanwhile
-        handler.removeCallbacks(hold)
-        last = null
+        listening = false
         runCatching { host.stopListening() }
     }
 
@@ -193,7 +284,7 @@ class NavHub(
         if (id != 0) runCatching { host.deleteAppWidgetId(id) }
         prefs.edit().remove(KEY).apply()
         widget = null
-        state = NavState.SILENT
+        note(NavState.SILENT)
         connected = false
         onSong(null)
         drop()
@@ -217,16 +308,17 @@ class NavHub(
 
     private fun show(info: NavInfo?) {
         handler.removeCallbacks(expire)
-        handler.removeCallbacks(hold)
-        if (!started && !catchingUp) return
-        if (info == null) return hold.run()
-        last = info
-        lastAt = System.currentTimeMillis()
-        confirmed = !catchingUp
-        if (confirmed) lastTurn = lastAt
-        onChange(info)
-        // during a route the widget is redrawn every second, so silence means that CarLink is stuck or gone
-        handler.postDelayed(expire, if (catchingUp) 3_000 else 10_000)
+        val now = System.currentTimeMillis()
+        if (info == null) {
+            memory.lost(state, now)
+        } else {
+            memory.seen(info, now)
+            confirmed = !catchingUp
+            if (confirmed) lastTurn = now
+            // during a route the widget is redrawn every second, so silence means that CarLink is stuck or gone
+            handler.postDelayed(expire, if (catchingUp) 3_000 else 10_000)
+        }
+        tick.run()
     }
 
     private inner class Host(context: Context) : AppWidgetHost(context, HOST_ID) {
@@ -243,7 +335,7 @@ class NavHub(
             val parts = parts()
             fun text(name: String) = (parts[name] as? TextView)?.takeIf { it.visibility == View.VISIBLE }?.text?.toString().orEmpty().trim()
             val distance = text("widget_distance")
-            state = navState(distance)
+            note(navState(distance))
             connected = state == NavState.ROUTE || state == NavState.NO_TURNS
             onSong(carPlaySong(text("widget_song"), appWidgetInfo?.provider?.packageName.orEmpty()))
             if (state != NavState.ROUTE) return null

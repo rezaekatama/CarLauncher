@@ -137,9 +137,12 @@ tampil: CarLink mematikannya untuk mobil selain BYD. Ketuk kartu untuk membuka C
 Selama CarPlay tersambung, pintasan CarLink di beranda dan kartu musiknya langsung kembali ke layar CarPlay. Halaman utama
 CarLink tetap bisa dibuka lewat **Aplikasi**. Ini juga memakai widget tadi, jadi kartu navigasinya harus aktif.
 
-CarLink membuang arahnya kalau iPhone diam 30 detik, misalnya saat mobil berhenti. Launcher lalu menahan arah terakhir,
-diredupkan dan diberi jam, sampai mobil jalan lagi atau paling lama 3 menit. Baris kecil di bawah **Pengaturan › Kartu
-navigasi CarPlay** menjelaskan kenapa kartunya tidak tampil.
+CarLink membuang arahnya kalau iPhone diam 30 detik, misalnya saat mobil berhenti. Karena itu launcher terus mendengarkan di
+belakang CarPlay dan menahan arah terakhir, sedikit diredupkan: sampai 10 menit selama mobil diam, atau 1 menit
+setelah mobil jalan lagi dengan perkiraan sisa jarak (±). Gangguan singkat, seperti rute yang dihitung ulang, ditahan 20 detik.
+
+Baris kecil di bawah **Pengaturan › Kartu navigasi CarPlay** menjelaskan kenapa kartunya tidak tampil, dan **Catatan navigasi**
+memuat 12 perubahan terakhir beserta jamnya.
 
 ## Bangun sendiri
 
