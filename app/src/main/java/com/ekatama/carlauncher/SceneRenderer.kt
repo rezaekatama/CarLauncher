@@ -117,8 +117,10 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         val ground: String = json.getString("ground")
         val lights: String? = if (json.has("lights")) json.getString("lights") else null   // of [near], outside the cities
         val glow = town?.glow ?: 0.9f
+        val row: String? = if (json.has("row")) json.getString("row") else null   // one hedge of the tea beside the road
+        var rowTex = 0
         val strips = listOfNotNull(hills, far, near)
-        val textures get() = strips.flatMap { listOf(it.tex, it.lights) }.filter { it != 0 }
+        val textures get() = (strips.flatMap { listOf(it.tex, it.lights) } + rowTex).filter { it != 0 }
 
         /** What slides over the paint, and the colour the surroundings give it. */
         val mirror: String = json.getString("mirror")
@@ -129,9 +131,9 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         val forest get() = ground == "forest"
     }
 
-    /** The pictures of a [Land]: one for each strip, the lights of those that have them, and what the paint mirrors. */
-    private class LandPictures(val strips: List<Bitmap>, val lights: List<Bitmap>, val mirror: Bitmap) {
-        fun recycle() = (strips + lights + mirror).forEach(Bitmap::recycle)
+    /** The pictures of a [Land]: one for each strip, the lights of those that have them, what the paint mirrors, and a hedge of tea. */
+    private class LandPictures(val strips: List<Bitmap>, val lights: List<Bitmap>, val mirror: Bitmap, val row: Bitmap?) {
+        fun recycle() = (strips + lights + mirror + listOfNotNull(row)).forEach(Bitmap::recycle)
     }
 
     private val loader = Executors.newSingleThreadExecutor()
@@ -198,7 +200,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     // motion state; doubles, wrapped, so a day of driving does not lose precision
     private var speed = 0f
     private var dist = 0.0
-    private var field = 0.0                             // the same for paddies and tea, which repeat less often
+    private var field = 0.0                             // the same for the paddies, which repeat less often
     private var angle = 0.0
     private var clock = 0.0
     private var panSky = 0.0
@@ -244,7 +246,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private fun pictures(l: Land): LandPictures {
         val rows = l.town?.let { skyline.draw(it, lite) }.orEmpty()
         val files = l.strips.mapNotNull { it.file }.map(::bitmap)
-        return LandPictures(files + rows.map { it.day }, rows.map { it.lights } + listOfNotNull(l.lights).map(::bitmap), bitmap(l.mirror))
+        return LandPictures(files + rows.map { it.day }, rows.map { it.lights } + listOfNotNull(l.lights).map(::bitmap), bitmap(l.mirror), l.row?.let(::bitmap))
     }
 
     fun setState(s: SceneState) {
@@ -694,7 +696,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         strip(land.far, (if (land.forest) min(1f, clear * 1.25f) else clear) * (1 - fog * 0.85f))
         if (land.lights != null) withLights()
         if (land.forest) f("uMist", 0f)   // it stands right behind the guard rail
-        land.near?.let { strip(it, if (land.forest) (0.5f + 0.5f * clearNear) * (1 - fog * 0.5f) else clearNear) }
+        land.near?.let { strip(it, if (land.forest || land.ground == "tea") (0.5f + 0.5f * clearNear) * (1 - fog * 0.5f) else clearNear) }
         if (!land.city) ground()
     }
 
@@ -764,17 +766,24 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         }
         val tea = land.ground == "tea"
         if (tea) {
+            // hedges on a bank that rises from the roadside, the last one first
+            over()
             use(pTea)
-            f("uDist", field.toFloat())
-            tex("uTex", 0, tRoad)
+            f("uDist", dist.toFloat())
+            tex("uTex", 0, land.rowTex)
             rgb("uHaze", HAZE)
             rgb("uTint", ROAD)
             f("uFog", fog)
             f("uSmear", min(1f, speed / 7f))
-            f("uOrg", -6f, 9f, -0.05f)
-            f("uAxA", 1500f, 0f, 0f)
-            f("uAxB", -400f, 700f, 20f)
-            draw()
+            f("uAxA", 214f, 0f, 0f)
+            f("uAxB", 0f, 0f, 1.5f)
+            for (i in TEA_ROWS - 1 downTo 0) {
+                val foot = 0.02f + i * (0.25f + 0.02f * i)
+                f("uRow", i * 0.381f % 1f, foot, if (i % 3 == 1) 0.9f else 1f, if (i % 2 == 1) 1f else -1f)   // never the same bush above the other
+                f("uOrg", -14f, 11.2f + 2f * i, foot)
+                draw()
+            }
+            glDisable(GL_BLEND)
         }
         use(pGrass)
         f("uDist", dist.toFloat())
@@ -783,7 +792,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         rgb("uTint", ROAD)
         f("uFog", fog)
         f("uSmear", min(1f, speed / 7f))
-        groundQuad(8.9f, 0f, if (water) 1.2f else if (paddy || tea) 1.6f else if (land.forest) 2.6f else 700f)
+        groundQuad(8.9f, 0f, if (water) 1.2f else if (paddy) 1.6f else if (tea) 3.2f else if (land.forest) 2.6f else 700f)
     }
 
     private fun groundQuad(t: Float, h: Float, width: Float) {
@@ -1035,6 +1044,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         // in the country only the near strip has them
         (if (l.town != null) listOf(l.far, l.near) else listOf(l.near)).filterNotNull().zip(pictures.lights).forEach { (s, bmp) -> s.lights = upload(bmp, GL_REPEAT, GL_CLAMP_TO_EDGE) }
         tEnv = upload(pictures.mirror, GL_REPEAT, GL_CLAMP_TO_EDGE, mip = false)
+        l.rowTex = pictures.row?.let { upload(it, GL_REPEAT, GL_CLAMP_TO_EDGE) } ?: 0
     }
 
     private fun upload(bmp: Bitmap, wrapS: Int, wrapT: Int, mip: Boolean = true): Int {
@@ -1103,6 +1113,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         private const val TAG = "Scene"
         /** Metres until the mirrored surroundings repeat. Longer than life, so they glide instead of flicker. */
         const val SHINE_M = 60.0
+        private const val TEA_ROWS = 6
         private const val WHEEL_RADIUS = 0.2915   // 175/65 R14
         /** The landscape photos are darker than the skyline drawings. */
         private const val LAND = 1.7f
