@@ -14,15 +14,17 @@ uniform float uFog;
 uniform float uSmear;
 void main() {
     float z = max(vMisc.z, 1.0);
-    // plots of 32 m; some are ripe, and the young ones are lighter and not as high
+    // plots of 32 m; some are ripe, and the young ones are lighter
     float x = (vTexR.x + uRow.x + 0.22 * sin(vMisc.y * 19.0 + uRow.x) + 0.13 * sin(vMisc.y * 47.0) + 0.5 * vMisc.y) / 32.0;   // leaves hang over the edge
     float plot = mod(floor(x), 3.0);
     float kind = fract(sin(plot * 2.4 + floor(uRow.x)) * 43.7);
     float ripe = step(0.62, kind);
     float young = step(kind, 0.25);
-    float up = (vMisc.y - uRow.y) / 1.125 * (1.0 + 0.3 * young);
-    vec4 t = texture2D(uTex, vec2((vTexR.x + uRow.x) / 24.0, 0.5 + 0.5 * ripe - 0.5 * clamp(up, 0.012, 0.988)), uSmear * 0.8);
-    t *= step(up, 0.988);
+    float up = clamp((vMisc.y - uRow.y) / 1.125, 0.012, 0.988);
+    // both are read everywhere: a jump in the coordinates would pick the wrong mip level along the edge
+    vec2 uv = vec2((vTexR.x + uRow.x) / 24.0, 0.5 - 0.5 * up);
+    vec4 t = mix(texture2D(uTex, uv, uSmear * 0.8), texture2D(uTex, uv + vec2(0.0, 0.5), uSmear * 0.8), ripe);
+    t *= 1.0 - smoothstep(0.90, 0.98, up);   // far away the ripe rice below shows through at the top
     vec3 c = t.rgb * uTint * uRow.z * mix(vec3(1.0), vec3(1.40, 1.18, 1.15), young);
     float far = clamp(1.0 - exp(-z * (0.0045 + 0.06 * uFog)), 0.0, 0.45 + 0.55 * uFog);
     gl_FragColor = vec4(mix(c, uHaze * t.a, far), t.a);
