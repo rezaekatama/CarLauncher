@@ -729,4 +729,22 @@ class LogicTest {
         assertEquals(s, LightSign.load(s.save()))
         assertEquals(null, LightSign.load("?"))
     }
+
+    @Test
+    fun `a building hides what is behind it and adds its lights`() {
+        fun picture(vararg p: Long) = Pixels(2, 2).apply { p.forEachIndexed { i, v -> at[i] = v.toInt() } }
+        fun Pixels.hex() = at.map { String.format("%08X", it) }
+        // left half solid, right half see-through; one window on, one very bright
+        val day = picture(0xFF102030, 0, 0xFF102030, 0)
+        val lights = picture(0xFF000040, 0xFF000000, 0xFF000000, 0xFF0000F0)
+        val a = picture(0xFF808080, 0xFF808080, 0xFF808080, 0xFF808080)
+        val b = picture(0xFF505050, 0xFF505050, 0xFF505050, 0xFF505050)
+        stamp(day, lights, 0, 0, 2, 2, a, b, 0f, 0f, 1f, false, 255)
+        assertEquals(listOf("FF102030", "FF808080", "FF102030", "FF808080"), a.hex())
+        assertEquals(listOf("40", "505050", "0", "5050FF"), b.at.map { String.format("%X", it and 0xFFFFFF) })
+        // mirrored, and partly outside the row
+        val c = Pixels(2, 2)
+        stamp(day, lights, 0, 0, 2, 2, c, Pixels(2, 2), -1f, 1f, 1f, true, 255)
+        assertEquals(listOf("00000000", "00000000", "FF102030", "00000000"), c.hex())
+    }
 }
