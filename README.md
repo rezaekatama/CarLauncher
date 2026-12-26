@@ -269,7 +269,7 @@ mengunduh sampul album bila pemutar memberikannya sebagai tautan. **Kembali otom
   WorldCover consortium ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), diolah menjadi kotak 1,5 km, dan
   ketinggian dari Terrain Tiles.
 - Gedung dan ikon kota: model sederhana buatan sendiri (`tools/cities`), tanpa foto. Begitu juga kebun teh,
-  vila, dan Masjid At-Ta'awun. Pohonnya dari panorama Poly Haven di atas (CC0), pinusnya dari
+  sawah, vila, rumah kampung, dan Masjid At-Ta'awun. Pohonnya dari panorama Poly Haven di atas (CC0), pinusnya dari
   [Misty Pines](https://polyhaven.com/a/misty_pines) (CC0). Gunung di belakang kota dan kebun teh dihitung dari Terrain Tiles.
 - Cuaca: [NOAA Aviation Weather Center](https://aviationweather.gov).
 - Huruf pelat: Barlow Condensed (OFL, lisensinya di `app/src/main/assets/font/OFL.txt`).

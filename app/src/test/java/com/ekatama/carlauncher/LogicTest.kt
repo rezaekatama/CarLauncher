@@ -114,7 +114,7 @@ class LogicTest {
                 assertTrue(strip.getString(0), File("src/main/assets/tex/${strip.getString(0)}").exists())
             }
         }
-        for (k in listOf("lights", "row")) assertTrue(File("src/main/assets/tex/${json.getJSONObject("teh").getString(k)}").exists())
+        for (s in listOf("teh", "sawah")) for (k in listOf("lights", "row")) assertTrue(File("src/main/assets/tex/${json.getJSONObject(s).getString(k)}").exists())
         assertEquals(Scenery.CITY, Scenery.of(null))
         assertEquals(Scenery.LAKE, Scenery.of("danau"))
     }

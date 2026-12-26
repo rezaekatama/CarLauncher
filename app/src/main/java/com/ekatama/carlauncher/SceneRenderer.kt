@@ -117,7 +117,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         val ground: String = json.getString("ground")
         val lights: String? = if (json.has("lights")) json.getString("lights") else null   // of [near], outside the cities
         val glow = town?.glow ?: 0.9f
-        val row: String? = if (json.has("row")) json.getString("row") else null   // one hedge of the tea beside the road
+        val row: String? = if (json.has("row")) json.getString("row") else null   // of the tea or the rice beside the road
         var rowTex = 0
         val strips = listOfNotNull(hills, far, near)
         val textures get() = (strips.flatMap { listOf(it.tex, it.lights) } + rowTex).filter { it != 0 }
@@ -131,7 +131,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         val forest get() = ground == "forest"
     }
 
-    /** The pictures of a [Land]: one for each strip, the lights of those that have them, what the paint mirrors, and a hedge of tea. */
+    /** The pictures of a [Land]: one for each strip, the lights of those that have them, what the paint mirrors, and a row of tea or rice. */
     private class LandPictures(val strips: List<Bitmap>, val lights: List<Bitmap>, val mirror: Bitmap, val row: Bitmap?) {
         fun recycle() = (strips + lights + mirror + listOfNotNull(row)).forEach(Bitmap::recycle)
     }
@@ -200,7 +200,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     // motion state; doubles, wrapped, so a day of driving does not lose precision
     private var speed = 0f
     private var dist = 0.0
-    private var field = 0.0                             // the same for the paddies, which repeat less often
+    private var field = 0.0                             // the same for the rice, which repeats less often
     private var angle = 0.0
     private var clock = 0.0
     private var panSky = 0.0
@@ -696,7 +696,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         strip(land.far, (if (land.forest) min(1f, clear * 1.25f) else clear) * (1 - fog * 0.85f))
         if (land.lights != null) withLights()
         if (land.forest) f("uMist", 0f)   // it stands right behind the guard rail
-        land.near?.let { strip(it, if (land.forest || land.ground == "tea") (0.5f + 0.5f * clearNear) * (1 - fog * 0.5f) else clearNear) }
+        land.near?.let { strip(it, if (land.forest || land.row != null) (0.5f + 0.5f * clearNear) * (1 - fog * 0.5f) else clearNear) }
         if (!land.city) ground()
     }
 
@@ -744,47 +744,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
             f("uFog", fog)
             groundQuad(10f, -1.2f, 700f)
         }
-        val paddy = land.ground == "paddy"
-        if (paddy) {
-            val a = skyA!!
-            use(pPaddy)
-            f("uDist", field.toFloat())
-            tex("uTex", 0, tRoad)
-            tex("uSkyA", 1, a.id)
-            tex("uSkyB", 2, (skyB ?: a).id)
-            f("uMix", skyMix)
-            f("uPan", panSky.toFloat())
-            rgb("uHaze", HAZE)
-            rgb("uTint", ROAD)
-            f("uFog", fog)
-            f("uSmear", min(1f, speed / 7f))
-            // terraces that rise from the roadside
-            f("uOrg", -6f, 9f, -0.05f)
-            f("uAxA", 1500f, 0f, 0f)
-            f("uAxB", -400f, 700f, 28f)
-            draw()
-        }
-        val tea = land.ground == "tea"
-        if (tea) {
-            // hedges on a bank that rises from the roadside, the last one first
-            over()
-            use(pTea)
-            f("uDist", dist.toFloat())
-            tex("uTex", 0, land.rowTex)
-            rgb("uHaze", HAZE)
-            rgb("uTint", ROAD)
-            f("uFog", fog)
-            f("uSmear", min(1f, speed / 7f))
-            f("uAxA", 214f, 0f, 0f)
-            f("uAxB", 0f, 0f, 1.5f)
-            for (i in TEA_ROWS - 1 downTo 0) {
-                val foot = 0.02f + i * (0.25f + 0.02f * i)
-                f("uRow", i * 0.381f % 1f, foot, if (i % 3 == 1) 0.9f else 1f, if (i % 2 == 1) 1f else -1f)   // never the same bush above the other
-                f("uOrg", -14f, 11.2f + 2f * i, foot)
-                draw()
-            }
-            glDisable(GL_BLEND)
-        }
+        if (land.row != null) rows(land.ground == "paddy")
         use(pGrass)
         f("uDist", dist.toFloat())
         tex("uTex", 0, tRoad)
@@ -792,7 +752,36 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         rgb("uTint", ROAD)
         f("uFog", fog)
         f("uSmear", min(1f, speed / 7f))
-        groundQuad(8.9f, 0f, if (water) 1.2f else if (paddy) 1.6f else if (tea) 3.2f else if (land.forest) 2.6f else 700f)
+        groundQuad(8.9f, 0f, if (water) 1.2f else if (land.row != null) 3.2f else if (land.forest) 2.6f else 700f)
+    }
+
+    /** What grows on the slope that rises from the roadside, the last row first: rice in three plots, or hedges of tea. */
+    private fun rows(rice: Boolean) {
+        over()
+        use(if (rice) pPaddy else pTea)
+        f("uDist", (if (rice) field else dist).toFloat())
+        tex("uTex", 0, land.rowTex)
+        rgb("uHaze", HAZE)
+        rgb("uTint", ROAD)
+        f("uFog", fog)
+        f("uSmear", min(1f, speed / 7f))
+        f("uAxA", 214f, 0f, 0f)
+        f("uAxB", 0f, 0f, if (rice) 1.125f else 1.5f)
+        for (i in ROWS - 1 downTo 0) {
+            if (rice) {
+                val plot = i / 2
+                val back = i % 2
+                val foot = 0.5f * plot - 0.35f
+                f("uRow", plot * 37f + 11f + back * 0.9f, foot, if (back == 1) 0.86f else 1f)
+                f("uOrg", -14f, 12.8f + 4.5f * plot + 1.6f * back, foot)
+            } else {
+                val foot = 0.02f + i * (0.25f + 0.02f * i)
+                f("uRow", i * 0.381f % 1f, foot, if (i % 3 == 1) 0.9f else 1f, if (i % 2 == 1) 1f else -1f)   // never the same bush above the other
+                f("uOrg", -14f, 11.2f + 2f * i, foot)
+            }
+            draw()
+        }
+        glDisable(GL_BLEND)
     }
 
     private fun groundQuad(t: Float, h: Float, width: Float) {
@@ -1113,7 +1102,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         private const val TAG = "Scene"
         /** Metres until the mirrored surroundings repeat. Longer than life, so they glide instead of flicker. */
         const val SHINE_M = 60.0
-        private const val TEA_ROWS = 6
+        private const val ROWS = 6
         private const val WHEEL_RADIUS = 0.2915   // 175/65 R14
         /** The landscape photos are darker than the skyline drawings. */
         private const val LAND = 1.7f
