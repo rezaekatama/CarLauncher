@@ -57,7 +57,7 @@ def atlas(work):
     for k, (x, w, h) in {'tree0': (0, 90, 68), 'tree1': (90, 128, 80), 'tree2': (218, 75, 76), 'tree3': (293, 90, 84), 'tree4': (383, 109, 72), 'palm0': (492, 90, 152), 'palm1': (582, 76, 140), 'palm2': (658, 64, 132), 'palm3': (722, 86, 160)}.items():
         s = t[160 - h:, x:x + w]; q = cv2.resize(np.dstack([s[..., :3] * s[..., 3:], s[..., 3]]), (w // 2, h // 2), interpolation=cv2.INTER_AREA); B[k] = np.dstack([q[..., :3] / np.maximum(q[..., 3:], 1e-3), q[..., 3]]), np.zeros((h // 2, w // 2, 3), np.float32)
     for f in sorted(os.listdir(work)):
-        if not f.endswith('_day.png') or f == 'attaawun_day.png': continue      # that one stands among the tea
+        if not f.endswith('_day.png') or f.startswith(('attaawun', 'villa')): continue      # those stand among the tea
         d, n = [cv2.imread(f'{work}/{f[:-7]}{s}.png', -1).astype(np.float32) / 255 for s in ('day', 'night')]; h, w = d.shape[0] // 3, d.shape[1] // 3; q = lambda v: cv2.resize(v[:h * 3, :w * 3], (w, h), interpolation=cv2.INTER_AREA)
         a = q(d[..., 3]); B[f[:-8]] = np.dstack([q(d[..., :3] * d[..., 3:]) / np.maximum(a, 1e-3)[..., None], a]), q(n[..., :3] * n[..., 3:]) * .66     # floodlit walls are large: less bright than windows
     # shelves, tallest first; two pixels between, so that nothing bleeds into its neighbour

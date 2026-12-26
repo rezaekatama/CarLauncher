@@ -10,6 +10,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); TEX = HERE + '/../../app/src/
 W, H, OV = 2048, 256, 2                       # pixels, and how much finer it is drawn first
 P, NEAR, FAR = 340., 60., 470.                # metres: the width of the piece, its first and last row
 FOCUS, EYE, FOOT = 1473., 1., 246             # px per unit of slope and eye height as in world.vert, row of the horizon
+# along the piece, down it, model, mirrored
+VILLAS = (((214, 104, 2, False), (322, 96, 1, False)), ((690, 124, 3, False), (752, 112, 0, True)), ((1484, 112, 2, True), (1556, 114, 1, True), (1622, 110, 3, False)), ((1800, 118, 0, False), (1950, 136, 3, True)))
 wrap = lambda d: (d + P / 2) % P - P / 2
 to = lambda v: (v * 255).clip(0, 255).round().astype(np.uint8)
 
@@ -100,6 +102,17 @@ def main(work):
     d, l = [cv2.imread(f'{work}/attaawun_{s}.png', -1).astype(np.float32) / 255 for s in ('day', 'night')]; b = 262; a = 172; q = pre(d); q[..., :3] *= .66; things.append((b, q, l[..., :3] * l[..., 3:] * .62, a, 21, .6, False, 1.))
     for i in range(46): s = r.choice((-1, 1)); things.append((b + r.uniform(3, 22), tree[r.integers(5)], None, a + r.normal() * 13, r.uniform(8, 14), 1.5, r.random() < .5, 1.))      # it stands in a grove
     for i in range(20): things.append((b - r.uniform(2, 7), tree[r.integers(5)], None, a + r.choice((-1, 1)) * r.uniform(4, 17), r.uniform(3, 6), 1., r.random() < .5, 1.1))
+    # villas: little groups of them, half hidden among trees; (pixel across, pixel down, which one, mirrored)
+    villa = [[cv2.imread(f'{work}/villa{i}_{s}.png', -1).astype(np.float32) / 255 for s in ('day', 'night')] for i in (1, 2, 3, 4)]; tall = (14, 14, 12, 14)
+    for group in VILLAS:
+        spots = [(u * P / W, float(dep[v * OV, u * OV]), i, f) for u, v, i, f in group]
+        for a, b, i, f in spots:
+            d, l = villa[i]; q = pre(d); q[..., :3] *= np.float32((.62, .60, .55)); things.append((b, q, l[..., :3] * l[..., 3:] * .9, a, tall[i] * (.62 + .28 * min(b / 300, 1)), .7, f, 1.))
+            clear = lambda t: not (t[2] is None and t[0] < b and b - t[0] < 90 and abs(wrap(t[3] - a)) < 6); things[:] = [t for t in things if clear(t)]
+        for a, b, i, f in spots:
+            for k in range(9): things.append((b + r.uniform(4, 14), tree[r.integers(5)], None, a + r.normal() * 8, r.uniform(6, 11), 1.5, r.random() < .5, 1.))
+            for k in range(3): things.append((b + r.uniform(5, 12), pine[r.integers(10)], None, a + r.normal() * 8, r.uniform(12, 16), .5, r.random() < .5, 1.1))
+            for s in (-1, 1): things.append((b - r.uniform(1, 4), tree[r.integers(5)], None, a + s * r.uniform(5, 8), r.uniform(2.5, 4.5), .8, r.random() < .5, 1.1))
     for b, q, n, a, m, s, f, u in sorted(things, key=lambda v: -v[0]): put(q, n, a % P, b, m, s, f, u)
 
     q = cv2.resize(np.dstack([img, al]).astype(np.float32), (W, H), interpolation=cv2.INTER_AREA); m = q[..., :3].mean(2).sum() / q[..., 3].sum(); print(len(things), 'things, brightness', m); q[..., :3] = np.minimum(q[..., :3] * .275 / m, q[..., 3:])
