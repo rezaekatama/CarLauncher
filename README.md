@@ -17,6 +17,7 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 - **Kartu navigasi CarPlay**: arah belok, jarak, nama jalan, dan waktu tiba dari CarLink, tampil selama ada rute.
 - **Lanjut otomatis**: musik yang berhenti karena suara arahan navigasi diputar lagi setelah suaranya selesai.
 - **Musik Bluetooth**: membuka aplikasi musik Bluetooth sebentar setiap head unit menyala, supaya suaranya keluar.
+- **Kembali otomatis**: launcher ini tampil lagi kalau launcher bawaan head unit muncul sendiri.
 - **18 pintasan** di 3 halaman, daftar aplikasi, status sinyal, Wi-Fi, Bluetooth, dan km/jam.
 
 ## Pasang
@@ -118,6 +119,29 @@ Untuk head unit yang baru mengeluarkan suara Bluetooth setelah aplikasi musik Bl
 **Pengaturan › Musik Bluetooth** (bawaan: Mati). Setiap head unit menyala atau bangun dari tidur, launcher membukanya
 5 detik, lalu kembali ke beranda. Tombol **Coba** menjalankannya saat itu juga.
 
+### Kembali otomatis
+
+Sebagian head unit membuka launcher bawaannya langsung, misalnya setelah menyala atau saat aplikasi ditutup, walaupun launcher
+utamanya sudah diganti. Nyalakan di **Pengaturan › Kembali otomatis** (bawaan: Mati), lalu izinkan di layar Aksesibilitas.
+
+- Hanya bekerja selama Ayla Launcher menjadi launcher utama. Launcher bawaan bisa terlihat sekejap.
+- Launcher bawaan yang dibuka sendiri dari pintasan atau **Aplikasi** dibiarkan sampai tombol Home ditekan.
+- Kalau ada aplikasi lain di atasnya, misalnya kamera mundur, launcher tidak menutupinya. Kalau keduanya muncul bersamaan,
+  launcher mundur lagi ke belakangnya.
+- Kalau launcher bawaan muncul lagi terus (lebih dari 3 kali dalam 30 detik), fitur ini berhenti 5 menit.
+- Yang dibaca hanya nama aplikasi yang sedang tampil. Isi layar tidak dibaca, dan tidak ada yang disimpan atau dikirim.
+- Android 13 ke atas bisa menolak izinnya untuk aplikasi dari luar Play Store. Buka info aplikasi Ayla Launcher, menu titik tiga,
+  **Izinkan setelan terbatas**, lalu coba lagi.
+
+Kalau head unit tidak punya layar Aksesibilitas, izinnya bisa diberikan lewat ADB. Lihat dulu isi yang ada, karena perintah kedua
+menggantinya (tombol setir CarLink juga memakai daftar ini). Gabungkan dengan tanda ":":
+
+```
+adb shell settings get secure enabled_accessibility_services
+adb shell settings put secure enabled_accessibility_services com.ekatama.carlauncher/com.ekatama.carlauncher.AutoReturn
+adb shell settings put secure accessibility_enabled 1
+```
+
 ### Batasan kartu musik
 
 Judul dan sampul datang dari aplikasi pemutarnya. Aplikasi radio atau Bluetooth bawaan sebagian head unit tidak
@@ -167,7 +191,7 @@ Pratinjau latar di browser, dengan shader dan gambar yang sama: jalankan `python
 
 Untuk cuaca, kotak wilayah di sekitar koordinat yang dibulatkan ke 0,1 derajat (sekitar 11 km) dikirim ke NOAA Aviation
 Weather Center. Selain itu aplikasi hanya
-mengunduh sampul album bila pemutar memberikannya sebagai tautan.
+mengunduh sampul album bila pemutar memberikannya sebagai tautan. **Kembali otomatis** tidak menyimpan atau mengirim apa pun.
 
 ## Kredit
 

@@ -120,6 +120,17 @@
     <string name="show">Tampil</string>
     <string name="hide">Sembunyi</string>
     <string name="a_launcher">Jadikan launcher utama</string>
+    <string name="a_back">Kembali otomatis</string>
+    <string name="back_hint">Kembali ke sini kalau launcher bawaan head unit muncul sendiri</string>
+    <string name="back_ready">Siap. Launcher bawaan belum pernah muncul sendiri</string>
+    <string name="back_done">Terakhir kembali pukul %1$s (%2$d kali)</string>
+    <string name="back_stopped">Sudah diizinkan, tapi belum dijalankan head unit. Matikan lalu nyalakan lagi di Aksesibilitas</string>
+    <string name="back_not_default">Jadikan Ayla Launcher launcher utama dulu</string>
+    <string name="back_paused">Istirahat 5 menit: launcher bawaan terus muncul lagi</string>
+    <string name="back_ask">Di layar berikutnya, buka Ayla Launcher (mungkin di bawah \"Aplikasi yang didownload\"), lalu nyalakan.\n\nAndroid akan memperingatkan bahwa aplikasi ini bisa melihat layar. Yang dibaca hanya nama aplikasi yang sedang tampil. Isi layar tidak dibaca, dan tidak ada yang disimpan atau dikirim.</string>
+    <string name="back_open">Buka Aksesibilitas</string>
+    <string name="back_no_screen">Head unit ini tidak punya layar Aksesibilitas</string>
+    <string name="back_description">Kembali ke Ayla Launcher kalau launcher bawaan head unit muncul sendiri. Yang dibaca hanya nama aplikasi yang sedang tampil, bukan isi layarnya.</string>
     <string name="a_music">Izin kontrol musik</string>
     <string name="a_nav">Kartu navigasi CarPlay</string>
     <string name="nav_off">Belum tersambung ke CarLink. Ketuk untuk menyambungkan</string>

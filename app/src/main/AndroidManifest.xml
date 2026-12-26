@@ -68,6 +68,20 @@
                 android:resource="@xml/tyre_receiver" />
         </activity>
 
+        <!-- Brings the launcher back when the head unit puts its own one in front; off until the driver allows it. -->
+        <service
+            android:name=".AutoReturn"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/auto_return" />
+        </service>
+
         <!-- The key to the active media sessions, also behind other apps; notifications themselves are ignored. -->
         <service
             android:name=".MediaAccessService"

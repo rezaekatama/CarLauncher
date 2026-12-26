@@ -82,6 +82,7 @@ class MainActivity : Activity() {
     private var askingLocation = false
     private var status = Status()
     private var sheetOpen = false
+    private var permitting = false
     private var page = 0
 
     private lateinit var clock: TextView
@@ -122,6 +123,7 @@ class MainActivity : Activity() {
             apps = null
             loadApps()
             nav.refresh()
+            AutoReturn.running?.findHomes()
             if (built) fillDock()
         }
     }
@@ -234,6 +236,9 @@ class MainActivity : Activity() {
         root.postDelayed(offerNavigation, 1500)
         btStart.resume()
         resumed = true
+        if (AutoReturn.shown()) moveTaskToBack(true)
+        if (permitting && sheetOpen) showSettings(settingsY)
+        permitting = false
         applyShake()
     }
 
@@ -241,6 +246,7 @@ class MainActivity : Activity() {
         root.removeCallbacks(offerNavigation)
         btStart.pause()
         resumed = false
+        AutoReturn.hidden()
         joltSensor.stop()
         scene.onPause()
         super.onPause()
@@ -1023,9 +1029,13 @@ class MainActivity : Activity() {
             body.addView(chip(getString(text) + state, false, run), LinearLayout.LayoutParams(px(620f), px(66f)).apply { leftMargin = px(286f); bottomMargin = px(14f) })
         }
         body.addView(View(this), LinearLayout.LayoutParams(1, px(16f)))
-        access(R.string.a_launcher, isDefaultLauncher()) {
+        access(R.string.a_launcher, isDefaultHome()) {
             if (!catalog.start(Intent(Settings.ACTION_HOME_SETTINGS))) catalog.start(Intent(Settings.ACTION_SETTINGS))
         }
+        access(R.string.a_back, AutoReturn.allowed(this)) {
+            if (!AutoReturn.allowed(this)) askReturn() else if (AutoReturn.turnOff()) refresh() else openAccessibility()
+        }
+        body.addView(label(22f, alpha = 0.55f).apply { text = returnInfo() }, LinearLayout.LayoutParams(-2, px(48f)).apply { leftMargin = px(286f) })
         access(R.string.a_music, media.allowed, ::openMediaAccess)
         if (nav.available) access(R.string.a_nav, nav.linked) {
             if (nav.linked) nav.unlink() else linkNavigation()
@@ -1158,9 +1168,31 @@ class MainActivity : Activity() {
         return if (scene.fps > 0) getString(R.string.graphics_info, mode, size, scene.fps) else getString(R.string.graphics_idle, mode, size)
     }
 
-    private fun isDefaultLauncher(): Boolean {
-        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        return packageManager.resolveActivity(home, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == packageName
+    /** Android warns in strong words on its own screen, so this says first what it is for. */
+    private fun askReturn() {
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(R.string.a_back)
+            .setMessage(R.string.back_ask)
+            .setPositiveButton(R.string.back_open) { _, _ -> openAccessibility() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun openAccessibility() {
+        permitting = catalog.start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        if (!permitting) toast(R.string.back_no_screen)
+    }
+
+    private fun returnInfo(): String {
+        val service = AutoReturn.running
+        return when {
+            !AutoReturn.allowed(this) -> getString(R.string.back_hint)
+            service == null -> getString(R.string.back_stopped)
+            !isDefaultHome() -> getString(R.string.back_not_default)
+            service.paused -> getString(R.string.back_paused)
+            AutoReturn.lastReturn == 0L -> getString(R.string.back_ready)
+            else -> getString(R.string.back_done, DateFormat.format("HH:mm", AutoReturn.lastReturn), AutoReturn.returns)
+        }
     }
 
     // ---------------------------------------------------------------- view helpers

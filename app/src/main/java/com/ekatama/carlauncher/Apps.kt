@@ -78,4 +78,5 @@ class AppCatalog(private val context: Context, private val prefs: SharedPreferen
     }
 
     fun start(i: Intent): Boolean = runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        .also { ok -> if (ok) i.component?.let { AutoReturn.opening(context, it) } }
 }

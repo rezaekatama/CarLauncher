@@ -567,4 +567,29 @@ class LogicTest {
             assertTrue(pcm.zipWithNext { a, b -> kotlin.math.abs(a - b) }.max() < 6_500)
         }
     }
+
+    @Test fun `auto return gives up for a while when the stock launcher insists`() {
+        val g = ReturnGuard()
+        assertEquals(listOf(true, true, true, false, false), listOf(0L, 5_000L, 10_000L, 15_000L, 60_000L).map(g::allow))
+        assertTrue(g.paused(300_000))
+        assertTrue(!g.paused(316_000))
+        assertTrue(g.allow(316_000))
+        // now and then is fine, however often
+        val h = ReturnGuard()
+        assertTrue((0..20L).all { h.allow(it * 20_000) })
+    }
+
+    @Test fun `auto return makes sure of what is in front`() {
+        fun looks(told: Boolean, vararg f: Front) = Sight().let { s -> f.map { s.look(it, told) } }
+        assertEquals(listOf(false, true), looks(true, Front.STOCK, Front.STOCK))
+        // the camera came up right behind it
+        assertEquals(listOf(false, false, false, false), looks(true, Front.STOCK, Front.OTHER, Front.STOCK, Front.OTHER))
+        assertEquals(listOf(false, false, false, true), looks(true, Front.OTHER, Front.UNKNOWN, Front.STOCK, Front.STOCK))
+        // Android cannot tell: enough only if the other launcher spoke up
+        val nothing = Array(8) { Front.UNKNOWN }
+        assertTrue(looks(true, *nothing).last())
+        assertTrue(looks(false, *nothing).none { it })
+        val covered = Sight().apply { repeat(6) { look(Front.OTHER, true) } }
+        assertTrue(!covered.waiting)
+    }
 }
