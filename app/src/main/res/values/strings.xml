@@ -27,6 +27,9 @@
     <string name="play_pause">Putar atau jeda</string>
     <string name="next">Berikutnya</string>
     <string name="s_scenery">Pemandangan</string>
+    <string name="s_city">Suasana kota</string>
+    <string name="city_here">Sesuai lokasi (%1$s)</string>
+    <string name="city_pick">Pilih kota…</string>
     <string name="scenery_here">Mengikuti lokasi: %1$s</string>
     <string name="scenery_wait">Mengikuti lokasi: menunggu GPS, atau di luar Indonesia</string>
     <string name="l_city">Kota</string>

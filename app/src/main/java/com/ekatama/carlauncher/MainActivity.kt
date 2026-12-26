@@ -44,6 +44,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -66,6 +67,7 @@ class MainActivity : Activity() {
     private lateinit var weatherRepo: WeatherRepository
     private var guide: SceneryGuide? = null   // only while the scenery follows the GPS
     private var place: Location? = null
+    private val cities by lazy { Cities(JSONObject(assets.open("cities.json").bufferedReader().use { it.readText() })) }
     private lateinit var media: MediaHub
     private lateinit var nav: NavHub
     private lateinit var statusMonitor: StatusMonitor
@@ -167,6 +169,7 @@ class MainActivity : Activity() {
 
         scene = SceneView(this, wantsLite())
         scene.renderer.scenery = scenery()
+        scene.renderer.city = city()
         scene.renderer.plate = plateText(prefs.getString("plate", null))
         scene.onTooSlow = {
             if (prefs.getString("graphics", null) == null) {
@@ -915,6 +918,16 @@ class MainActivity : Activity() {
             scene.update { scenery = s }
             place?.let(::onPlace)
         }
+        if (guide != null || Scenery.of(prefs.getString("scenery", null)) == Scenery.CITY) {
+            val fixed = prefs.getString("city", null)
+            row(
+                R.string.s_city,
+                listOf(
+                    Triple(getString(R.string.city_here, cities[prefs.getString("city_seen", Cities.FIRST)].name), fixed == null) { pickCity(null, refresh) },
+                    Triple(if (fixed == null) getString(R.string.city_pick) else cities[fixed].name, fixed != null) { askCity(refresh) },
+                ),
+            )
+        }
         guide?.let { g ->
             val text = if (g.found) getString(R.string.scenery_here, getString((g.scenery ?: Scenery.CITY).label)) else getString(R.string.scenery_wait)
             body.addView(label(22f, alpha = 0.55f).apply { this.text = text }, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
@@ -1180,14 +1193,49 @@ class MainActivity : Activity() {
             guide = null
             return Scenery.of(key)
         }
-        val g = guide ?: SceneryGuide(PlaceMap(assets.open("places.bin").use { it.readBytes() })::at, prefs.getString("scenery_seen", null)?.let(Scenery::of))
+        val g = guide ?: run {
+            val map = PlaceMap(assets.open("places.bin").use { it.readBytes() })
+            SceneryGuide(
+                { lat, lon -> if (cities.downtown(lat, lon)) Scenery.CITY else map.at(lat, lon) },
+                prefs.getString("scenery_seen", null)?.let(Scenery::of),
+            )
+        }
         guide = g
         return g.scenery ?: Scenery.CITY
+    }
+
+    /** Whose skyline to show in the city: the chosen one, or the last one the car was in. */
+    private fun city(): String = prefs.getString("city", null) ?: prefs.getString("city_seen", null) ?: Cities.FIRST
+
+    private fun pickCity(key: String?, done: () -> Unit) {
+        prefs.edit().putString("city", key).apply()
+        val c = city()
+        scene.update { city = c }
+        done()
+    }
+
+    private fun askCity(done: () -> Unit) {
+        val all = cities.all.sortedBy { it.name }
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(R.string.s_city)
+            .setSingleChoiceItems(all.map { it.name }.toTypedArray(), all.indexOfFirst { it.key == city() }) { dialog, i ->
+                dialog.dismiss()
+                pickCity(all[i].key, done)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun onPlace(l: Location) {
         place = l
         weatherRepo.moved(l)
+        val seen = prefs.getString("city_seen", null)
+        val here = cities.at(l.latitude, l.longitude, seen).key
+        if (here != seen) {
+            prefs.edit().putString("city_seen", here).apply()
+            val c = city()
+            scene.update { city = c }
+        }
         val g = guide ?: return
         if (!g.moved(l.elapsedRealtimeNanos / 1_000_000, l.latitude, l.longitude)) return
         val s = g.scenery ?: return

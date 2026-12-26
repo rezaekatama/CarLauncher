@@ -4,7 +4,7 @@
 // Desktop preview of the launcher background. Uses the very same shaders, textures and looks.json as the
 // Android app (see SceneRenderer.kt). Serve the repository root, then open
 //   /tools/preview/?part=sore&wx=cloud&v=60&rain=0&fog=0   (&lite=1 for the light mode, &scn=gunung|hutan|sawah|danau|laut,
-//   &tyre=1,0,0,2 for tyres that need air)
+//   &city=jakarta|bandung|... for one of the cities in cities.json, &tyre=1,0,0,2 for tyres that need air)
 const Q=new URLSearchParams(location.search),q=(k,d)=>Q.has(k)?Q.get(k):d,A='../../app/src/main/assets/';
 const W=+q('w',1280),H=+q('h',720),cv=document.getElementById('c');cv.width=W;cv.height=H;
 const gl=cv.getContext('webgl',{antialias:true,alpha:false,preserveDrawingBuffer:true});
@@ -20,14 +20,21 @@ async function plated(i){const c=document.createElement('canvas'),x=c.getContext
  x.fillStyle=g;box(6,44);x.fill();x.strokeStyle=x.fillStyle='#141416';x.lineWidth=11;box(37,30);x.stroke();
  const t=q('plate','B 2708 FMN');x.font='400px Plat';x.textAlign='center';const m=x.measureText(t),sy=370/x.measureText('H').actualBoundingBoxAscent;
  x.translate(W/2,505);x.scale(Math.min(sy*1.15,1190/m.width),sy);x.fillText(t,0,0);return c}
-async function tex(n,rep,mip,premul){let i=new Image;i.src=A+'tex/'+n;await i.decode();if(n=='car.webp')i=await plated(i);const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,!!premul);
+async function tex(n,rep,mip,premul){let i=n;if(typeof n=='string'){i=new Image;i.src=A+'tex/'+n;await i.decode()}if(n=='car.webp')i=await plated(i);const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,!!premul);
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,i);const w=rep?gl.REPEAT:gl.CLAMP_TO_EDGE;gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,w);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,rep===2?w:gl.CLAMP_TO_EDGE);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
  if(mip){gl.generateMipmap(gl.TEXTURE_2D);const e=gl.getExtension('EXT_texture_filter_anisotropic');if(e)gl.texParameterf(gl.TEXTURE_2D,e.TEXTURE_MAX_ANISOTROPY_EXT,4)}return t}
 const part=q('part','sore'),wx=q('wx','cloud'),key=part+'_'+wx;
 const [land_,grass,water,sky,city,road,wall,car,rim,glow,rain,scrim,blur,glass,roadLite,roadStill,plain,plainBody,tyre,paddy]=await Promise.all([['flat','land'],['world','grass'],['world','water'],['flat','sky'],['flat','city'],['world','road'],['world','wall'],['body','car'],['rim','rim'],['flat','glow'],['flat','rain'],['flat','scrim'],['flat','blur'],['flat','glass'],['world','road_lite'],['world','road_still'],['flat','plain'],['body','plain'],['flat','tyre'],['world','paddy']].map(([v,f])=>prog(v+'.vert',f+'.frag')));
 const SC=JSON.parse(await text('scenery.json'))[q('scn','kota')],street=SC.ground=='street';
-const T={sky:await tex('sky_'+key+'.webp',1,1),far:await tex(SC.far[0],1,1,1),near:SC.near&&await tex(SC.near[0],1,1,1),road:await tex('road.png',2,1),car:await tex('car.webp',0,1,1),rim:await tex('rim.png',0,1),gloss:await tex('gloss.png',0,0),env:await tex(SC.mirror,1,0),rain:await tex('rain.png',2,1)};
+// a city is put together from the pictures in city.webp, as in Skyline.kt
+let CITY,strips;const picture=async n=>{const i=new Image;i.src=A+'tex/'+n;await i.decode();return i};
+if(street){const all=JSON.parse(await text('cities.json')),day=await picture('city.webp'),lit=await picture('city_lights.webp');CITY={...all.cities[q('city','jakarta')],...JSON.parse(await text('cities/'+q('city','jakarta')+'.json'))};
+ const cv2=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),dark=cv2(day.width,day.height),dx=dark.getContext('2d');dx.drawImage(day,0,0);dx.globalCompositeOperation='source-in';dx.fillRect(0,0,day.width,day.height);
+ const strip=(W,list,pale)=>{const c=cv2(W,256),g=cv2(W,256),cx=c.getContext('2d'),gx=g.getContext('2d');gx.fillRect(0,0,W,256);list.forEach(([i,x,up,s],n)=>{const[sx,sy,w,h]=all.sprites[i],k=Math.abs(s)/100,a=n<pale?.72:1;
+  for(const o of[-W,0,W]){if(x+o+w*k/2<0||x+o-w*k/2>W)continue;for(const[ctx,img,op]of[[cx,day,'source-over'],[gx,dark,'source-over'],[gx,lit,'lighter']]){ctx.setTransform(s<0?-1:1,0,0,1,x+o,256-up-h*k);ctx.globalAlpha=a;ctx.globalCompositeOperation=op;ctx.drawImage(img,sx,sy,w,h,-w*k/2,0,w*k,h*k)}}});return[c,g]};
+ strips=[strip(2048,[...CITY.pale,...CITY.far],CITY.pale.length),strip(4096,CITY.near,0)];SC.far=[,2048,48,256,.5];SC.near=[,4096,56,256,2]}
+const T={sky:await tex('sky_'+key+'.webp',1,1),far:await tex(street?strips[0][0]:SC.far[0],1,1,1),near:SC.near&&await tex(street?strips[1][0]:SC.near[0],1,1,1),farGlow:street&&await tex(strips[0][1],1,1),nearGlow:street&&await tex(strips[1][1],1,1),hills:street&&CITY.hills&&await tex('hills_'+q('city','jakarta')+'.webp',1,1,1),road:await tex('road.png',2,1),car:await tex('car.webp',0,1,1),rim:await tex('rim.png',0,1),gloss:await tex('gloss.png',0,0),env:await tex(SC.mirror,1,0),rain:await tex('rain.png',2,1)};
 const bob=q('bob','0,0').split(',').map(Number),MX=96,MY=60,mesh=[];for(let y=0;y<MY;y++){mesh.push(0,y/MY);for(let x=0;x<=MX;x++)mesh.push(x/MX,y/MY,x/MX,(y+1)/MY);mesh.push(1,(y+1)/MY)}
 const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1,...mesh]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
 const L=looks[key],DW=Math.max(1672,941*W/H),DH=DW*H/W,ox=DW-1672,oy=DH-941,view=[2/DW,-2/DH,-1+2*ox/DW,1-2*oy/DH];
@@ -41,8 +48,9 @@ const LAND=1.7,lite=q('lite',0)!=0,haze=L.slice(0,3),lamp=L[19];
 function scene(m){backdrop(m);gl.disable(gl.BLEND);road_(m);walls(m);over();car_(m,1);rims(m);glows(bob[0]);if(rainA>0)rain_(m);over();scrim_()}
 function backdrop(m){gl.disable(gl.BLEND);
  use(sky);f('uRect',-ox,-oy,DW,297+oy+16);samp('uSkyA',0,T.sky);samp('uSkyB',1,T.sky);f('uMix',0);f('uPan',m.sky);f('uSpan',DW/1827);f('uHaze',...haze);f('uFog',fogA);f('uFlash',flash);draw();
- over();use(street?city:land_);f('uHaze',...haze);f('uTint',...L.slice(3,6).map(x=>x*(street?1:LAND)));f('uLights',L[7]);const clear=street?L[6]:Math.min(1,L[6]*.6+.4);
- const forest=SC.ground=='forest',cn=Math.min(1,clear*1.35)*(1-fogA*.7);f('uMist',forest?.18:.3);layer(SC.far,m.far,T.far,(forest?Math.min(1,clear*1.25):clear)*(1-fogA*.85));if(forest)f('uMist',0);if(SC.near)layer(SC.near,m.near,T.near,forest?(.5+.5*cn)*(1-fogA*.5):cn);if(!street)ground(m,clear*(1-fogA*.7))}
+ over();if(T.hills){use(land_);f('uHaze',...haze);f('uTint',L[3]*1.05,L[4]*1.12,L[5]*1.3);f('uMist',.3);layer([,2048,304-CITY.hills,CITY.hills],m.hills,T.hills,Math.min(1,L[6]*.6+.4)*(1-fogA*.85))}
+ use(street?city:land_);f('uHaze',...haze);f('uTint',...L.slice(3,6).map(x=>x*(street?1:LAND)));f('uLights',street?L[7]*L[7]*CITY.glow:0);const clear=street?L[6]*.65+.35:Math.min(1,L[6]*.6+.4);
+ const forest=SC.ground=='forest',cn=Math.min(1,clear*1.35)*(1-fogA*.7);f('uMist',forest?.18:.3);if(street)samp('uGlow',1,T.farGlow);layer(SC.far,m.far,T.far,(forest?Math.min(1,clear*1.25):clear)*(1-fogA*.85));if(forest)f('uMist',0);if(street)samp('uGlow',1,T.nearGlow);if(SC.near)layer(SC.near,m.near,T.near,forest?(.5+.5*cn)*(1-fogA*.5):cn);if(!street)ground(m,clear*(1-fogA*.7))}
 function layer([,w,y,h],pan,t,c){f('uSpan',DW/w);f('uClear',c);f('uRect',-ox,y,DW,h);f('uPan',pan);samp('uTex',0,t);draw()}
 function ground(m,clear){gl.disable(gl.BLEND);const wide=()=>{f('uAxA',1500,0,0);f('uAxB',0,700,0)};
  if(SC.ground=='water'){use(water);f('uDist',m.d);samp('uTex',0,T.road);samp('uSkyA',1,T.sky);samp('uSkyB',2,T.sky);const n=SC.near||SC.far;samp('uLand',3,SC.near?T.near:T.far);f('uMirror',1/n[1],ox/n[1]-(SC.near?m.near:m.far),1/n[3],.75);f('uClear',clear);f('uMix',0);f('uPan',m.sky);f('uHaze',...haze);f('uTint',...L.slice(3,6).map(x=>x*LAND));f('uFog',fogA);f('uOrg',-6,10,-1.2);wide();draw()}
@@ -82,8 +90,8 @@ function frameLite(m){if(!still)bake(m);screen();backdrop(m);gl.disable(gl.BLEND
  use(roadLite);f('uDist',m.d);samp('uTex',0,T.road);f('uTint',...L.slice(8,11));f('uSmear',Math.min(1,m.v/7));f('uStep',m.v/30);f('uLamp',lamp);f('uPool',+street);f('uOrg',-14,-9,0);f('uAxA',214,0,0);f('uAxB',0,18,0);draw();
  walls(m);over();stillPicture();rims(m);if(rainA)rain_(m);tyres(m);if(rainA)panes()}
 function frame(m){if(lite)return frameLite(m);blurred(m);screen();scene(m);tyres(m);panes()}
-const m={v:+q('v',0)/3.6,d:0,a:0,t:0,sky:0,far:0,near:0,shine:0,field:0},adv=dt=>{const s=m.v*dt;m.d=(m.d+s)%24;m.field=(m.field+s)%96;m.a=(m.a+s/.2915)%(2*Math.PI);m.t+=dt;m.sky=(m.sky+s*2e-5)%1;m.far=(m.far+s*SC.far[4]/SC.far[1])%1;if(SC.near)m.near=(m.near+s*SC.near[4]/SC.near[1])%1;m.shine=(m.shine+s/60)%1};
-window.at=t=>{Object.assign(m,{d:0,a:0,t:0,sky:0,far:0,near:0,shine:0,field:0});adv(t);frame(m)};
+const m={v:+q('v',0)/3.6,d:0,a:0,t:0,sky:0,far:0,near:0,shine:0,field:0,hills:0},adv=dt=>{const s=m.v*dt;m.d=(m.d+s)%24;m.field=(m.field+s)%96;m.a=(m.a+s/.2915)%(2*Math.PI);m.t+=dt;m.sky=(m.sky+s*2e-5)%1;m.hills=(m.hills+s*.25/2048)%1;m.far=(m.far+s*SC.far[4]/SC.far[1])%1;if(SC.near)m.near=(m.near+s*SC.near[4]/SC.near[1])%1;m.shine=(m.shine+s/60)%1};
+window.at=t=>{Object.assign(m,{d:0,a:0,t:0,sky:0,far:0,near:0,shine:0,field:0,hills:0});adv(t);frame(m)};
 window.at(+q('t',0));if(q('run',1)!=0){let l=0;const k=n=>{adv(Math.min(.05,(n-l)/1e3));l=n;frame(m);requestAnimationFrame(k)};requestAnimationFrame(n=>{l=n;requestAnimationFrame(k)})}
 document.title='ready '+gl.getError();
 </script>

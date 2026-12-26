@@ -108,7 +108,8 @@ class LogicTest {
             assertTrue(File("src/main/assets/tex/${land.getString("mirror")}").exists())
             assertEquals(4, land.getJSONArray("around").length())
             assertTrue(land.getString("ground") in listOf("street", "grass", "water", "forest", "paddy"))
-            for (strip in listOfNotNull(land.getJSONArray("far"), land.optJSONArray("near"))) {
+            assertEquals(s == Scenery.CITY, land.optJSONArray("far") == null)   // cities are drawn by Skyline
+            for (strip in listOfNotNull(land.optJSONArray("far"), land.optJSONArray("near"))) {
                 assertEquals(5, strip.length())
                 assertTrue(strip.getString(0), File("src/main/assets/tex/${strip.getString(0)}").exists())
             }
@@ -610,6 +611,41 @@ class LogicTest {
         check(Scenery.SEA, -6.05 to 105.92, -7.69 to 108.655, -8.02 to 110.33)
         // the Java Sea, Japan, Sydney, and the ends of the earth
         check(null, -4.9 to 110.0, 35.0 to 139.0, -33.9 to 151.2, 90.0 to -180.0, -90.0 to 180.0)
+    }
+
+    @Test fun `every city has its pictures and its place`() {
+        val assets = File("src/main/assets")
+        val json = JSONObject(File(assets, "cities.json").readText())
+        val sprites = json.getJSONArray("sprites")
+        val cities = Cities(json)
+        for (c in cities.all) {
+            if (c.hills > 0) assertTrue(c.key, File(assets, "tex/hills_${c.key}.webp").exists())
+            val plan = JSONObject(File(assets, "cities/${c.key}.json").readText())
+            for (row in listOf("pale", "far", "near")) {
+                val items = plan.getJSONArray(row)
+                for (i in 0 until items.length()) {
+                    val item = items.getJSONArray(i)
+                    assertTrue(c.key, item.getInt(0) in 0 until sprites.length() && item.getInt(3) != 0)
+                }
+            }
+        }
+
+        fun check(want: String, lat: Double, lon: Double, now: String? = null) = assertEquals("$lat, $lon", want, cities.at(lat, lon, now).key)
+        check("jakarta", -6.175, 106.827)       // Monas
+        check("bodetabek", -6.24, 107.0)        // Bekasi
+        check("bogor", -6.60, 106.80)
+        check("bandung", -6.902, 107.619)       // Gedung Sate
+        check("surabaya", -7.246, 112.738)
+        check(Cities.ELSEWHERE, -7.43, 109.24)  // Purwokerto
+        check(Cities.ELSEWHERE, 1.35, 103.82)
+        // 15 km from the middle of Jakarta: whichever was there first
+        check("bodetabek", -6.335, 106.82)
+        check("jakarta", -6.335, 106.82, "jakarta")
+        assertEquals("jakarta", cities["jakarta"].key)
+        assertEquals(Cities.ELSEWHERE, cities["atlantis"].key)
+        // the map sees forest, slopes or water here
+        assertTrue(cities.downtown(-0.305, 100.37) && cities.downtown(-3.695, 128.18) && cities.downtown(-2.55, 140.70))
+        assertTrue(!cities.downtown(-6.76, 107.61))
     }
 
     @Test fun `the scenery follows the car but does not flicker`() {

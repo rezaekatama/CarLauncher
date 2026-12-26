@@ -65,6 +65,9 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
 
     @Volatile var scenery = Scenery.CITY
 
+    /** Which of [Cities] is shown when [scenery] is a city. */
+    @Volatile var city = Cities.ELSEWHERE
+
     /** The text on the number plate. */
     @Volatile var plate = PLATE
 
@@ -94,30 +97,39 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private class SkyTex(val key: String, val id: Int, val look: FloatArray)
 
     /** A strip of scenery behind the road that repeats every [w] design pixels and moves [pace] of them per metre. */
-    private class Strip(a: JSONArray) {
-        val file: String = a.getString(0)
-        val w = a.getDouble(1).toFloat()
-        val y = a.getDouble(2).toFloat()
-        val h = a.getDouble(3).toFloat()
-        val pace = a.getDouble(4)
+    private class Strip(val file: String?, val w: Float, val y: Float, val h: Float, val pace: Double) {
+        constructor(a: JSONArray) :
+            this(a.getString(0), a.getDouble(1).toFloat(), a.getDouble(2).toFloat(), a.getDouble(3).toFloat(), a.getDouble(4))
+
         var pan = 0.0
         var tex = 0
+        var lights = 0   // of a city, 0 elsewhere
     }
 
-    private class Land(val scenery: Scenery, json: JSONObject) {
-        val far = Strip(json.getJSONArray("far"))
-        val near = json.optJSONArray("near")?.let(::Strip)
+    /** [town]: which city, null for the country. */
+    private class Land(val scenery: Scenery, json: JSONObject, val town: City?) {
+        /** The mountains behind a city. */
+        val hills = town?.takeIf { it.hills > 0 }?.let { Strip("hills_${it.key}.webp", 2048f, 304 - it.hills, it.hills, 0.25) }
+
+        // the rows of a city are drawn by [Skyline] and have no file
+        val far = if (town != null) Strip(null, Skyline.FAR_W.toFloat(), 48f, Skyline.HEIGHT.toFloat(), 0.5) else Strip(json.getJSONArray("far"))
+        val near = if (town != null) Strip(null, Skyline.NEAR_W.toFloat(), 56f, Skyline.HEIGHT.toFloat(), 2.0) else json.optJSONArray("near")?.let(::Strip)
         val ground: String = json.getString("ground")
-        val strips get() = listOfNotNull(far, near)
+        val strips = listOfNotNull(hills, far, near)
+        val textures get() = strips.flatMap { listOf(it.tex, it.lights) }.filter { it != 0 }
 
         /** What slides over the paint, and the colour the surroundings give it. */
         val mirror: String = json.getString("mirror")
         val around = json.getJSONArray("around").let { a -> FloatArray(4) { a.getDouble(it).toFloat() } }
-        val files get() = strips.map { it.file } + mirror
-        val city get() = ground == "street"
+        val city get() = town != null
 
         /** Trees right behind the guard rail, with the landscape showing above them. */
         val forest get() = ground == "forest"
+    }
+
+    /** The pictures of a [Land]: one for each strip, their lights in a city, and what the paint mirrors. */
+    private class LandPictures(val strips: List<Bitmap>, val lights: List<Bitmap>, val mirror: Bitmap) {
+        fun recycle() = (strips + lights + mirror).forEach(Bitmap::recycle)
     }
 
     private val loader = Executors.newSingleThreadExecutor()
@@ -128,7 +140,9 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private var loadingKey: String? = null
     private val sceneries: JSONObject
     private lateinit var land: Land
-    @Volatile private var pendingLand: Pair<Land, List<Bitmap>>? = null
+    @Volatile private var pendingLand: Pair<Land, LandPictures>? = null
+    private val cities: Cities
+    private val skyline: Skyline
     private var loadingLand: Scenery? = null
     private var carPlate = ""
     @Volatile private var pendingCar: Bitmap? = null
@@ -210,6 +224,9 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
 
     init {
         sceneries = JSONObject(text("scenery.json"))
+        val towns = JSONObject(text("cities.json"))
+        cities = Cities(towns)
+        skyline = Skyline(context, towns.getJSONArray("sprites"))
         val json = JSONObject(text("looks.json"))
         looks = json.keys().asSequence().filter { it != "fields" }.associateWith { k ->
             val a = json.getJSONArray(k)
@@ -217,7 +234,15 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         }
     }
 
-    private fun land(s: Scenery) = Land(s, sceneries.getJSONObject(s.key))
+    private fun land(s: Scenery, town: String) = Land(s, sceneries.getJSONObject(s.key), if (s == Scenery.CITY) cities[town] else null)
+
+    private fun isWanted(l: Land) = l.scenery == scenery && (l.town == null || l.town.key == cities[city].key)
+
+    private fun pictures(l: Land): LandPictures {
+        val rows = l.town?.let { skyline.draw(it, lite) }.orEmpty()
+        val files = l.strips.mapNotNull { it.file }.map(::bitmap)
+        return LandPictures(files + rows.map { it.day }, rows.map { it.lights }, bitmap(l.mirror))
+    }
 
     fun setState(s: SceneState) {
         wanted = s
@@ -266,8 +291,8 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         pendingSky = null
         loadingLand = null
         pendingLand = null
-        land = land(scenery)
-        show(land, land.files.map(::bitmap))
+        land = land(scenery, city)
+        show(land, pictures(land))
         val s = wanted ?: SceneState(DayPart.now(), Sky.CLOUDY)
         skyA = makeSky(s.key, bitmap("sky_${s.key}.webp"))
         rain = s.rain
@@ -540,14 +565,14 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         pendingLand?.takeIf { veil >= 1f }?.let { (l, pictures) ->
             pendingLand = null
             loadingLand = null
-            if (l.scenery == scenery) {
-                glDeleteTextures(land.strips.size, land.strips.map { it.tex }.toIntArray(), 0)
+            if (isWanted(l)) {
+                land.textures.toIntArray().let { glDeleteTextures(it.size, it, 0) }
                 glDeleteTextures(1, intArrayOf(tEnv), 0)
                 show(l, pictures)
                 land = l
                 stale = true
             } else {
-                pictures.forEach(Bitmap::recycle)
+                pictures.recycle()
             }
         }
         pendingCar?.let {
@@ -563,10 +588,10 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
             loadingCar = true
             loader.execute { pendingCar = carWith(text) }
         }
-        if (land.scenery != scenery && loadingLand == null) {
-            val l = land(scenery)
+        if (!isWanted(land) && loadingLand == null) {
+            val l = land(scenery, city)
             loadingLand = l.scenery
-            loader.execute { pendingLand = l to l.files.map(::bitmap) }
+            loader.execute { pendingLand = l to pictures(l) }
         }
         val la = skyA!!.look
         val lb = (skyB ?: skyA!!).look
@@ -647,10 +672,17 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         draw()
 
         over()
+        land.hills?.let {
+            use(pLand)
+            rgb("uHaze", HAZE)
+            f("uTint", look[CITY] * 1.05f, look[CITY + 1] * 1.12f, look[CITY + 2] * 1.3f)
+            f("uMist", 0.30f)
+            strip(it, min(1f, look[CLEAR] * 0.6f + 0.4f) * (1 - fog * 0.85f))
+        }
         use(if (land.city) pCity else pLand)
         rgb("uHaze", HAZE)
         rgb("uTint", CITY, if (land.city) 1f else LAND)
-        f("uLights", look[LIGHTS])
+        land.town?.let { f("uLights", look[LIGHTS] * look[LIGHTS] * it.glow * (1 - veil)) }
         f("uMist", if (land.forest) 0.18f else 0.30f)
         strip(land.far, (if (land.forest) min(1f, clear * 1.25f) else clear) * (1 - fog * 0.85f))
         if (land.forest) f("uMist", 0f)   // it stands right behind the guard rail
@@ -659,7 +691,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     }
 
     /** How much of the scenery gets through the haze. Hills and trees are darker than houses and need less of it. */
-    private val clear get() = if (land.city) look[CLEAR] else min(1f, look[CLEAR] * 0.6f + 0.4f)
+    private val clear get() = if (land.city) look[CLEAR] * 0.65f + 0.35f else min(1f, look[CLEAR] * 0.6f + 0.4f)
     private val clearNear get() = min(1f, clear * 1.35f) * (1 - fog * 0.7f)
 
     private fun strip(l: Strip, clear: Float) {
@@ -668,6 +700,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         f("uRect", -vp.offX, l.y, vp.dw, l.h)
         f("uPan", l.pan.toFloat())
         tex("uTex", 0, l.tex)
+        if (l.lights != 0) tex("uGlow", 1, l.lights)
         draw()
     }
 
@@ -967,10 +1000,10 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private fun makeSky(key: String, bmp: Bitmap) =
         SkyTex(key, upload(bmp, GL_REPEAT, GL_CLAMP_TO_EDGE), looks.getValue(key))
 
-    /** [pictures] as in [Land.files]. */
-    private fun show(l: Land, pictures: List<Bitmap>) {
-        l.strips.zip(pictures).forEach { (s, bmp) -> s.tex = upload(bmp, GL_REPEAT, GL_CLAMP_TO_EDGE) }
-        tEnv = upload(pictures.last(), GL_REPEAT, GL_CLAMP_TO_EDGE, mip = false)
+    private fun show(l: Land, pictures: LandPictures) {
+        l.strips.zip(pictures.strips).forEach { (s, bmp) -> s.tex = upload(bmp, GL_REPEAT, GL_CLAMP_TO_EDGE) }
+        listOfNotNull(l.far, l.near).zip(pictures.lights).forEach { (s, bmp) -> s.lights = upload(bmp, GL_REPEAT, GL_CLAMP_TO_EDGE) }
+        tEnv = upload(pictures.mirror, GL_REPEAT, GL_CLAMP_TO_EDGE, mip = false)
     }
 
     private fun upload(bmp: Bitmap, wrapS: Int, wrapT: Int, mip: Boolean = true): Int {

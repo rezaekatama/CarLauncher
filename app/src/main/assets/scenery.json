@@ -1,5 +1,5 @@
 {
-  "kota":   {"far": ["city_far.png", 1800, 130, 170, 0.45], "near": ["city_near.png", 1800, 178, 134, 1.6], "ground": "street", "mirror": "env.png", "around": [0, 0, 0, 0]},
+  "kota":   {"ground": "street", "mirror": "env.png", "around": [0, 0, 0, 0]},
   "gunung": {"far": ["gunung_far.webp", 2254, 72, 230, 0.35], "near": ["gunung_near.webp", 1690, 162, 140, 1.6], "ground": "grass", "mirror": "env_gunung.png", "around": [0.34, 0.42, 0.22, 0.13]},
   "hutan":  {"far": ["hutan_gunung.webp", 2150, -14, 320, 0.35], "near": ["hutan.webp", 1740, 46, 420, 5.0], "ground": "forest", "mirror": "env_hutan.png", "around": [0.18, 0.32, 0.14, 0.19]},
   "sawah":  {"far": ["sawah_far.webp", 2300, 66, 204, 0.35], "near": ["sawah_near.webp", 1960, 116, 164, 1.6], "ground": "paddy", "mirror": "env_gunung.png", "around": [0.30, 0.42, 0.18, 0.14]},

@@ -1,8 +1,44 @@
 package com.ekatama.carlauncher
 
+import org.json.JSONObject
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
+
+private fun kmBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double) =
+    hypot((lat1 - lat2) * 111.195, (lon1 - lon2) * 111.195 * cos(Math.toRadians(lat1)))
+
+/** A city with a skyline of its own. [km] around its centre it is shown; [hills] is how high its mountains stand, 0 = none. */
+class City(val key: String, val name: String, val lat: Double, val lon: Double, val km: Double, val glow: Float, val hills: Float)
+
+/** assets/cities.json, made by tools/cities. */
+class Cities(json: JSONObject) {
+    val all: List<City> = json.getJSONObject("cities").let { o ->
+        o.keys().asSequence().map { k ->
+            val c = o.getJSONObject(k)
+            val at = c.optJSONArray("at")
+            City(
+                k, c.getString("name"), at?.getDouble(0) ?: 0.0, at?.getDouble(1) ?: 0.0, at?.getDouble(2) ?: 0.0,
+                c.getDouble("glow").toFloat(), c.optDouble("hills", 0.0).toFloat(),
+            )
+        }.toList()
+    }
+
+    operator fun get(key: String?): City = all.firstOrNull { it.key == key } ?: all.first { it.key == ELSEWHERE }
+
+    /** The city at a place. [now] is the one shown: it stays until the car is well outside. */
+    fun at(lat: Double, lon: Double, now: String?): City = all
+        .filter { it.km > 0 && kmBetween(lat, lon, it.lat, it.lon) < it.km * if (it.key == now) 1.15 else 1.0 }
+        .minByOrNull { it.km } ?: this[ELSEWHERE]
+
+    /** Near the middle of a city, where the map may well see trees, a slope or the shore. */
+    fun downtown(lat: Double, lon: Double) = all.any { it.km > 0 && kmBetween(lat, lon, it.lat, it.lon) < it.km * 0.45 }
+
+    companion object {
+        const val ELSEWHERE = "kota"
+        const val FIRST = "jakarta"   // before the first GPS fix ever
+    }
+}
 
 /**
  * What the country looks like, for every square of about 1.5 km in Indonesia: assets/places.bin, made from ESA
@@ -60,9 +96,7 @@ class SceneryGuide(private val at: (Double, Double) -> Scenery?, var scenery: Sc
     /** @return true when [scenery] has changed */
     fun moved(timeMs: Long, lat: Double, lon: Double): Boolean {
         val gap = timeMs - time
-        val dy = (lat - this.lat) * 111.195
-        val dx = (lon - this.lon) * 111.195 * cos(Math.toRadians(lat))
-        val km = hypot(dx, dy)
+        val km = kmBetween(lat, lon, this.lat, this.lon)
         // the first fix, back from another app, or the last place was an old one: no reason to wait
         val fresh = !known || gap > 120_000 || km > 5
         // several fixes a second would only add up the noise
