@@ -165,7 +165,7 @@ CarLink membuang arahnya kalau iPhone diam 30 detik, misalnya saat mobil berhent
 belakang CarPlay dan menahan arah terakhir, sedikit diredupkan: sampai 10 menit selama mobil diam, atau 1 menit
 setelah mobil jalan lagi dengan perkiraan sisa jarak (±). Gangguan singkat, seperti rute yang dihitung ulang, ditahan 20 detik.
 
-Selama beranda terbuka dan tidak ada kabar 5 detik, launcher mendaftar ulang dan mengambil sendiri isi kartunya, karena Android
+Selama beranda terbuka dan tidak ada kabar 5 detik (bisa diganti 2 atau 10 di **Pengaturan › Cek navigasi**), launcher mendaftar ulang dan mengambil sendiri isi kartunya, karena Android
 bisa memutus pendaftarannya tanpa memberi tahu. Kalau CarLink tetap diam, widgetnya diganti baru supaya digambar lagi. Ini hanya
 bisa kalau izinnya diberikan dengan centang "selalu izinkan".
 

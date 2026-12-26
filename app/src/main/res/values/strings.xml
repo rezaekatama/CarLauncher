@@ -141,6 +141,9 @@
     <string name="nav_no_turns">CarPlay jalan, tapi CarLink tidak menerima arah belok dari iPhone</string>
     <string name="nav_route">Arah belok sedang diterima</string>
     <string name="nav_last">. Terakhir pukul %1$s</string>
+    <string name="nav_check">Cek navigasi</string>
+    <string name="nav_check_hint">Jeda mengecek CarLink saat tidak ada kabar. Pendek: lebih cepat pulih. Panjang: lebih ringan</string>
+    <string name="seconds">%1$d detik</string>
     <string name="nav_history">Catatan navigasi</string>
     <string name="nav_history_none">Belum ada kejadian sejak launcher dijalankan</string>
     <string name="nav_ask">Izinkan supaya arah belok dari CarPlay tampil di beranda</string>

@@ -592,4 +592,8 @@ class LogicTest {
         val covered = Sight().apply { repeat(6) { look(Front.OTHER, true) } }
         assertTrue(!covered.waiting)
     }
+
+    @Test fun `navigation is checked every five seconds unless chosen otherwise`() {
+        assertEquals(listOf(5_000L, 2_000L, 10_000L, 5_000L, 2_000L), listOf(null, "2", "10", "x", "0").map(::navCheckMs))
+    }
 }

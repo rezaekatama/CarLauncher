@@ -1042,7 +1042,11 @@ class MainActivity : Activity() {
             refresh()
         }
         if (nav.available) body.addView(label(22f, alpha = 0.55f).apply { text = navInfo() }, LinearLayout.LayoutParams(-2, px(48f)).apply { leftMargin = px(286f) })
-        if (nav.linked) access(R.string.nav_history, null, ::showNavHistory)
+        if (nav.linked) {
+            choice(R.string.nav_check, NavHub.CHECK, listOf("2" to 2, null to 5, "10" to 10).map { (v, s) -> v to getString(R.string.seconds, s) }) {}
+            body.addView(label(22f, alpha = 0.55f).apply { setText(R.string.nav_check_hint) }, LinearLayout.LayoutParams(-2, px(48f)).apply { leftMargin = px(286f) })
+            access(R.string.nav_history, null, ::showNavHistory)
+        }
         access(R.string.a_location, tracker.allowed) {
             if (!tracker.allowed && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) && prefs.getBoolean("asked_twice", false)) {
                 catalog.start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))

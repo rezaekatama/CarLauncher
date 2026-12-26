@@ -121,6 +121,9 @@ internal fun carPlaySong(text: String?, pkg: String): CarPlaySong? {
 /** Up to NO_CARPLAY nothing is known about the drive. Never drawn: CarLink has not filled the widget yet. Unreadable: it did, but not with the texts that are expected. */
 enum class NavState { SILENT, NEVER_DRAWN, UNREADABLE, NO_CARPLAY, NO_TURNS, ROUTE }
 
+/** Null: the default. */
+internal fun navCheckMs(chosen: String?) = (chosen?.toLongOrNull() ?: 5L).coerceIn(2L, 10L) * 1_000
+
 internal fun navState(distance: String?) = when {
     distance.isNullOrEmpty() -> NavState.SILENT
     isRoute(distance) -> NavState.ROUTE
@@ -154,6 +157,8 @@ class NavHub(
     private var lookedAt = 0L
     private var asking = false
     private var renewed = false
+    private var startedAt = 0L
+    private val checkMs get() = navCheckMs(prefs.getString(CHECK, null))
     private val memory = TurnMemory()
     /** Something came in while listening, not from the system's memory. */
     private var confirmed = false
@@ -216,7 +221,8 @@ class NavHub(
         listen()
         refresh()
         handler.removeCallbacks(check)
-        handler.postDelayed(check, CHECK_MS)
+        startedAt = System.currentTimeMillis()
+        handler.postDelayed(check, checkMs)
         tickedAt = 0L
         tick.run()
     }
@@ -231,12 +237,14 @@ class NavHub(
     private val check: Runnable = object : Runnable {
         override fun run() {
             if (!started) return
-            if (linked && System.currentTimeMillis() - updatedAt >= CHECK_MS) {
+            val now = System.currentTimeMillis()
+            if (linked && now - updatedAt >= checkMs) {
                 listen()
                 pull()
-                if (!renewed && (state == NavState.SILENT || state == NavState.NEVER_DRAWN)) renew()
+                // not at once: CarLink may only be slow
+                if (!renewed && now - startedAt >= 4_500 && (state == NavState.SILENT || state == NavState.NEVER_DRAWN)) renew()
             }
-            handler.postDelayed(this, CHECK_MS)
+            handler.postDelayed(this, checkMs)
         }
     }
 
@@ -399,7 +407,7 @@ class NavHub(
             // just an empty view in the place of the one before
             if (catchingUp && views == null && before != null) return
             val now = System.currentTimeMillis()
-            val recent = now - lookedAt < 3 * CHECK_MS
+            val recent = now - lookedAt < 3 * checkMs
             lookedAt = now
             val new = read(views != null)
             // fetched and the same as before is no news, or a turn from an app that is gone would never go away
@@ -446,7 +454,8 @@ class NavHub(
     companion object {
         const val ASKED = "asked_nav"
         private const val TAG = "Nav"
-        private const val CHECK_MS = 5_000L
+        /** Seconds between looks at a silent widget, as chosen in the settings. */
+        const val CHECK = "nav_check"
         private const val PROVIDER = "com.shilapi.xcertplay.NavigationWidget"
         private const val HOST_ID = 2708
         private const val REQUEST = 2
