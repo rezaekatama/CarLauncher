@@ -103,7 +103,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
 
         var pan = 0.0
         var tex = 0
-        var lights = 0   // of a city, 0 elsewhere
+        var lights = 0   // the picture of its lights at night, 0 = none
     }
 
     /** [town]: which city, null for the country. */
@@ -115,6 +115,8 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         val far = if (town != null) Strip(null, Skyline.FAR_W.toFloat(), 48f, Skyline.HEIGHT.toFloat(), 0.5) else Strip(json.getJSONArray("far"))
         val near = if (town != null) Strip(null, Skyline.NEAR_W.toFloat(), 56f, Skyline.HEIGHT.toFloat(), 2.0) else json.optJSONArray("near")?.let(::Strip)
         val ground: String = json.getString("ground")
+        val lights: String? = if (json.has("lights")) json.getString("lights") else null   // of [near], outside the cities
+        val glow = town?.glow ?: 0.9f
         val strips = listOfNotNull(hills, far, near)
         val textures get() = strips.flatMap { listOf(it.tex, it.lights) }.filter { it != 0 }
 
@@ -127,7 +129,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         val forest get() = ground == "forest"
     }
 
-    /** The pictures of a [Land]: one for each strip, their lights in a city, and what the paint mirrors. */
+    /** The pictures of a [Land]: one for each strip, the lights of those that have them, and what the paint mirrors. */
     private class LandPictures(val strips: List<Bitmap>, val lights: List<Bitmap>, val mirror: Bitmap) {
         fun recycle() = (strips + lights + mirror).forEach(Bitmap::recycle)
     }
@@ -154,6 +156,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private lateinit var pGrass: Program
     private lateinit var pWater: Program
     private lateinit var pPaddy: Program
+    private lateinit var pTea: Program
     private lateinit var pRoad: Program
     private lateinit var pWall: Program
     private lateinit var pCar: Program
@@ -195,7 +198,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     // motion state; doubles, wrapped, so a day of driving does not lose precision
     private var speed = 0f
     private var dist = 0.0
-    private var field = 0.0                             // the same for the paddies, which repeat less often
+    private var field = 0.0                             // the same for paddies and tea, which repeat less often
     private var angle = 0.0
     private var clock = 0.0
     private var panSky = 0.0
@@ -241,7 +244,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private fun pictures(l: Land): LandPictures {
         val rows = l.town?.let { skyline.draw(it, lite) }.orEmpty()
         val files = l.strips.mapNotNull { it.file }.map(::bitmap)
-        return LandPictures(files + rows.map { it.day }, rows.map { it.lights }, bitmap(l.mirror))
+        return LandPictures(files + rows.map { it.day }, rows.map { it.lights } + listOfNotNull(l.lights).map(::bitmap), bitmap(l.mirror))
     }
 
     fun setState(s: SceneState) {
@@ -257,6 +260,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         pGrass = program("world", "grass")
         pWater = program("world", "water")
         pPaddy = program("world", "paddy")
+        pTea = program("world", "tea")
         pRoad = program("world", "road")
         pWall = program("world", "wall")
         pCar = program("body", "car")
@@ -679,15 +683,27 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
             f("uMist", 0.30f)
             strip(it, min(1f, look[CLEAR] * 0.6f + 0.4f) * (1 - fog * 0.85f))
         }
-        use(if (land.city) pCity else pLand)
-        rgb("uHaze", HAZE)
-        rgb("uTint", CITY, if (land.city) 1f else LAND)
-        land.town?.let { f("uLights", look[LIGHTS] * look[LIGHTS] * it.glow * (1 - veil)) }
+        if (land.city) {
+            withLights()
+        } else {
+            use(pLand)
+            rgb("uHaze", HAZE)
+            rgb("uTint", CITY, LAND)
+        }
         f("uMist", if (land.forest) 0.18f else 0.30f)
         strip(land.far, (if (land.forest) min(1f, clear * 1.25f) else clear) * (1 - fog * 0.85f))
+        if (land.lights != null) withLights()
         if (land.forest) f("uMist", 0f)   // it stands right behind the guard rail
         land.near?.let { strip(it, if (land.forest) (0.5f + 0.5f * clearNear) * (1 - fog * 0.5f) else clearNear) }
         if (!land.city) ground()
+    }
+
+    /** For strips with [Strip.lights]. */
+    private fun withLights() {
+        use(pCity)
+        rgb("uHaze", HAZE)
+        rgb("uTint", CITY, if (land.city) 1f else LAND)
+        f("uLights", look[LIGHTS] * look[LIGHTS] * land.glow * (1 - veil))
     }
 
     /** How much of the scenery gets through the haze. Hills and trees are darker than houses and need less of it. */
@@ -704,7 +720,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         draw()
     }
 
-    /** Grass from the road to the horizon, or a verge with water, paddies or a forest behind it. */
+    /** Grass from the road to the horizon, or a verge with water, paddies, tea or a forest behind it. */
     private fun ground() {
         glDisable(GL_BLEND)
         val water = land.ground == "water"
@@ -746,6 +762,20 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
             f("uAxB", -400f, 700f, 28f)
             draw()
         }
+        val tea = land.ground == "tea"
+        if (tea) {
+            use(pTea)
+            f("uDist", field.toFloat())
+            tex("uTex", 0, tRoad)
+            rgb("uHaze", HAZE)
+            rgb("uTint", ROAD)
+            f("uFog", fog)
+            f("uSmear", min(1f, speed / 7f))
+            f("uOrg", -6f, 9f, -0.05f)
+            f("uAxA", 1500f, 0f, 0f)
+            f("uAxB", -400f, 700f, 20f)
+            draw()
+        }
         use(pGrass)
         f("uDist", dist.toFloat())
         tex("uTex", 0, tRoad)
@@ -753,7 +783,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         rgb("uTint", ROAD)
         f("uFog", fog)
         f("uSmear", min(1f, speed / 7f))
-        groundQuad(8.9f, 0f, if (water) 1.2f else if (paddy) 1.6f else if (land.forest) 2.6f else 700f)
+        groundQuad(8.9f, 0f, if (water) 1.2f else if (paddy || tea) 1.6f else if (land.forest) 2.6f else 700f)
     }
 
     private fun groundQuad(t: Float, h: Float, width: Float) {
@@ -1002,7 +1032,8 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
 
     private fun show(l: Land, pictures: LandPictures) {
         l.strips.zip(pictures.strips).forEach { (s, bmp) -> s.tex = upload(bmp, GL_REPEAT, GL_CLAMP_TO_EDGE) }
-        listOfNotNull(l.far, l.near).zip(pictures.lights).forEach { (s, bmp) -> s.lights = upload(bmp, GL_REPEAT, GL_CLAMP_TO_EDGE) }
+        // in the country only the near strip has them
+        (if (l.town != null) listOf(l.far, l.near) else listOf(l.near)).filterNotNull().zip(pictures.lights).forEach { (s, bmp) -> s.lights = upload(bmp, GL_REPEAT, GL_CLAMP_TO_EDGE) }
         tEnv = upload(pictures.mirror, GL_REPEAT, GL_CLAMP_TO_EDGE, mip = false)
     }
 

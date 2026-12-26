@@ -12,7 +12,9 @@ FAR_W, NEAR_W, SIDE = 2048, 4096, 256
 # tall:  towers in the skyline (0..1), and high: how tall the tallest are
 # mid:   buildings of 5 to 20 floors among the houses near the road
 # glow:  how bright the lights are at night
-# hills: direction to look for the mountains, and how much higher than in reality they are shown
+# hills: direction to look for the mountains, how much higher than in reality they are shown, and, if one of them should
+#        be in view at the start, the direction of that one
+# green: big trees among the houses (0..1)
 # marks: landmarks near the road, in this order
 CITIES = {
     #            latitude, longitude, km around it
@@ -24,7 +26,7 @@ CITIES = {
     'semarang':    dict(at=(-6.990, 110.420, 12), name='Semarang', tall=.34, high=.60, mid=.45, glow=.95, hills=(205, 1.4), marks=['sewu']),
     'solo':        dict(at=(-7.565, 110.820, 10), name='Solo', tall=.20, high=.50, mid=.35, glow=.90, hills=(110, 1.5)),
     'malang':      dict(at=(-7.970, 112.630, 10), name='Malang', tall=.18, high=.48, mid=.35, glow=.90, hills=(305, 1.15)),
-    'bogor':       dict(at=(-6.595, 106.800, 9), name='Bogor', tall=.22, high=.52, mid=.38, glow=.90, hills=(190, 1.2)),
+    'bogor':       dict(at=(-6.595, 106.800, 9), name='Bogor', tall=.22, high=.52, mid=.32, glow=.90, hills=(180, 1.2, 214), green=1., marks=['kujang', 'istana']),
     'cirebon':     dict(at=(-6.725, 108.555, 9), name='Cirebon', tall=.14, high=.44, mid=.30, glow=.85, hills=(212, 1.2)),
     'tasik':       dict(at=(-7.330, 108.220, 9), name='Tasikmalaya', tall=.08, high=.38, mid=.25, glow=.80, hills=(320, 1.4)),
     'kediri':      dict(at=(-7.820, 112.015, 8), name='Kediri', tall=.08, high=.38, mid=.25, glow=.80, hills=(270, 1.3)),
@@ -55,7 +57,7 @@ def atlas(work):
     for k, (x, w, h) in {'tree0': (0, 90, 68), 'tree1': (90, 128, 80), 'tree2': (218, 75, 76), 'tree3': (293, 90, 84), 'tree4': (383, 109, 72), 'palm0': (492, 90, 152), 'palm1': (582, 76, 140), 'palm2': (658, 64, 132), 'palm3': (722, 86, 160)}.items():
         s = t[160 - h:, x:x + w]; q = cv2.resize(np.dstack([s[..., :3] * s[..., 3:], s[..., 3]]), (w // 2, h // 2), interpolation=cv2.INTER_AREA); B[k] = np.dstack([q[..., :3] / np.maximum(q[..., 3:], 1e-3), q[..., 3]]), np.zeros((h // 2, w // 2, 3), np.float32)
     for f in sorted(os.listdir(work)):
-        if not f.endswith('_day.png'): continue
+        if not f.endswith('_day.png') or f == 'attaawun_day.png': continue      # that one stands among the tea
         d, n = [cv2.imread(f'{work}/{f[:-7]}{s}.png', -1).astype(np.float32) / 255 for s in ('day', 'night')]; h, w = d.shape[0] // 3, d.shape[1] // 3; q = lambda v: cv2.resize(v[:h * 3, :w * 3], (w, h), interpolation=cv2.INTER_AREA)
         a = q(d[..., 3]); B[f[:-8]] = np.dstack([q(d[..., :3] * d[..., 3:]) / np.maximum(a, 1e-3)[..., None], a]), q(n[..., :3] * n[..., 3:]) * .66     # floodlit walls are large: less bright than windows
     # shelves, tallest first; two pixels between, so that nothing bleeds into its neighbour
@@ -99,6 +101,9 @@ def compose(key, c, at, order):
     for i in range(int(56 * (1.25 - .75 * mid))):
         x = r.uniform(0, NEAR_W); k = palm[r.integers(4)] if r.random() < palms else trees[r.integers(5)]
         if room(x, 30): put(near, k, x, 2, r.uniform(.8, 1.15), r.random() < .5)
+    for i in range(int(70 * c.get('green', 0))):
+        x = r.uniform(0, NEAR_W)
+        if room(x, 24): put(near, trees[r.integers(5)], x, 1, r.uniform(1.4, 2.4), r.random() < .5)
     for x, _, k in free: put(near, k, x, 6)
     for i in range(96): put(near, trees[r.integers(5)], (i + r.uniform(-.5, .5)) * NEAR_W / 96, -12, r.uniform(.55, .85), r.random() < .5)      # a row of bushes along the kerb
     return {'pale': pale, 'far': far, 'near': near}
@@ -111,7 +116,9 @@ def main(work):
         if c['at']: o['at'] = c['at']
         with open(ASSETS + f'cities/{k}.json', 'w') as f: json.dump(compose(k, c, at, order), f, separators=(',', ':'))
         if 'hills' in c:
-            img, hi = panorama.draw(work + '/dem', *c['at'][:2], c['hills'][0]); cv2.imwrite(ASSETS + f'tex/hills_{k}.webp', img, [cv2.IMWRITE_WEBP_QUALITY, 82]); o['hills'] = int(min(236, hi * 25.7 * c['hills'][1]))
+            img, hi = panorama.draw(work + '/dem', *c['at'][:2], c['hills'][0])
+            if len(c['hills']) > 2: img = np.roll(img, int(430 - (c['hills'][2] - c['hills'][0] + 50) / 100 * 2048), 1)
+            cv2.imwrite(ASSETS + f'tex/hills_{k}.webp', img, [cv2.IMWRITE_WEBP_QUALITY, 82]); o['hills'] = int(min(236, hi * 25.7 * c['hills'][1]))
             print(k, 'hills', round(hi, 1), 'degrees,', o['hills'], 'px')
         out['cities'][k] = o
     with open(ASSETS + 'cities.json', 'w') as f:

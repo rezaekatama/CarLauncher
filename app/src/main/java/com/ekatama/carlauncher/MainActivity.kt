@@ -890,12 +890,15 @@ class MainActivity : Activity() {
         val refresh = { showSettings(settingsY) }
 
         fun row(name: Int, options: List<Triple<String, Boolean, () -> Unit>>) {
-            val line = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-            line.addView(label(30f, alpha = 0.8f).apply { setText(name) }, LinearLayout.LayoutParams(px(270f), -2))
-            for ((text, on, run) in options) {
-                line.addView(chip(text, on, run), LinearLayout.LayoutParams(-2, px(66f)).apply { rightMargin = px(14f) })
+            // eight do not fit next to each other
+            options.chunked(if (options.size > 7) 4 else 7).forEachIndexed { i, some ->
+                val line = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+                line.addView(label(30f, alpha = 0.8f).apply { if (i == 0) setText(name) }, LinearLayout.LayoutParams(px(270f), -2))
+                for ((text, on, run) in some) {
+                    line.addView(chip(text, on, run), LinearLayout.LayoutParams(-2, px(66f)).apply { rightMargin = px(14f) })
+                }
+                body.addView(line, LinearLayout.LayoutParams(-1, px(if (i == 0) 98f else 82f)).apply { leftMargin = px(16f) })
             }
-            body.addView(line, LinearLayout.LayoutParams(-1, px(98f)).apply { leftMargin = px(16f) })
         }
 
         /** One preference, one chip per value. */
@@ -1194,11 +1197,9 @@ class MainActivity : Activity() {
             return Scenery.of(key)
         }
         val g = guide ?: run {
-            val map = PlaceMap(assets.open("places.bin").use { it.readBytes() })
-            SceneryGuide(
-                { lat, lon -> if (cities.downtown(lat, lon)) Scenery.CITY else map.at(lat, lon) },
-                prefs.getString("scenery_seen", null)?.let(Scenery::of),
-            )
+            val places = PlaceMap(assets.open("places.bin").use { it.readBytes() })
+            val map = SceneryMap(places, cities, JSONObject(assets.open("scenery.json").bufferedReader().use { it.readText() }))
+            SceneryGuide(map::at, prefs.getString("scenery_seen", null)?.let(Scenery::of))
         }
         guide = g
         return g.scenery ?: Scenery.CITY

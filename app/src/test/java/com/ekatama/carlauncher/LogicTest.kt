@@ -107,13 +107,14 @@ class LogicTest {
             val land = json.getJSONObject(s.key)
             assertTrue(File("src/main/assets/tex/${land.getString("mirror")}").exists())
             assertEquals(4, land.getJSONArray("around").length())
-            assertTrue(land.getString("ground") in listOf("street", "grass", "water", "forest", "paddy"))
+            assertTrue(land.getString("ground") in listOf("street", "grass", "water", "forest", "paddy", "tea"))
             assertEquals(s == Scenery.CITY, land.optJSONArray("far") == null)   // cities are drawn by Skyline
             for (strip in listOfNotNull(land.optJSONArray("far"), land.optJSONArray("near"))) {
                 assertEquals(5, strip.length())
                 assertTrue(strip.getString(0), File("src/main/assets/tex/${strip.getString(0)}").exists())
             }
         }
+        assertTrue(File("src/main/assets/tex/${json.getJSONObject("teh").getString("lights")}").exists())
         assertEquals(Scenery.CITY, Scenery.of(null))
         assertEquals(Scenery.LAKE, Scenery.of("danau"))
     }
@@ -646,6 +647,23 @@ class LogicTest {
         // the map sees forest, slopes or water here
         assertTrue(cities.downtown(-0.305, 100.37) && cities.downtown(-3.695, 128.18) && cities.downtown(-2.55, 140.70))
         assertTrue(!cities.downtown(-6.76, 107.61))
+    }
+
+    @Test fun `tea grows in Puncak and city centres are cities`() {
+        val assets = File("src/main/assets")
+        val map = SceneryMap(
+            PlaceMap(File(assets, "places.bin").readBytes()),
+            Cities(JSONObject(File(assets, "cities.json").readText())), JSONObject(File(assets, "scenery.json").readText()),
+        )
+        fun check(want: Scenery?, vararg places: Pair<Double, Double>) = places.forEach { (lat, lon) -> assertEquals("$lat, $lon", want, map.at(lat, lon)) }
+        // Megamendung, Cisarua, Gunung Mas, Puncak Pass, Ciloto, Rancabali, Malabar, Ciater
+        check(Scenery.TEA, -6.665 to 106.90, -6.685 to 106.94, -6.705 to 106.985, -6.711 to 107.003, -6.715 to 107.02, -7.15 to 107.37, -7.20 to 107.58, -6.74 to 107.65)
+        // Bogor, Ambon, Bukittinggi
+        check(Scenery.CITY, -6.597 to 106.799, -3.695 to 128.18, -0.305 to 100.37)
+        // Tangkuban Perahu, Cipanas, the Java Sea
+        check(Scenery.FOREST, -6.76 to 107.61)
+        check(Scenery.MOUNTAINS, -6.735 to 107.04)
+        check(null, -4.9 to 110.0)
     }
 
     @Test fun `the scenery follows the car but does not flicker`() {

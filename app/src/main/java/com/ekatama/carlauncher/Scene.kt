@@ -32,6 +32,7 @@ enum class Scenery(val key: String, val label: Int) {
     CITY("kota", R.string.l_city),
     MOUNTAINS("gunung", R.string.l_mountains),
     FOREST("hutan", R.string.l_forest),
+    TEA("teh", R.string.l_tea),
     PADDY("sawah", R.string.l_paddy),
     LAKE("danau", R.string.l_lake),
     SEA("laut", R.string.l_sea);

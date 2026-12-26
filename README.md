@@ -4,7 +4,7 @@ Peluncur (launcher) Android untuk head unit mobil: sederhana, modern, gaya kaca,
 Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 
 - **Latar mengikuti waktu**: pagi (05.00), siang (10.00), sore (15.30), malam (18.15).
-- **Enam pemandangan**: kota, pegunungan, hutan dengan Tangkuban Perahu di belakangnya, sawah berundak dengan Gunung
+- **Tujuh pemandangan**: kota, pegunungan, hutan dengan Tangkuban Perahu di belakangnya, kebun teh Puncak, sawah berundak dengan Gunung
   Ciremai, danau, atau laut.
 - **29 kota punya suasana sendiri**: Jakarta padat dan gemerlap dengan Monas dan GBK, Bandung lebih lapang dengan Gedung
   Sate dan Tangkuban Perahu. Lihat [Suasana kota](#suasana-kota).
@@ -185,10 +185,13 @@ Aplikasi membawa peta kecil Indonesia (`app/src/main/assets/places.bin`, kotak s
 | Permukiman padat | Kota |
 | Tinggi atau curam, dan terbuka | Pegunungan |
 | Berpohon rapat | Hutan |
+| Puncak (Megamendung sampai Ciloto), Ciwidey, Pangalengan, Ciater | Kebun teh |
 | Sekitar danau atau waduk | Danau |
 | Tepi pantai, di luar kota | Laut |
 | Selain itu: dataran rendah, desa, kebun | Sawah |
 
+- Kebun teh tidak bisa dibedakan dari hutan di citra satelit, jadi tempatnya didaftar sendiri di `places` pada
+  `app/src/main/assets/scenery.json` (lintang, bujur, radius km). Gunung di belakangnya selalu Pangrango dan Gede.
 - Peta dibaca di perangkat. Lokasi tidak dikirim ke mana pun, dan internet tidak diperlukan.
 - Pemandangan baru dipasang setelah daerahnya berganti sekitar 2,5 km, atau sekitar 4 menit saat mobil diam. Setelah launcher
   tertutup aplikasi lain lebih dari 2 menit, pemandangan langsung disesuaikan.
@@ -209,9 +212,10 @@ kota pilihan sendiri. Sebelum GPS pertama kali menemukan lokasi, yang tampil Jak
 | Semarang | Lawang Sewu; Ungaran |
 | Palembang | Jembatan Ampera |
 | Denpasar | Candi bentar; Batukaru sampai Agung |
+| Bogor | Tugu Kujang, Istana Bogor; Gunung Salak |
 | Bukittinggi, Padang | Jam Gadang, rumah gadang; pegunungan di sekitarnya |
 
-Bodetabek, Solo, Malang, Bogor, Cirebon, Tasikmalaya, Kediri, Mataram, Medan, Pekanbaru, Bandar Lampung, Pontianak,
+Bodetabek, Solo, Malang, Cirebon, Tasikmalaya, Kediri, Mataram, Medan, Pekanbaru, Bandar Lampung, Pontianak,
 Banjarmasin, Balikpapan, Samarinda, Makassar, Manado, Ambon, Ternate, dan Jayapura punya kepadatan, tinggi gedung, dan gunung
 sendiri, tanpa ikon. Kota lain memakai suasana umum.
 
@@ -223,7 +227,8 @@ Angkanya ada di tabel `CITIES` dalam `tools/cities/cities.py`:
 | `high` | tinggi gedung tertinggi |
 | `mid` | banyaknya gedung 5 sampai 20 lantai di dekat jalan |
 | `glow` | terang lampu malam |
-| `hills` | arah pandang ke gunung (derajat dari utara), dan pembesaran tingginya |
+| `hills` | arah pandang ke gunung (derajat dari utara), pembesaran tingginya, dan bila perlu arah gunung yang harus tampak sejak awal |
+| `green` | pohon besar di antara rumah, 0 sampai 1 |
 | `marks` | ikon kota, menurut urutan lewat |
 | `palms` | bagian pohon yang berupa palem |
 
@@ -241,7 +246,7 @@ Perlu JDK 17+ dan Android SDK 35. APK rilis ditandatangani dengan kunci debug me
 
 Pratinjau latar di browser, dengan shader dan gambar yang sama: jalankan `python3 -m http.server` di folder ini, lalu buka
 `http://localhost:8000/tools/preview/index.html?part=sore&wx=rain&v=60` (tambahkan `&lite=1` untuk mode ringan,
-`&scn=gunung|hutan|sawah|danau|laut` untuk pemandangan lain, `&city=bandung` untuk kota lain, `&tyre=1,0,0,2` untuk ban yang kurang angin, `&plate=D+1234+XYZ` untuk plat lain,
+`&scn=gunung|hutan|teh|sawah|danau|laut` untuk pemandangan lain, `&city=bandung` untuk kota lain, `&tyre=1,0,0,2` untuk ban yang kurang angin, `&plate=D+1234+XYZ` untuk plat lain,
 `&bob=9,-6` untuk bodi depan naik dan belakang turun sekian piksel).
 
 ## Data dan privasi
@@ -263,7 +268,8 @@ mengunduh sampul album bila pemutar memberikannya sebagai tautan. **Kembali otom
 - Peta jenis daerah: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA
   WorldCover consortium ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), diolah menjadi kotak 1,5 km, dan
   ketinggian dari Terrain Tiles.
-- Gedung dan ikon kota: model sederhana buatan sendiri (`tools/cities`), tanpa foto. Pohonnya dari panorama Poly Haven di
-  atas (CC0). Gunung di belakang kota dihitung dari Terrain Tiles.
+- Gedung dan ikon kota: model sederhana buatan sendiri (`tools/cities`), tanpa foto. Begitu juga kebun teh,
+  vila, dan Masjid At-Ta'awun. Pohonnya dari panorama Poly Haven di
+  atas (CC0). Gunung di belakang kota dan kebun teh dihitung dari Terrain Tiles.
 - Cuaca: [NOAA Aviation Weather Center](https://aviationweather.gov).
 - Huruf pelat: Barlow Condensed (OFL, lisensinya di `app/src/main/assets/font/OFL.txt`).

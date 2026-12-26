@@ -74,7 +74,25 @@ class PlaceMap(private val data: ByteArray) {
     }
 
     private companion object {
+        // tea is not in the file, see SceneryMap
         val KINDS = arrayOf(null, Scenery.CITY, Scenery.MOUNTAINS, Scenery.FOREST, Scenery.LAKE, Scenery.SEA, Scenery.PADDY, null)
+    }
+}
+
+/**
+ * What to show where: [map], but the middle of a known city is always a city, and there are tea gardens where satellites
+ * only see trees. [scenery] is assets/scenery.json, with those places as latitude, longitude and km around it.
+ */
+class SceneryMap(private val map: PlaceMap, private val cities: Cities, scenery: JSONObject) {
+    private val gardens = scenery.getJSONObject(Scenery.TEA.key).getJSONArray("places").let { a ->
+        List(a.length()) { i -> a.getJSONArray(i).let { doubleArrayOf(it.getDouble(0), it.getDouble(1), it.getDouble(2)) } }
+    }
+
+    fun at(lat: Double, lon: Double): Scenery? {
+        if (cities.downtown(lat, lon)) return Scenery.CITY
+        val seen = map.at(lat, lon)
+        val open = seen == Scenery.FOREST || seen == Scenery.MOUNTAINS || seen == Scenery.PADDY
+        return if (open && gardens.any { kmBetween(lat, lon, it[0], it[1]) < it[2] }) Scenery.TEA else seen
     }
 }
 
