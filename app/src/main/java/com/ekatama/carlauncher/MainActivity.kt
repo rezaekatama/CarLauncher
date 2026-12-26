@@ -74,6 +74,7 @@ class MainActivity : Activity() {
     private lateinit var btStart: BluetoothStart
     private lateinit var joltSensor: JoltSensor
     private lateinit var receiver: TyreReceiver
+    private lateinit var carLights: CarLights
     private var resumed = false
     private val io = Executors.newSingleThreadExecutor()
 
@@ -161,6 +162,7 @@ class MainActivity : Activity() {
 
         joltSensor = JoltSensor(this) { scene.jolt(it) }
         receiver = TyreReceiver(this, ::showTyres)
+        carLights = CarLights(this, prefs, ::showLights)
         btStart = BluetoothStart(this, prefs, { catalog.launch(it).also { ok -> if (!ok) toast(R.string.cannot_open) } }, { built && !sheetOpen }, { status.bluetooth }) {
             // from the activity itself, some Android versions leave it behind the app that covers it
             val home = Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
@@ -228,6 +230,7 @@ class MainActivity : Activity() {
         MediaAccessService.refresh(this)
         nav.start()
         applyMotion()
+        applyLights()
         if (built) showTime()
     }
 
@@ -260,6 +263,7 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         unregisterReceiver(timeReceiver)
+        carLights.watch(false)
         statusMonitor.stop()
         weatherRepo.stop()
         tracker.stop()
@@ -943,6 +947,28 @@ class MainActivity : Activity() {
             R.string.s_motion, "motion",
             listOf(null to getString(R.string.gps), "demo" to getString(R.string.demo, DEMO_KMH), "still" to getString(R.string.still)), ::applyMotion,
         )
+        val lights = prefs.getString("lights", null)
+        fun setLights(v: String?) {
+            prefs.edit().putString("lights", v).apply()
+            applyLights()
+            refresh()
+        }
+        row(
+            R.string.s_lights,
+            listOf(
+                Triple(getString(R.string.auto), lights == null) { setLights(null) },
+                Triple(getString(R.string.lights_car), lights == "car") { if (carLights.sign == null) learnLights(refresh) else setLights("car") },
+                Triple(getString(R.string.turned_on), lights == "on") { setLights("on") },
+            ) + if (carLights.sign != null) listOf(Triple(getString(R.string.lights_again), false) { learnLights(refresh) }) else emptyList(),
+        )
+        val lit = label(22f, alpha = 0.55f)
+        body.addView(lit, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
+        lit.post(object : Runnable {
+            override fun run() {
+                lit.text = lightsInfo()
+                if (lit.isAttachedToWindow) lit.postDelayed(this, 1_000)
+            }
+        })
         choice(
             R.string.s_shake, "shake",
             listOf(
@@ -1253,6 +1279,60 @@ class MainActivity : Activity() {
         val mode = getString(if (scene.lite) R.string.lite else R.string.full)
         val size = "${scene.surfaceWidth}×${scene.surfaceHeight}"
         return if (scene.fps > 0) getString(R.string.graphics_info, mode, size, scene.fps) else getString(R.string.graphics_idle, mode, size)
+    }
+
+    private fun applyLights() {
+        carLights.watch(prefs.getString("lights", null) == "car")
+        showLights()
+    }
+
+    private fun showLights() {
+        val on = when (prefs.getString("lights", null)) {
+            "car" -> carLights.lit
+            "on" -> true
+            else -> null
+        }
+        scene.update { headlights = on }
+    }
+
+    private fun lightsInfo(): String {
+        val sign = carLights.sign
+        return when (prefs.getString("lights", null)) {
+            "on" -> getString(R.string.lights_on_info)
+            "car" -> when {
+                sign == null || carLights.value == null -> getString(R.string.lights_lost)
+                else -> getString(R.string.lights_info, getString(if (carLights.lit == true) R.string.lights_lit else R.string.lights_dark), sign.key.substringAfter(':'), carLights.value)
+            }
+            else -> getString(R.string.lights_auto_info)
+        }
+    }
+
+    /** Has the driver switch the lights off, on and off again, and looks for what follows them. [seen]: the steps so far. */
+    private fun learnLights(done: () -> Unit, seen: List<Map<String, String>> = emptyList()) {
+        if (isFinishing) return
+        if (seen.size < 3) {
+            AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle(getString(R.string.lights_step, seen.size + 1))
+                .setMessage(listOf(R.string.lights_step_off, R.string.lights_step_on, R.string.lights_step_back)[seen.size])
+                .setPositiveButton(R.string.lights_next) { _, _ -> io.execute { carLights.snapshot().let { runOnUiThread { learnLights(done, seen + it) } } } }
+                .setNegativeButton(android.R.string.cancel, null)
+                .setCancelable(false)
+                .show()
+            return
+        }
+        val found = LightSign.find(seen[0], seen[1], seen[2])
+        if (found.isNotEmpty()) {
+            carLights.sign = found[0]
+            prefs.edit().putString("lights", "car").apply()
+            applyLights()
+        }
+        val list = found.take(6).joinToString("\n") { "${it.key}: ${it.off} → ${it.on}" }
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(if (found.isEmpty()) R.string.lights_none else R.string.lights_found)
+            .setMessage(if (found.isEmpty()) getString(R.string.lights_none_text, seen[1].size) else getString(R.string.lights_found_text, list))
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+        done()
     }
 
     /** Android warns in strong words on its own screen, so this says first what it is for. */

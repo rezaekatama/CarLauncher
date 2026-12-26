@@ -17,8 +17,8 @@ uniform vec3 uTint;
 uniform float uFog;
 uniform float uWet;
 uniform float uShadow;
-uniform float uLamp;     // headlights + street lights
-uniform float uPool;     // 1 = this road has street lights
+uniform float uLamp;     // headlights
+uniform float uPool;     // street lights, 0 = none
 uniform float uSmear;    // 0 standing still .. 1 fully motion-blurred
 uniform float uStep;     // metres per frame
 uniform float uFlash;
@@ -64,7 +64,7 @@ void main() {
     float cone = smoothstep(1.3 + a * 0.45, 0.2, abs(t - 0.75)) * smoothstep(0.0, 0.7, a) * exp(-a * 0.20);
     float q = mod(vMisc.x, 24.0) - 12.0;
     float pool = uPool * exp(-(q * q) * 0.030 - (t - 7.0) * (t - 7.0) * 0.045);
-    c += uLamp * (c * 1.2 + uTint * 0.40 + 0.035) * (cone * vec3(1.0, 0.95, 0.84) * 1.5 + pool * vec3(1.0, 0.66, 0.34) * 1.1) * (1.0 - 0.6 * sh);
+    c += (c * 1.2 + uTint * 0.40 + 0.035) * (uLamp * cone * vec3(1.0, 0.95, 0.84) * 1.5 + pool * vec3(1.0, 0.66, 0.34) * 1.1) * (1.0 - 0.6 * sh);
 
     c += uFlash * 0.12;
     float hz = clamp(1.0 - exp(-z * (0.007 + 0.07 * uFog)), 0.0, 1.0);

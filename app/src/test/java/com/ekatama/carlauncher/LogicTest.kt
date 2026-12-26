@@ -706,4 +706,19 @@ class LogicTest {
     @Test fun `navigation is checked every five seconds unless chosen otherwise`() {
         assertEquals(listOf(5_000L, 2_000L, 10_000L, 5_000L, 2_000L), listOf(null, "2", "10", "x", "0").map(::navCheckMs))
     }
+
+    @Test
+    fun `finds what follows the lights of the car`() {
+        val off = mapOf("system:screen_brightness" to "200", "prop:sys.ill.state" to "0", "night:mode" to "16", "global:count" to "5", "system:volume" to "7")
+        val on = off + mapOf("system:screen_brightness" to "60", "prop:sys.ill.state" to "1", "night:mode" to "32", "global:count" to "6", "system:late" to "1")
+        val back = off + mapOf("global:count" to "7", "system:late" to "0")
+        // what counts on by itself is not a sign, and the brightness is the last resort
+        assertEquals(listOf("prop:sys.ill.state", "night:mode", "system:late", "system:screen_brightness"), LightSign.find(off, on, back).map { it.key })
+        assertEquals(emptyList<LightSign>(), LightSign.find(off, off, off))
+        val s = LightSign("system:screen_brightness", "200", "60")
+        assertEquals(listOf(true, false, true, false, null, null), listOf("60", "200", "80", "255", "130", null).map(s::lit))
+        assertEquals(null, LightSign("prop:x", "day", "night").lit("dusk"))
+        assertEquals(s, LightSign.load(s.save()))
+        assertEquals(null, LightSign.load("?"))
+    }
 }

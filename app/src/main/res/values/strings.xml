@@ -61,6 +61,24 @@
     <string name="gps">GPS</string>
     <string name="demo">Demo %d km/jam</string>
     <string name="still">Diam</string>
+    <string name="s_lights">Lampu mobil</string>
+    <string name="lights_car">Ikut lampu asli</string>
+    <string name="lights_again">Kenali ulang</string>
+    <string name="lights_auto_info">Menyala sendiri saat latar gelap atau hujan</string>
+    <string name="lights_on_info">Selalu menyala</string>
+    <string name="lights_info">Lampu asli %1$s. Tanda: %2$s = %3$s</string>
+    <string name="lights_lit">menyala</string>
+    <string name="lights_dark">mati</string>
+    <string name="lights_lost">Tanda dari head unit tidak terbaca, sementara mengikuti latar. Coba Kenali ulang</string>
+    <string name="lights_step">Kenali lampu, langkah %1$d dari 3</string>
+    <string name="lights_step_off">Lakukan saat mobil berhenti, kontak menyala.\n\nMatikan semua lampu mobil. Setelah layar terang, tekan Lanjut.</string>
+    <string name="lights_step_on">Nyalakan lampu senja. Setelah layar meredup, tekan Lanjut.</string>
+    <string name="lights_step_back">Matikan lagi lampunya. Setelah layar kembali terang, tekan Lanjut.</string>
+    <string name="lights_next">Lanjut</string>
+    <string name="lights_found">Tanda lampu ditemukan</string>
+    <string name="lights_found_text">Lampu di gambar sekarang mengikuti lampu asli. Yang berubah:\n\n%1$s</string>
+    <string name="lights_none">Tanda lampu tidak ditemukan</string>
+    <string name="lights_none_text">Dari %1$d hal yang diperiksa, tidak ada yang ikut berubah. Kemungkinan head unit meredupkan layar tanpa memberi tahu aplikasi. Pastikan layarnya benar-benar meredup di langkah 2, lalu coba sekali lagi.</string>
     <string name="s_shake">Guncangan</string>
     <string name="shake_sensor">Sensor</string>
     <string name="shake_speed">Ikut kecepatan</string>

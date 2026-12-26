@@ -44,7 +44,7 @@ let P;const use=x=>{P=x;gl.useProgram(x.p);if(x.u.uView)gl.uniform4fv(x.u.uView,
 const over=()=>{gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)};
 const RIMS=[[1050,848,77.4,144.9,0],[1671.5,696,35.5,102.5,.03]],CELLS=[0,10,24,45];
 const fogA=+q('fog',0),rainA=+q('rain',0),flash=+q('flash',0),wet=Math.min(1,rainA*1.2);
-const LAND=1.7,lite=q('lite',0)!=0,haze=L.slice(0,3),lamp=L[19];
+const LAND=1.7,lite=q('lite',0)!=0,haze=L.slice(0,3),lamp=L[19],beam=q('beam','')===''?lamp:+q('beam')?Math.max(lamp,.8):0;
 function scene(m){backdrop(m);gl.disable(gl.BLEND);road_(m);walls(m);over();car_(m,1);rims(m);glows(bob[0]);if(rainA>0)rain_(m);over();scrim_()}
 function backdrop(m){gl.disable(gl.BLEND);
  use(sky);f('uRect',-ox,-oy,DW,297+oy+16);samp('uSkyA',0,T.sky);samp('uSkyB',1,T.sky);f('uMix',0);f('uPan',m.sky);f('uSpan',DW/1827);f('uHaze',...haze);f('uFog',fogA);f('uFlash',flash);draw();
@@ -61,7 +61,7 @@ function ground(m,clear){gl.disable(gl.BLEND);const wide=()=>{f('uAxA',1500,0,0)
   for(let i=5;i>=0;i--){const h=.02+i*(.25+.02*i);f('uTint',...L.slice(8,11));f('uRow',i*.381%1,h,1-.1*(i%3==1),i%2?1:-1);f('uOrg',-14,11.2+2*i,h);draw()}
   gl.disable(gl.BLEND)}
  use(grass);f('uDist',m.d);samp('uTex',0,T.road);f('uHaze',...haze);f('uTint',...L.slice(8,11));f('uFog',fogA);f('uSmear',Math.min(1,m.v/7));f('uOrg',-6,8.9,0);wide();if(SC.ground!='grass')f('uAxB',0,SC.ground=='forest'?2.6:SC.row?3.2:1.2,0);draw()}
-function road_(m){const v=m.v,step=v/60;use(road);f('uDist',m.d);samp('uTex',0,T.road);samp('uSkyA',1,T.sky);samp('uSkyB',2,T.sky);f('uMix',0);f('uPan',m.sky);f('uHaze',...haze);f('uTint',...L.slice(8,11));f('uFog',fogA);f('uWet',wet);f('uShadow',L[18]);f('uLamp',lamp);f('uPool',+street);f('uSmear',Math.min(1,v/7));f('uStep',step);f('uFlash',flash);
+function road_(m){const v=m.v,step=v/60;use(road);f('uDist',m.d);samp('uTex',0,T.road);samp('uSkyA',1,T.sky);samp('uSkyB',2,T.sky);f('uMix',0);f('uPan',m.sky);f('uHaze',...haze);f('uTint',...L.slice(8,11));f('uFog',fogA);f('uWet',wet);f('uShadow',L[18]);f('uLamp',beam);f('uPool',street*lamp);f('uSmear',Math.min(1,v/7));f('uStep',step);f('uFlash',flash);
  f('uOrg',-14,-9,0);f('uAxA',214,0,0);f('uAxB',0,18,0);draw()}
 function walls(m){const step=m.v/(lite?30:60);use(wall);f('uDist',m.d);samp('uTex',0,T.road);f('uHaze',...haze);f('uTint',...L.slice(8,11).map(x=>x*1.15));f('uFog',fogA);f('uLamp',street?lamp:0);f('uStep',step);f('uAxA',214,0,0);
  if(!street){over();f('uKind',4);f('uOrg',-14,9.6,0);f('uAxB',0,0,.5);draw();return}
@@ -72,7 +72,7 @@ function car_(m,on){use(car);f('uRect',722,128,900,559.5);f('uPart',0,0,1,1);sam
 function rims(m){const step=m.v/(lite?30:60);use(rim);samp('uTex',0,T.rim);const g=Math.min(45,step/.2915*57.3*.75);let i=0;while(i<2&&g>CELLS[i+1])i++;f('uCellA',i);f('uCellB',i+1);f('uMix',Math.min(1,(g-CELLS[i])/(CELLS[i+1]-CELLS[i])));f('uRot',Math.cos(m.a),Math.sin(m.a));
  RIMS.forEach(([x,y,a,b,t],n)=>{const k=.5,c=Math.cos(t),s=Math.sin(t),d=n?.86:1;f('uTint',...L.slice(11,14).map(z=>z*d));f('uCentre',722+x*k,128+y*k);f('uMat',a*k*c,a*k*s,-b*k*s,b*k*c);draw()})}
 function glows(up=0){gl.blendFunc(gl.ONE,gl.ONE);use(glow);const G=(x,y,r,c,i)=>{if(i<=.01)return;f('uRect',722+x*.5-r,128+y*.5-up-r,2*r,2*r);f('uColor',...c.map(z=>z*i));draw()};
- G(810,497,150,[1,.95,.84],lamp);G(145,490,95,[1,.95,.84],lamp*.8);G(478,832,30,[.9,.96,1],.25+.5*lamp);G(210,798,26,[.9,.96,1],.25+.5*lamp)}
+ G(810,497,150,[1,.95,.84],beam);G(145,490,95,[1,.95,.84],beam*.8);G(478,832,30,[.9,.96,1],.25+.5*beam);G(210,798,26,[.9,.96,1],.25+.5*beam)}
 function rain_(m){const v=m.v;over();use(rain);f('uRect',-ox,-oy,DW,DH);samp('uTex',0,T.rain);f('uAspect',W/H);f('uAmount',Math.min(1,rainA*1.1));f('uSlant',.06+Math.min(v,30)*.012);f('uFallA',0,m.t*1.9%1);f('uFallB',.37,m.t*2.6%1);f('uColor',...haze.map(x=>.35+.65*x));draw()}
 // tyres that need air, as in Tyres.kt: ?tyre=1,0,0,2 = front left, front right, rear left, rear right; 1 low, 2 leaking
 const TY=q('tyre','0,0,0,0').split(',').map(Number),pj=(s,t,h)=>{const x=.627+s*.65-t*.76,z=4.14+s*.76+t*.65;return[1004+1473*x/z,297+1473*(1.006-h)/z]};
@@ -86,7 +86,7 @@ function panes(){if(q('glass',1)==0)return;over();use(glass);samp('uTex',0,B2.t)
 const screen=()=>{gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H)};
 let still;
 function bake(m){blurred(m);still=still||fbo(W,H);gl.bindFramebuffer(gl.FRAMEBUFFER,still.f);gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);over();
- use(roadStill);samp('uSkyA',1,T.sky);samp('uSkyB',2,T.sky);f('uMix',0);f('uPan',m.sky);f('uHaze',...haze);f('uTint',...L.slice(8,11));f('uFog',fogA);f('uWet',wet);f('uShadow',L[18]);f('uLamp',lamp);f('uOrg',-14,-9,0);f('uAxA',214,0,0);f('uAxB',0,18,0);draw();
+ use(roadStill);samp('uSkyA',1,T.sky);samp('uSkyB',2,T.sky);f('uMix',0);f('uPan',m.sky);f('uHaze',...haze);f('uTint',...L.slice(8,11));f('uFog',fogA);f('uWet',wet);f('uShadow',L[18]);f('uLamp',beam);f('uOrg',-14,-9,0);f('uAxA',214,0,0);f('uAxB',0,18,0);draw();
  car_(m,0);glows();over();scrim_();if(!rainA)panes()}
 function stillPicture(){if(!bob[0]&&!bob[1]){use(plain);f('uRect',-ox,-oy,DW,DH);samp('uTex',0,still.t);draw();return}
  use(plainBody);samp('uTex',0,still.t);const part=(x,y,w,h,on)=>{f('uRect',x,y,w,h);f('uPart',(x+ox)/DW,(y+oy)/DH,w/DW,h/DH);body(on)};

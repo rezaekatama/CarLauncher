@@ -95,6 +95,19 @@ Gambarnya sendiri hanya ada di layar utama. Protokolnya dipelajari
 dari [cedricp/USB-TPMS](https://github.com/cedricp/USB-TPMS), [SamSkjord/TPMS](https://github.com/SamSkjord/TPMS), dan
 [zugetor/usb-tpms-reverse-engineer](https://github.com/zugetor/usb-tpms-reverse-engineer).
 
+### Lampu mobil
+
+**Pengaturan › Lampu mobil**: **Otomatis** (bawaan, menyala saat latar gelap atau hujan), **Ikut lampu asli**, atau **Nyala**.
+
+Head unit meredup saat lampu senja dinyalakan karena menerima tegangan di kabel ILL. Cara memberitahukannya ke aplikasi
+berbeda di tiap merek, jadi launcher ini mengenalinya sendiri: matikan lampu, nyalakan, lalu matikan lagi. Hal yang ikut
+berubah (pengaturan sistem, properti, mode malam, atau kecerahan layar) dipakai sebagai tanda dan dicek tiap detik selama
+launcher terlihat. Tidak perlu izin apa pun. Batasannya:
+
+- Kalau head unit meredupkan layar tanpa jejak yang bisa dibaca aplikasi, tandanya tidak akan ditemukan.
+- Lampu senja dan lampu utama tidak bisa dibedakan.
+- Kalau tandanya hanya kecerahan layar, mengubah kecerahan dengan tangan bisa ikut terbaca sebagai lampu.
+
 ### Guncangan
 
 Launcher membaca akselerometer head unit dan mengambil bagian naik-turunnya saja, jadi posisi pasang head unit tidak
@@ -246,7 +259,7 @@ Perlu JDK 17+ dan Android SDK 35. APK rilis ditandatangani dengan kunci debug me
 
 Pratinjau latar di browser, dengan shader dan gambar yang sama: jalankan `python3 -m http.server` di folder ini, lalu buka
 `http://localhost:8000/tools/preview/index.html?part=sore&wx=rain&v=60` (tambahkan `&lite=1` untuk mode ringan,
-`&scn=gunung|hutan|teh|sawah|danau|laut` untuk pemandangan lain, `&city=bandung` untuk kota lain, `&tyre=1,0,0,2` untuk ban yang kurang angin, `&plate=D+1234+XYZ` untuk plat lain,
+`&scn=gunung|hutan|teh|sawah|danau|laut` untuk pemandangan lain, `&city=bandung` untuk kota lain, `&tyre=1,0,0,2` untuk ban yang kurang angin, `&plate=D+1234+XYZ` untuk plat lain, `&beam=1` atau `0` untuk lampu mobil,
 `&bob=9,-6` untuk bodi depan naik dan belakang turun sekian piksel).
 
 ## Data dan privasi

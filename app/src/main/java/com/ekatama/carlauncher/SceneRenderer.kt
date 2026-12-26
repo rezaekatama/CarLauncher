@@ -84,6 +84,9 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     /** The tyres that blink, in the order of [Wheel]. */
     @Volatile var alerts: List<Alert> = emptyList()
 
+    /** The headlights: on, off, or null for as dark as it is outside. */
+    @Volatile var headlights: Boolean? = null
+
     /** Receives the average frame time about every two seconds of animation. */
     @Volatile var onFrameTime: ((Float) -> Unit)? = null
 
@@ -191,6 +194,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private var stillAge = -1                           // frames since it was drawn; -1 = not valid
     private var stale = false                           // sky or weather moved on since it was drawn
     private var changing = true
+    private var beam = -1f                              // of the headlights, 0..1; -1 = not drawn yet
 
     private var surfW = 1
     private var surfH = 1
@@ -610,7 +614,14 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
             nextFlash = clock + if (Random.nextFloat() < 0.4f) 0.18 else Random.nextDouble(5.0, 14.0)
         }
 
-        changing = skyB != null || veil > 0f || loadingKey != null || loadingLand != null || loadingCar ||
+        val shine = when (headlights) {
+            null -> look[LAMP]
+            true -> max(look[LAMP], DAY_BEAM)
+            false -> 0f
+        }
+        beam = if (beam < 0f) shine else beam + (shine - beam).coerceIn(-dt / 0.3f, dt / 0.3f)
+
+        changing = beam != shine || skyB != null || veil > 0f || loadingKey != null || loadingLand != null || loadingCar ||
             (want != null && (skyA?.key != want.key || rain != want.rain || mist != want.sky.fog))
         if (changing) stale = true
         // an open sheet hides everything that moves
@@ -637,6 +648,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
 
     // ---------------------------------------------------------------- drawing
 
+    /** The street lights. */
     private val lamp get() = look[LAMP]
 
     /** 1 where the road has street lights. */
@@ -824,7 +836,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         f("uSmear", min(1f, speed / 7f))
         f("uStep", step)
         f("uFlash", flash)
-        f("uPool", pool)
+        f("uPool", lamp * pool)
         roadQuad()
     }
 
@@ -839,7 +851,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         f("uFog", fog)
         f("uWet", min(1f, rain * 1.2f))
         f("uShadow", look[SHADOW])
-        f("uLamp", lamp)
+        f("uLamp", beam)
     }
 
     /** Kerb, pavement, barrier and lamp posts in town, a guard rail elsewhere. */
@@ -934,10 +946,10 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private fun glows(lift: Float) {
         glBlendFunc(GL_ONE, GL_ONE)
         use(pGlow)
-        glow(810f, 497f, lift, 150f, 1f, 0.95f, 0.84f, lamp)
-        glow(145f, 490f, lift, 95f, 1f, 0.95f, 0.84f, lamp * 0.8f)
-        glow(478f, 832f, lift, 30f, 0.9f, 0.96f, 1f, 0.25f + 0.5f * lamp)
-        glow(210f, 798f, lift, 26f, 0.9f, 0.96f, 1f, 0.25f + 0.5f * lamp)
+        glow(810f, 497f, lift, 150f, 1f, 0.95f, 0.84f, beam)
+        glow(145f, 490f, lift, 95f, 1f, 0.95f, 0.84f, beam * 0.8f)
+        glow(478f, 832f, lift, 30f, 0.9f, 0.96f, 1f, 0.25f + 0.5f * beam)
+        glow(210f, 798f, lift, 26f, 0.9f, 0.96f, 1f, 0.25f + 0.5f * beam)
     }
 
     private fun rain() {
@@ -1103,6 +1115,8 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         /** Metres until the mirrored surroundings repeat. Longer than life, so they glide instead of flicker. */
         const val SHINE_M = 60.0
         private const val ROWS = 6
+        /** Headlights that are on in daylight. */
+        private const val DAY_BEAM = 0.8f
         private const val WHEEL_RADIUS = 0.2915   // 175/65 R14
         /** The landscape photos are darker than the skyline drawings. */
         private const val LAND = 1.7f
