@@ -27,9 +27,12 @@
     <string name="play_pause">Putar atau jeda</string>
     <string name="next">Berikutnya</string>
     <string name="s_scenery">Pemandangan</string>
+    <string name="scenery_here">Mengikuti lokasi: %1$s</string>
+    <string name="scenery_wait">Mengikuti lokasi: menunggu GPS, atau di luar Indonesia</string>
     <string name="l_city">Kota</string>
     <string name="l_mountains">Pegunungan</string>
     <string name="l_forest">Hutan</string>
+    <string name="l_paddy">Sawah</string>
     <string name="l_lake">Danau</string>
     <string name="l_sea">Laut</string>
     <string name="s_plate">Nomor plat</string>

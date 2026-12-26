@@ -107,7 +107,7 @@ class LogicTest {
             val land = json.getJSONObject(s.key)
             assertTrue(File("src/main/assets/tex/${land.getString("mirror")}").exists())
             assertEquals(4, land.getJSONArray("around").length())
-            assertTrue(land.getString("ground") in listOf("street", "grass", "water", "forest"))
+            assertTrue(land.getString("ground") in listOf("street", "grass", "water", "forest", "paddy"))
             for (strip in listOfNotNull(land.getJSONArray("far"), land.optJSONArray("near"))) {
                 assertEquals(5, strip.length())
                 assertTrue(strip.getString(0), File("src/main/assets/tex/${strip.getString(0)}").exists())
@@ -591,6 +591,62 @@ class LogicTest {
         assertTrue(looks(false, *nothing).none { it })
         val covered = Sight().apply { repeat(6) { look(Front.OTHER, true) } }
         assertTrue(!covered.waiting)
+    }
+
+    @Test fun `the map knows what the country looks like`() {
+        val map = PlaceMap(File("src/main/assets/places.bin").readBytes())
+        fun check(want: Scenery?, vararg places: Pair<Double, Double>) = places.forEach { (lat, lon) -> assertEquals("$lat, $lon", want, map.at(lat, lon)) }
+        // Jakarta, Bekasi, Bandung, Surabaya, Medan, Makassar
+        check(Scenery.CITY, -6.21 to 106.82, -6.24 to 107.0, -6.915 to 107.61, -7.26 to 112.74, 3.59 to 98.67, -5.14 to 119.43)
+        // Tangkuban Perahu and the hills around the new capital
+        check(Scenery.FOREST, -6.76 to 107.61, -0.97 to 116.70)
+        // Dieng, Bromo
+        check(Scenery.MOUNTAINS, -7.21 to 109.91, -7.94 to 112.95)
+        // Rengasdengklok, the toll road past Subang, Indramayu, Maros
+        check(Scenery.PADDY, -6.17 to 107.30, -6.47 to 107.65, -6.42 to 108.20, -5.02 to 119.57)
+        // Toba, Maninjau, Jatiluhur
+        check(Scenery.LAKE, 2.66 to 98.93, -0.29 to 100.22, -6.54 to 107.38)
+        // Anyer, Pangandaran, Parangtritis
+        check(Scenery.SEA, -6.05 to 105.92, -7.69 to 108.655, -8.02 to 110.33)
+        // the Java Sea, Japan, Sydney, and the ends of the earth
+        check(null, -4.9 to 110.0, 35.0 to 139.0, -33.9 to 151.2, 90.0 to -180.0, -90.0 to 180.0)
+    }
+
+    @Test fun `the scenery follows the car but does not flicker`() {
+        val km = 1 / 111.195
+        // one degree of latitude is 111 km, the country changes with the distance from the equator
+        fun drive(from: Double, to: Double, guide: SceneryGuide, start: Long): Pair<Double, Long>? {
+            var t = start
+            var d = from
+            while (d < to) {
+                if (guide.moved(t, d * km, 0.0)) return d to t
+                d += 0.02
+                t += 1_000
+            }
+            return null
+        }
+        val g = SceneryGuide({ lat, _ -> if (lat / km < 10) Scenery.CITY else Scenery.PADDY }, null)
+        assertTrue(g.moved(0, 0.0, 0.0))
+        assertEquals(Scenery.CITY, g.scenery)
+        val change = drive(0.0, 20.0, g, 1_000)!!.first
+        assertTrue("$change", change in 12.0..13.0)
+        assertEquals(Scenery.PADDY, g.scenery)
+
+        // along a border that is crossed every 1.5 km nothing happens
+        val zigzag = SceneryGuide({ lat, _ -> if ((lat / km / 1.5).toInt() % 2 == 0) Scenery.FOREST else Scenery.PADDY }, null)
+        zigzag.moved(0, 0.0, 0.0)
+        assertEquals(null, drive(0.0, 60.0, zigzag, 1_000))
+
+        // parked at a new place after a tunnel, or back from another app: at once
+        val back = SceneryGuide({ lat, _ -> if (lat / km < 10) Scenery.CITY else Scenery.PADDY }, Scenery.CITY)
+        assertTrue(!back.moved(0, 0.0, 0.0))
+        assertTrue(back.moved(600_000, 30 * km, 0.0))
+
+        // at sea or abroad the last one stays
+        val ferry = SceneryGuide({ _, _ -> null }, Scenery.SEA)
+        assertTrue(!ferry.moved(0, 0.0, 0.0))
+        assertEquals(Scenery.SEA, ferry.scenery)
+        assertTrue(!ferry.found)
     }
 
     @Test fun `navigation is checked every five seconds unless chosen otherwise`() {

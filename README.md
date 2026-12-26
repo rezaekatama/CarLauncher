@@ -4,7 +4,9 @@ Peluncur (launcher) Android untuk head unit mobil: sederhana, modern, gaya kaca,
 Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 
 - **Latar mengikuti waktu**: pagi (05.00), siang (10.00), sore (15.30), malam (18.15).
-- **Lima pemandangan**: kota, pegunungan, hutan dengan Tangkuban Perahu di belakangnya, danau, atau laut.
+- **Enam pemandangan**: kota, pegunungan, hutan dengan Tangkuban Perahu di belakangnya, sawah berundak dengan Gunung
+  Ciremai, danau, atau laut.
+- **Pemandangan bisa mengikuti lokasi GPS** (Pengaturan › Pemandangan › Otomatis). Lihat [Pemandangan otomatis](#pemandangan-otomatis).
 - **Nomor plat bisa diganti**, papan putih dengan huruf hitam.
 - **Langit mengikuti cuaca** di sekitar mobil, dari pengamatan bandara terdekat: cerah, berawan, mendung, kabut, hujan, badai.
 - **Roda berputar dan jalan bergerak** sesuai kecepatan GPS, dan berhenti saat mobil berhenti.
@@ -172,6 +174,25 @@ bisa kalau izinnya diberikan dengan centang "selalu izinkan".
 Baris kecil di bawah **Pengaturan › Kartu navigasi CarPlay** menjelaskan kenapa kartunya tidak tampil, dan **Catatan navigasi**
 memuat 12 perubahan terakhir beserta jamnya.
 
+## Pemandangan otomatis
+
+Aplikasi membawa peta kecil Indonesia (`app/src/main/assets/places.bin`, kotak sekitar 1,5 km) yang mencatat jenis daerah:
+
+| Daerah | Pemandangan |
+|---|---|
+| Permukiman padat | Kota |
+| Tinggi atau curam, dan terbuka | Pegunungan |
+| Berpohon rapat | Hutan |
+| Sekitar danau atau waduk | Danau |
+| Tepi pantai, di luar kota | Laut |
+| Selain itu: dataran rendah, desa, kebun | Sawah |
+
+- Peta dibaca di perangkat. Lokasi tidak dikirim ke mana pun, dan internet tidak diperlukan.
+- Pemandangan baru dipasang setelah daerahnya berganti sekitar 2,5 km, atau sekitar 4 menit saat mobil diam. Setelah launcher
+  tertutup aplikasi lain lebih dari 2 menit, pemandangan langsung disesuaikan.
+- Tanpa sinyal GPS, atau di luar Indonesia, pemandangan terakhir dipertahankan.
+- Jenis daerah dihitung dari citra satelit tahun 2021, jadi kawasan yang baru dibangun bisa masih terbaca sebagai sawah.
+
 ## Bangun sendiri
 
 ```
@@ -184,13 +205,13 @@ Perlu JDK 17+ dan Android SDK 35. APK rilis ditandatangani dengan kunci debug me
 
 Pratinjau latar di browser, dengan shader dan gambar yang sama: jalankan `python3 -m http.server` di folder ini, lalu buka
 `http://localhost:8000/tools/preview/index.html?part=sore&wx=rain&v=60` (tambahkan `&lite=1` untuk mode ringan,
-`&scn=gunung|hutan|danau|laut` untuk pemandangan lain, `&tyre=1,0,0,2` untuk ban yang kurang angin, `&plate=D+1234+XYZ` untuk plat lain,
+`&scn=gunung|hutan|sawah|danau|laut` untuk pemandangan lain, `&tyre=1,0,0,2` untuk ban yang kurang angin, `&plate=D+1234+XYZ` untuk plat lain,
 `&bob=9,-6` untuk bodi depan naik dan belakang turun sekian piksel).
 
 ## Data dan privasi
 
 Untuk cuaca, kotak wilayah di sekitar koordinat yang dibulatkan ke 0,1 derajat (sekitar 11 km) dikirim ke NOAA Aviation
-Weather Center. Selain itu aplikasi hanya
+Weather Center. Pemandangan otomatis tidak mengirim lokasi. Selain itu aplikasi hanya
 mengunduh sampul album bila pemutar memberikannya sebagai tautan. **Kembali otomatis** tidak menyimpan atau mengirim apa pun.
 
 ## Kredit
@@ -201,5 +222,10 @@ mengunduh sampul album bila pemutar memberikannya sebagai tautan. **Kembali otom
   Castle 1, Steinbach Field, Whipple Creek Regional Park 04, Immenstädter Horn, Radkow Lake, dan Dalkey View.
 - Gunung di pemandangan hutan: Tangkuban Perahu dilihat dari Lembang, dihitung dari data ketinggian
   [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen; di daerah ini dari SRTM, NASA/USGS).
+- Pohon di pemandangan sawah: panorama Alkantstrand Radio Station, Sunny Rose Garden, dan Thompsons Bay Dawn dari Poly Haven
+  (CC0). Gunungnya Ciremai, dihitung dari Terrain Tiles.
+- Peta jenis daerah: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA
+  WorldCover consortium ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), diolah menjadi kotak 1,5 km, dan
+  ketinggian dari Terrain Tiles.
 - Cuaca: [NOAA Aviation Weather Center](https://aviationweather.gov).
 - Huruf pelat: Barlow Condensed (OFL, lisensinya di `app/src/main/assets/font/OFL.txt`).

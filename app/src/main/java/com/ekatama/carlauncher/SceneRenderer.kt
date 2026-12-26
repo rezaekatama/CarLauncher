@@ -139,6 +139,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private lateinit var pLand: Program
     private lateinit var pGrass: Program
     private lateinit var pWater: Program
+    private lateinit var pPaddy: Program
     private lateinit var pRoad: Program
     private lateinit var pWall: Program
     private lateinit var pCar: Program
@@ -180,6 +181,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     // motion state; doubles, wrapped, so a day of driving does not lose precision
     private var speed = 0f
     private var dist = 0.0
+    private var field = 0.0                             // the same for the paddies, which repeat less often
     private var angle = 0.0
     private var clock = 0.0
     private var panSky = 0.0
@@ -192,7 +194,9 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private var lastNs = 0L
     private var mix = 0f
     private var rain = 0f
-    private var fog = 0f
+    private var mist = 0f                               // what the weather brings
+    private var veil = 0f                               // haze that hides the change to another scenery
+    private val fog get() = max(mist, veil)
     private var thunder = false
     private val shapes = Wheel.entries.map(TyreShape::of)
     private var flash = 0f
@@ -227,6 +231,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         pLand = program("flat", "land")
         pGrass = program("world", "grass")
         pWater = program("world", "water")
+        pPaddy = program("world", "paddy")
         pRoad = program("world", "road")
         pWall = program("world", "wall")
         pCar = program("body", "car")
@@ -266,7 +271,8 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         val s = wanted ?: SceneState(DayPart.now(), Sky.CLOUDY)
         skyA = makeSky(s.key, bitmap("sky_${s.key}.webp"))
         rain = s.rain
-        fog = s.sky.fog
+        mist = s.sky.fog
+        veil = 0f
         mix = 0f
 
         // one quad, and after it the same square as a fine mesh
@@ -476,6 +482,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         if (targetSpeed == 0f && speed < 0.05f) speed = 0f
         val step = (speed * dt).toDouble()
         dist = (dist + step) % 24.0
+        field = (field + step) % 96.0
         angle = (angle + step / WHEEL_RADIUS) % (2 * PI)
         clock += dt
         panSky = (panSky + step * 2e-5) % 1.0
@@ -516,7 +523,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
             }
             val drift = dt / 5f
             rain += (want.rain - rain).coerceIn(-drift, drift)
-            fog += (want.sky.fog - fog).coerceIn(-drift, drift)
+            mist += (want.sky.fog - mist).coerceIn(-drift, drift)
             thunder = want.sky.thunder
         }
         skyB?.let { b ->
@@ -528,7 +535,9 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
                 mix = 0f
             }
         }
-        pendingLand?.let { (l, pictures) ->
+        // haze draws in, the scenery changes behind it, and the haze lifts again
+        veil = if (pendingLand != null) min(1f, veil + dt / 0.8f) else max(0f, veil - dt / 1.2f)
+        pendingLand?.takeIf { veil >= 1f }?.let { (l, pictures) ->
             pendingLand = null
             loadingLand = null
             if (l.scenery == scenery) {
@@ -570,8 +579,8 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
             nextFlash = clock + if (Random.nextFloat() < 0.4f) 0.18 else Random.nextDouble(5.0, 14.0)
         }
 
-        changing = skyB != null || loadingKey != null || loadingLand != null || loadingCar ||
-            (want != null && (skyA?.key != want.key || rain != want.rain || fog != want.sky.fog))
+        changing = skyB != null || veil > 0f || loadingKey != null || loadingLand != null || loadingCar ||
+            (want != null && (skyA?.key != want.key || rain != want.rain || mist != want.sky.fog))
         if (changing) stale = true
         // an open sheet hides everything that moves
         val hidden = lite && sheet >= 1f && sheetTarget >= 1f && !stale
@@ -655,14 +664,14 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
 
     private fun strip(l: Strip, clear: Float) {
         f("uSpan", vp.dw / l.w)
-        f("uClear", clear)
+        f("uClear", clear * (1 - veil))
         f("uRect", -vp.offX, l.y, vp.dw, l.h)
         f("uPan", l.pan.toFloat())
         tex("uTex", 0, l.tex)
         draw()
     }
 
-    /** Grass from the road to the horizon, or a verge with water or a forest behind it. */
+    /** Grass from the road to the horizon, or a verge with water, paddies or a forest behind it. */
     private fun ground() {
         glDisable(GL_BLEND)
         val water = land.ground == "water"
@@ -684,6 +693,26 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
             f("uFog", fog)
             groundQuad(10f, -1.2f, 700f)
         }
+        val paddy = land.ground == "paddy"
+        if (paddy) {
+            val a = skyA!!
+            use(pPaddy)
+            f("uDist", field.toFloat())
+            tex("uTex", 0, tRoad)
+            tex("uSkyA", 1, a.id)
+            tex("uSkyB", 2, (skyB ?: a).id)
+            f("uMix", skyMix)
+            f("uPan", panSky.toFloat())
+            rgb("uHaze", HAZE)
+            rgb("uTint", ROAD)
+            f("uFog", fog)
+            f("uSmear", min(1f, speed / 7f))
+            // terraces that rise from the roadside
+            f("uOrg", -6f, 9f, -0.05f)
+            f("uAxA", 1500f, 0f, 0f)
+            f("uAxB", -400f, 700f, 28f)
+            draw()
+        }
         use(pGrass)
         f("uDist", dist.toFloat())
         tex("uTex", 0, tRoad)
@@ -691,7 +720,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         rgb("uTint", ROAD)
         f("uFog", fog)
         f("uSmear", min(1f, speed / 7f))
-        groundQuad(8.9f, 0f, if (water) 1.2f else if (land.forest) 2.6f else 700f)
+        groundQuad(8.9f, 0f, if (water) 1.2f else if (paddy) 1.6f else if (land.forest) 2.6f else 700f)
     }
 
     private fun groundQuad(t: Float, h: Float, width: Float) {

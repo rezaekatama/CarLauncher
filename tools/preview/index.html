@@ -3,7 +3,7 @@
 <script type="module">
 // Desktop preview of the launcher background. Uses the very same shaders, textures and looks.json as the
 // Android app (see SceneRenderer.kt). Serve the repository root, then open
-//   /tools/preview/?part=sore&wx=cloud&v=60&rain=0&fog=0   (&lite=1 for the light mode, &scn=gunung|hutan|danau|laut,
+//   /tools/preview/?part=sore&wx=cloud&v=60&rain=0&fog=0   (&lite=1 for the light mode, &scn=gunung|hutan|sawah|danau|laut,
 //   &tyre=1,0,0,2 for tyres that need air)
 const Q=new URLSearchParams(location.search),q=(k,d)=>Q.has(k)?Q.get(k):d,A='../../app/src/main/assets/';
 const W=+q('w',1280),H=+q('h',720),cv=document.getElementById('c');cv.width=W;cv.height=H;
@@ -25,7 +25,7 @@ async function tex(n,rep,mip,premul){let i=new Image;i.src=A+'tex/'+n;await i.de
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
  if(mip){gl.generateMipmap(gl.TEXTURE_2D);const e=gl.getExtension('EXT_texture_filter_anisotropic');if(e)gl.texParameterf(gl.TEXTURE_2D,e.TEXTURE_MAX_ANISOTROPY_EXT,4)}return t}
 const part=q('part','sore'),wx=q('wx','cloud'),key=part+'_'+wx;
-const [land_,grass,water,sky,city,road,wall,car,rim,glow,rain,scrim,blur,glass,roadLite,roadStill,plain,plainBody,tyre]=await Promise.all([['flat','land'],['world','grass'],['world','water'],['flat','sky'],['flat','city'],['world','road'],['world','wall'],['body','car'],['rim','rim'],['flat','glow'],['flat','rain'],['flat','scrim'],['flat','blur'],['flat','glass'],['world','road_lite'],['world','road_still'],['flat','plain'],['body','plain'],['flat','tyre']].map(([v,f])=>prog(v+'.vert',f+'.frag')));
+const [land_,grass,water,sky,city,road,wall,car,rim,glow,rain,scrim,blur,glass,roadLite,roadStill,plain,plainBody,tyre,paddy]=await Promise.all([['flat','land'],['world','grass'],['world','water'],['flat','sky'],['flat','city'],['world','road'],['world','wall'],['body','car'],['rim','rim'],['flat','glow'],['flat','rain'],['flat','scrim'],['flat','blur'],['flat','glass'],['world','road_lite'],['world','road_still'],['flat','plain'],['body','plain'],['flat','tyre'],['world','paddy']].map(([v,f])=>prog(v+'.vert',f+'.frag')));
 const SC=JSON.parse(await text('scenery.json'))[q('scn','kota')],street=SC.ground=='street';
 const T={sky:await tex('sky_'+key+'.webp',1,1),far:await tex(SC.far[0],1,1,1),near:SC.near&&await tex(SC.near[0],1,1,1),road:await tex('road.png',2,1),car:await tex('car.webp',0,1,1),rim:await tex('rim.png',0,1),gloss:await tex('gloss.png',0,0),env:await tex(SC.mirror,1,0),rain:await tex('rain.png',2,1)};
 const bob=q('bob','0,0').split(',').map(Number),MX=96,MY=60,mesh=[];for(let y=0;y<MY;y++){mesh.push(0,y/MY);for(let x=0;x<=MX;x++)mesh.push(x/MX,y/MY,x/MX,(y+1)/MY);mesh.push(1,(y+1)/MY)}
@@ -46,7 +46,8 @@ function backdrop(m){gl.disable(gl.BLEND);
 function layer([,w,y,h],pan,t,c){f('uSpan',DW/w);f('uClear',c);f('uRect',-ox,y,DW,h);f('uPan',pan);samp('uTex',0,t);draw()}
 function ground(m,clear){gl.disable(gl.BLEND);const wide=()=>{f('uAxA',1500,0,0);f('uAxB',0,700,0)};
  if(SC.ground=='water'){use(water);f('uDist',m.d);samp('uTex',0,T.road);samp('uSkyA',1,T.sky);samp('uSkyB',2,T.sky);const n=SC.near||SC.far;samp('uLand',3,SC.near?T.near:T.far);f('uMirror',1/n[1],ox/n[1]-(SC.near?m.near:m.far),1/n[3],.75);f('uClear',clear);f('uMix',0);f('uPan',m.sky);f('uHaze',...haze);f('uTint',...L.slice(3,6).map(x=>x*LAND));f('uFog',fogA);f('uOrg',-6,10,-1.2);wide();draw()}
- use(grass);f('uDist',m.d);samp('uTex',0,T.road);f('uHaze',...haze);f('uTint',...L.slice(8,11));f('uFog',fogA);f('uSmear',Math.min(1,m.v/7));f('uOrg',-6,8.9,0);wide();if(SC.ground!='grass')f('uAxB',0,SC.ground=='forest'?2.6:1.2,0);draw()}
+ if(SC.ground=='paddy'){use(paddy);f('uDist',m.field);samp('uTex',0,T.road);samp('uSkyA',1,T.sky);samp('uSkyB',2,T.sky);f('uMix',0);f('uPan',m.sky);f('uHaze',...haze);f('uTint',...L.slice(8,11));f('uFog',fogA);f('uSmear',Math.min(1,m.v/7));f('uOrg',-6,9,-.05);wide();f('uAxB',-400,700,28);draw()}
+ use(grass);f('uDist',m.d);samp('uTex',0,T.road);f('uHaze',...haze);f('uTint',...L.slice(8,11));f('uFog',fogA);f('uSmear',Math.min(1,m.v/7));f('uOrg',-6,8.9,0);wide();if(SC.ground!='grass')f('uAxB',0,SC.ground=='forest'?2.6:SC.ground=='paddy'?1.6:1.2,0);draw()}
 function road_(m){const v=m.v,step=v/60;use(road);f('uDist',m.d);samp('uTex',0,T.road);samp('uSkyA',1,T.sky);samp('uSkyB',2,T.sky);f('uMix',0);f('uPan',m.sky);f('uHaze',...haze);f('uTint',...L.slice(8,11));f('uFog',fogA);f('uWet',wet);f('uShadow',L[18]);f('uLamp',lamp);f('uPool',+street);f('uSmear',Math.min(1,v/7));f('uStep',step);f('uFlash',flash);
  f('uOrg',-14,-9,0);f('uAxA',214,0,0);f('uAxB',0,18,0);draw()}
 function walls(m){const step=m.v/(lite?30:60);use(wall);f('uDist',m.d);samp('uTex',0,T.road);f('uHaze',...haze);f('uTint',...L.slice(8,11).map(x=>x*1.15));f('uFog',fogA);f('uLamp',street?lamp:0);f('uStep',step);f('uAxA',214,0,0);
@@ -81,8 +82,8 @@ function frameLite(m){if(!still)bake(m);screen();backdrop(m);gl.disable(gl.BLEND
  use(roadLite);f('uDist',m.d);samp('uTex',0,T.road);f('uTint',...L.slice(8,11));f('uSmear',Math.min(1,m.v/7));f('uStep',m.v/30);f('uLamp',lamp);f('uPool',+street);f('uOrg',-14,-9,0);f('uAxA',214,0,0);f('uAxB',0,18,0);draw();
  walls(m);over();stillPicture();rims(m);if(rainA)rain_(m);tyres(m);if(rainA)panes()}
 function frame(m){if(lite)return frameLite(m);blurred(m);screen();scene(m);tyres(m);panes()}
-const m={v:+q('v',0)/3.6,d:0,a:0,t:0,sky:0,far:0,near:0,shine:0},adv=dt=>{const s=m.v*dt;m.d=(m.d+s)%24;m.a=(m.a+s/.2915)%(2*Math.PI);m.t+=dt;m.sky=(m.sky+s*2e-5)%1;m.far=(m.far+s*SC.far[4]/SC.far[1])%1;if(SC.near)m.near=(m.near+s*SC.near[4]/SC.near[1])%1;m.shine=(m.shine+s/60)%1};
-window.at=t=>{Object.assign(m,{d:0,a:0,t:0,sky:0,far:0,near:0,shine:0});adv(t);frame(m)};
+const m={v:+q('v',0)/3.6,d:0,a:0,t:0,sky:0,far:0,near:0,shine:0,field:0},adv=dt=>{const s=m.v*dt;m.d=(m.d+s)%24;m.field=(m.field+s)%96;m.a=(m.a+s/.2915)%(2*Math.PI);m.t+=dt;m.sky=(m.sky+s*2e-5)%1;m.far=(m.far+s*SC.far[4]/SC.far[1])%1;if(SC.near)m.near=(m.near+s*SC.near[4]/SC.near[1])%1;m.shine=(m.shine+s/60)%1};
+window.at=t=>{Object.assign(m,{d:0,a:0,t:0,sky:0,far:0,near:0,shine:0,field:0});adv(t);frame(m)};
 window.at(+q('t',0));if(q('run',1)!=0){let l=0;const k=n=>{adv(Math.min(.05,(n-l)/1e3));l=n;frame(m);requestAnimationFrame(k)};requestAnimationFrame(n=>{l=n;requestAnimationFrame(k)})}
 document.title='ready '+gl.getError();
 </script>

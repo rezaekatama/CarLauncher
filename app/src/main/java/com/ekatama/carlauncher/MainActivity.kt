@@ -18,6 +18,7 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
+import android.location.Location
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -63,6 +64,8 @@ class MainActivity : Activity() {
     private lateinit var catalog: AppCatalog
     private lateinit var tracker: DriveTracker
     private lateinit var weatherRepo: WeatherRepository
+    private var guide: SceneryGuide? = null   // only while the scenery follows the GPS
+    private var place: Location? = null
     private lateinit var media: MediaHub
     private lateinit var nav: NavHub
     private lateinit var statusMonitor: StatusMonitor
@@ -138,7 +141,7 @@ class MainActivity : Activity() {
             weather = it
             showWeather()
         }
-        tracker = DriveTracker(this, ::onGpsSpeed, weatherRepo::moved)
+        tracker = DriveTracker(this, ::onGpsSpeed, ::onPlace)
         media = MediaHub(this) {
             playing = it
             showMedia()
@@ -163,7 +166,7 @@ class MainActivity : Activity() {
         }
 
         scene = SceneView(this, wantsLite())
-        scene.renderer.scenery = Scenery.of(prefs.getString("scenery", null))
+        scene.renderer.scenery = scenery()
         scene.renderer.plate = plateText(prefs.getString("plate", null))
         scene.onTooSlow = {
             if (prefs.getString("graphics", null) == null) {
@@ -904,8 +907,17 @@ class MainActivity : Activity() {
             })
         }
 
-        choice(R.string.s_scenery, "scenery", Scenery.entries.map { s -> s.key.takeIf { s != Scenery.CITY } to getString(s.label) }) {
-            scene.update { scenery = Scenery.of(prefs.getString("scenery", null)) }
+        choice(
+            R.string.s_scenery, "scenery",
+            listOf(BY_PLACE to getString(R.string.auto)) + Scenery.entries.map { s -> s.key.takeIf { s != Scenery.CITY } to getString(s.label) },
+        ) {
+            val s = scenery()
+            scene.update { scenery = s }
+            place?.let(::onPlace)
+        }
+        guide?.let { g ->
+            val text = if (g.found) getString(R.string.scenery_here, getString((g.scenery ?: Scenery.CITY).label)) else getString(R.string.scenery_wait)
+            body.addView(label(22f, alpha = 0.55f).apply { this.text = text }, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
         }
         row(R.string.s_plate, listOf(Triple(plateText(prefs.getString("plate", null)), false) { askPlate { refresh() } }))
         choice(R.string.s_time, "part", listOf(null to getString(R.string.auto)) + DayPart.entries.map { it.name to getString(it.label) }, ::showWeather)
@@ -1161,6 +1173,28 @@ class MainActivity : Activity() {
         return if (nav.lastTurn == 0L) now else now + getString(R.string.nav_last, DateFormat.format("HH:mm", nav.lastTurn))
     }
 
+    /** The scenery to show now. Following the GPS starts with the one from last time. */
+    private fun scenery(): Scenery {
+        val key = prefs.getString("scenery", null)
+        if (key != BY_PLACE) {
+            guide = null
+            return Scenery.of(key)
+        }
+        val g = guide ?: SceneryGuide(PlaceMap(assets.open("places.bin").use { it.readBytes() })::at, prefs.getString("scenery_seen", null)?.let(Scenery::of))
+        guide = g
+        return g.scenery ?: Scenery.CITY
+    }
+
+    private fun onPlace(l: Location) {
+        place = l
+        weatherRepo.moved(l)
+        val g = guide ?: return
+        if (!g.moved(l.elapsedRealtimeNanos / 1_000_000, l.latitude, l.longitude)) return
+        val s = g.scenery ?: return
+        prefs.edit().putString("scenery_seen", s.key).apply()
+        scene.update { scenery = s }
+    }
+
     private fun weatherInfo(): String {
         val w = weather ?: return getString(R.string.weather_none)
         return getString(R.string.weather_seen, getString(w.sky.label), w.station, w.km, DateFormat.format("HH:mm", w.time))
@@ -1291,6 +1325,7 @@ class MainActivity : Activity() {
         const val PAGES = 3
         const val GAP = 22f
         const val DEMO_KMH = 60
+        const val BY_PLACE = "auto"   // the scenery that follows the GPS
         const val TYRE_LIMIT = 28   // psi
         const val TYRE_TAG_MS = 6_000L
 
