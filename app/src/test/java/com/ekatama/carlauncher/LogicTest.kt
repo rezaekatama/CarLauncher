@@ -708,6 +708,14 @@ class LogicTest {
     }
 
     @Test
+    fun `lights by the clock run past midnight`() {
+        val usual = LightHours()
+        assertEquals(listOf(false, true, true, true, false), listOf(1049, 1050, 0, 359, 360).map(usual::lit))
+        assertEquals(listOf(false, true, false), listOf(59, 60, 120).map(LightHours(60, 120)::lit))
+        assertEquals(false, LightHours(60, 60).lit(60))
+    }
+
+    @Test
     fun `finds what follows the lights of the car`() {
         val off = mapOf("system:screen_brightness" to "200", "prop:sys.ill.state" to "0", "night:mode" to "16", "global:count" to "5", "system:volume" to "7")
         val on = off + mapOf("system:screen_brightness" to "60", "prop:sys.ill.state" to "1", "night:mode" to "32", "global:count" to "6", "system:late" to "1")

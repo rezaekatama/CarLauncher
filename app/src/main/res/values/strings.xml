@@ -63,6 +63,11 @@
     <string name="still">Diam</string>
     <string name="s_lights">Lampu mobil</string>
     <string name="lights_car">Ikut lampu asli</string>
+    <string name="lights_clock">Ikut jam</string>
+    <string name="s_lights_hours">Jam lampu</string>
+    <string name="lights_from">Nyala %1$s</string>
+    <string name="lights_to">Mati %1$s</string>
+    <string name="lights_clock_info">Menurut jam head unit, apa pun latar dan cuacanya. Sekarang %1$s</string>
     <string name="lights_again">Kenali ulang</string>
     <string name="lights_auto_info">Menyala sendiri saat latar gelap atau hujan</string>
     <string name="lights_on_info">Selalu menyala</string>

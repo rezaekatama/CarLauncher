@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.AlertDialog
+import android.app.TimePickerDialog
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -46,6 +47,7 @@ import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -597,6 +599,7 @@ class MainActivity : Activity() {
         smallClock.text = hm
         date.text = SimpleDateFormat("EEE, d MMM yyyy", Locale("id", "ID")).format(now)
         showWeather()
+        showLights()
     }
 
     /** Picks the backdrop from clock + weather, unless the user pinned one in the settings. */
@@ -958,9 +961,21 @@ class MainActivity : Activity() {
             listOf(
                 Triple(getString(R.string.auto), lights == null) { setLights(null) },
                 Triple(getString(R.string.lights_car), lights == "car") { if (carLights.sign == null) learnLights(refresh) else setLights("car") },
+                Triple(getString(R.string.lights_clock), lights == "clock") { setLights("clock") },
                 Triple(getString(R.string.turned_on), lights == "on") { setLights("on") },
-            ) + if (carLights.sign != null) listOf(Triple(getString(R.string.lights_again), false) { learnLights(refresh) }) else emptyList(),
+            ) + if (lights == "car") listOf(Triple(getString(R.string.lights_again), false) { learnLights(refresh) }) else emptyList(),
         )
+        if (lights == "clock") {
+            val hours = lightHours()
+            fun at(name: Int, key: String, minute: Int) = Triple(getString(name, hm(minute)), false) {
+                TimePickerDialog(this, android.R.style.Theme_Material_Dialog_Alert, { _, h, m ->
+                    prefs.edit().putInt(key, h * 60 + m).apply()
+                    showLights()
+                    refresh()
+                }, minute / 60, minute % 60, true).show()
+            }
+            row(R.string.s_lights_hours, listOf(at(R.string.lights_from, "lights_from", hours.from), at(R.string.lights_to, "lights_to", hours.to)))
+        }
         val lit = label(22f, alpha = 0.55f)
         body.addView(lit, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
         lit.post(object : Runnable {
@@ -1289,16 +1304,24 @@ class MainActivity : Activity() {
     private fun showLights() {
         val on = when (prefs.getString("lights", null)) {
             "car" -> carLights.lit
+            "clock" -> lightsByClock()
             "on" -> true
             else -> null
         }
         scene.update { headlights = on }
     }
 
+    private fun lightHours() = LightHours().run { LightHours(prefs.getInt("lights_from", from), prefs.getInt("lights_to", to)) }
+
+    private fun lightsByClock() = Calendar.getInstance().run { lightHours().lit(get(Calendar.HOUR_OF_DAY) * 60 + get(Calendar.MINUTE)) }
+
+    private fun hm(minute: Int) = String.format(Locale.US, "%02d.%02d", minute / 60, minute % 60)
+
     private fun lightsInfo(): String {
         val sign = carLights.sign
         return when (prefs.getString("lights", null)) {
             "on" -> getString(R.string.lights_on_info)
+            "clock" -> getString(R.string.lights_clock_info, getString(if (lightsByClock()) R.string.lights_lit else R.string.lights_dark))
             "car" -> when {
                 sign == null || carLights.value == null -> getString(R.string.lights_lost)
                 else -> getString(R.string.lights_info, getString(if (carLights.lit == true) R.string.lights_lit else R.string.lights_dark), sign.key.substringAfter(':'), carLights.value)

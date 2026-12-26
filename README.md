@@ -97,9 +97,12 @@ dari [cedricp/USB-TPMS](https://github.com/cedricp/USB-TPMS), [SamSkjord/TPMS](h
 
 ### Lampu mobil
 
-**Pengaturan › Lampu mobil**: **Otomatis** (bawaan, menyala saat latar gelap atau hujan), **Ikut lampu asli**, atau **Nyala**.
+**Pengaturan › Lampu mobil**: **Otomatis** (bawaan, menyala saat latar gelap atau hujan), **Ikut lampu asli**,
+**Ikut jam**, atau **Nyala**.
 
-Head unit meredup saat lampu senja dinyalakan karena menerima tegangan di kabel ILL. Cara memberitahukannya ke aplikasi
+**Ikut jam** menyalakan lampu di antara dua jam yang bisa diubah (bawaan 17.30 sampai 06.00), apa pun latar dan cuacanya.
+
+**Ikut lampu asli**: head unit meredup saat lampu senja dinyalakan karena menerima tegangan di kabel ILL. Cara memberitahukannya ke aplikasi
 berbeda di tiap merek, jadi launcher ini mengenalinya sendiri: matikan lampu, nyalakan, lalu matikan lagi. Hal yang ikut
 berubah (pengaturan sistem, properti, mode malam, atau kecerahan layar) dipakai sebagai tanda dan dicek tiap detik selama
 launcher terlihat. Tidak perlu izin apa pun. Batasannya:

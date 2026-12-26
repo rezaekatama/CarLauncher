@@ -58,6 +58,11 @@ data class LightSign(val key: String, val off: String, val on: String) {
     }
 }
 
+/** The hours in which the lights are on, in minutes after midnight. May run past midnight; equal times mean never. */
+data class LightHours(val from: Int = 17 * 60 + 30, val to: Int = 6 * 60) {
+    fun lit(minute: Int) = if (from <= to) minute in from until to else minute >= from || minute < to
+}
+
 /**
  * Whether the lights of the real car are on. The head unit gets that over its illumination wire and dims the screen, but
  * every maker tells it to apps in another way, or not at all. So it is learnt once, by comparing [snapshot]s with the
