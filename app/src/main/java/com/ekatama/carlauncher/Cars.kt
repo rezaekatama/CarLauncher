@@ -3,6 +3,8 @@ package com.ekatama.carlauncher
 import android.graphics.Bitmap
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.concurrent.thread
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
@@ -41,45 +43,93 @@ class Colour(
             (byte(soft(l * c[1] + s * shine)) shl 8) or byte(soft(l * c[2] + s * shine))
     }
 
+    /** The same as [paint] of one pixel, but looked up: a picture has a million of them and the launcher waits for it when it starts. */
+    private inner class Table {
+        private val c = rgb!!
+        private val litBy = Array(3) { i -> IntArray(STEPS + 1) { (lit[it] * c[i] * FINE + 0.5f).toInt() } }
+        private val red = litBy[0]
+        private val green = litBy[1]
+        private val blue = litBy[2]
+        private val mirrored = IntArray((255 * 4708 shr 10) + 1) { (it * shine * FINE / WHOLE + 0.5f).toInt() }
+        private val out = IntArray(((RANGE * 2 + 1) * FINE).toInt() * 2) { byte(soft(it / FINE.toFloat())) }
+
+        fun paint(argb: Int): Int {
+            val r = argb shr 16 and 255
+            val b = argb and 255
+            var s = (b * 4708 - r * 612) shr 10    // of WHOLE = 1020: 4 steps for each of the picture
+            if (s < 0) s = 0
+            val lamp = (r * 4 - s) * 1024 + ((argb shr 8 and 255) * 4 - s) * 1486
+            var i = (((if (lamp > 0) lamp else 0) + s * 461) shr 10) * 823 + 2048 shr 12   // STEPS / (RANGE * WHOLE)
+            if (i > STEPS) i = STEPS
+            val m = mirrored[s]
+            return argb and (0xFF shl 24) or (out[red[i] + m] shl 16) or (out[green[i] + m] shl 8) or out[blue[i] + m]
+        }
+    }
+
     /** Paints [car] where [mask], a picture of half its size, is white. */
     fun paint(car: Bitmap, mask: Bitmap) {
         if (original) return
+        val table = Table()
+        val hands = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
+        val others = List(hands - 1) { n -> thread { paint(car, mask, table, car.height * n / hands, car.height * (n + 1) / hands) } }
+        paint(car, mask, table, car.height * (hands - 1) / hands, car.height)
+        others.forEach { it.join() }
+    }
+
+    private fun paint(car: Bitmap, mask: Bitmap, table: Table, from: Int, to: Int) {
         val w = car.width
         val mw = mask.width
         val row = IntArray(w)
         val upper = IntArray(mw)
         val lower = IntArray(mw)
-        for (y in 0 until car.height) {
+        // where each pixel is in the mask, and how far on the way to the next one
+        val left = IntArray(w) { max(((it + 0.5f) * mw / w - 0.5f).toInt(), 0) }
+        val on = IntArray(w) { (((it + 0.5f) * mw / w - 0.5f - left[it]).coerceIn(0f, 1f) * 256).toInt() }
+        for (y in from until to) {
             val my = (y + 0.5f) * mask.height / car.height - 0.5f
             val y0 = max(my.toInt(), 0)
-            val fy = (my - y0).coerceIn(0f, 1f)
+            val fy = ((my - y0).coerceIn(0f, 1f) * 256).toInt()
             mask.getPixels(upper, 0, mw, 0, y0, mw, 1)
             mask.getPixels(lower, 0, mw, 0, min(y0 + 1, mask.height - 1), mw, 1)
+            var first = 0
+            while (first < mw && (upper[first] or lower[first]) and 255 == 0) first++
+            if (first == mw) continue
+            var last = mw - 1
+            while ((upper[last] or lower[last]) and 255 == 0) last--
             car.getPixels(row, 0, w, 0, y, w, 1)
-            var changed = false
-            for (x in 0 until w) {
+            for (x in max((first - 1) * w / mw, 0) until min((last + 2) * w / mw, w)) {
                 val old = row[x]
                 if (old ushr 24 == 0) continue
-                val mx = (x + 0.5f) * mw / w - 0.5f
-                val x0 = max(mx.toInt(), 0)
-                val x1 = min(x0 + 1, mw - 1)
+                val x0 = left[x]
+                val x1 = if (x0 + 1 < mw) x0 + 1 else x0
                 val a = upper[x0] and 255
                 val b = upper[x1] and 255
                 val c = lower[x0] and 255
                 val d = lower[x1] and 255
                 if (a or b or c or d == 0) continue
-                val fx = (mx - x0).coerceIn(0f, 1f)
-                val top = a + (b - a) * fx
-                val m = (top + (c + (d - c) * fx - top) * fy) / 255f
-                row[x] = blend(old, paint(old), m)
-                changed = true
+                if (a and b and c and d == 255) {
+                    row[x] = table.paint(old)
+                } else {
+                    val fx = on[x]
+                    val top = a * 256 + (b - a) * fx
+                    row[x] = blend(old, table.paint(old), (top * 256 + (c * 256 + (d - c) * fx - top) * fy) / (255f * 65536f))
+                }
             }
-            if (changed) car.setPixels(row, 0, w, 0, y, w, 1)
+            car.setPixels(row, 0, w, 0, y, w, 1)
         }
+    }
+
+    /** For the test: how far the looked up colour of a pixel is from the exact one, in steps of 255. */
+    internal fun error(argb: Int): Int {
+        val a = paint(argb)
+        val b = Table().paint(argb)
+        return (0..16 step 8).maxOf { abs((a shr it and 255) - (b shr it and 255)) }
     }
 
     private companion object {
         const val STEPS = 512
+        const val FINE = 1024
+        const val WHOLE = 1020
         const val RANGE = 2.5f
         val ORANGE = floatArrayOf(0.86f, 0.34f, 0.08f)
 

@@ -783,6 +783,17 @@ class LogicTest {
     }
 
     @Test
+    fun theFastPaintIsTheSamePaint() {
+        for (car in Cars(JSONArray(File("src/main/assets/cars.json").readText())).all) for (c in car.colours.filter { !it.original }) {
+            var worst = 0
+            for (r in 0..255 step 15) for (g in 0..255 step 15) for (b in 0..255 step 15) {
+                worst = maxOf(worst, c.error(0xFF shl 24 or (r shl 16) or (g shl 8) or b))
+            }
+            assertTrue("${car.key} ${c.key}: $worst", worst <= 3)
+        }
+    }
+
+    @Test
     fun paintKeepsLightAndShadow() {
         val car = Cars(JSONArray(File("src/main/assets/cars.json").readText()))["ayla_2017"]
         fun luma(c: Int) = (c shr 16 and 255) * 0.3 + (c shr 8 and 255) * 0.59 + (c and 255) * 0.11
