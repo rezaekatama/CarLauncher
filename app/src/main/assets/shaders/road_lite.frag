@@ -30,6 +30,7 @@ void main() {
     // warm pools under passing street lights
     float q = mod(vMisc.x, 24.0) - 12.0;
     float pool = max(1.0 - q * q * 0.016 - (t - 7.0) * (t - 7.0) * 0.022, 0.0);
-    c += uLamp * uPool * pool * pool * (c * 1.2 + uTint * 0.40 + 0.035) * vec3(1.35, 0.89, 0.46);
+    pool = 0.30 + 0.70 * pool * pool;   // a lit street is never dark in between
+    c += uLamp * uPool * pool * (c * 1.2 + uTint * 0.40 + 0.035) * vec3(1.35, 0.89, 0.46);
     gl_FragColor = vec4(c, 1.0);
 }

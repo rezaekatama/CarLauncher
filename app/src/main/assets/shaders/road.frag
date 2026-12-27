@@ -47,9 +47,9 @@ void main() {
     c = mix(c, uTint * 0.98, clamp(paint, 0.0, 1.0) * (0.80 + 0.5 * (grain - 0.5)));
 
     // contact shadow
-    float sh = smoothstep(-1.15, -0.35, s) * smoothstep(3.45, 2.65, s)
-        * smoothstep(-0.38, 0.18, t) * smoothstep(1.95, 1.2, t);
-    c *= 1.0 - uShadow * sh;
+    float sh = smoothstep(-0.95, -0.25, s) * smoothstep(3.45, 2.65, s)
+        * smoothstep(-0.38, 0.18, t) * smoothstep(1.80, 1.1, t);
+    c *= 1.0 - uShadow * (1.0 - 0.45 * uLamp) * sh;   // fainter where lamps light the road
 
     // sky mirrored in the asphalt, strong when wet
     vec2 ruv = vec2(vScrX / z / 1827.0 - uPan, 0.93 - min(1.0 / z, 0.4) * 1.1);
@@ -61,10 +61,11 @@ void main() {
 
     // headlight pool ahead of the bumper, warm pools under passing street lights
     float a = max(-(s + 0.75), 0.0);
-    float cone = smoothstep(1.3 + a * 0.45, 0.2, abs(t - 0.75)) * smoothstep(0.0, 0.7, a) * exp(-a * 0.20);
+    // wide and soft: a sharp edge makes the asphalt behind it look like a black patch
+    float cone = smoothstep(3.0 + a * 0.75, 0.0, abs(t - 0.75)) * smoothstep(0.0, 0.7, a) * exp(-a * 0.20);
     float q = mod(vMisc.x, 24.0) - 12.0;
-    float pool = uPool * exp(-(q * q) * 0.030 - (t - 7.0) * (t - 7.0) * 0.045);
-    c += (c * 1.2 + uTint * 0.40 + 0.035) * (uLamp * cone * vec3(1.0, 0.95, 0.84) * 1.5 + pool * vec3(1.0, 0.66, 0.34) * 1.1) * (1.0 - 0.6 * sh);
+    float pool = uPool * (0.30 + 0.70 * exp(-(q * q) * 0.030 - (t - 7.0) * (t - 7.0) * 0.045));   // never dark in between
+    c += (c * 1.2 + uTint * 0.40 + 0.035) * (uLamp * cone * vec3(1.0, 0.95, 0.84) * 1.5 + pool * vec3(1.0, 0.66, 0.34) * 1.1) * (1.0 - 0.35 * sh);
 
     c += uFlash * 0.12;
     float hz = clamp(1.0 - exp(-z * (0.007 + 0.07 * uFog)), 0.0, 1.0);

@@ -32,9 +32,9 @@ void main() {
     o = over(o, vec3(0.0), 0.07 * smoothstep(0.55, 0.0, abs(abs(t - 0.75) - 0.72)));
     float aa = 0.006 + z * z * 0.0005;
     o = over(o, uTint * 0.98, 0.80 * clamp(line(t, -1.25, 0.07, aa) + line(t, 8.55, 0.07, aa), 0.0, 1.0));
-    float sh = smoothstep(-1.15, -0.35, s) * smoothstep(3.45, 2.65, s)
-        * smoothstep(-0.38, 0.18, t) * smoothstep(1.95, 1.2, t);
-    o = over(o, vec3(0.0), uShadow * sh);
+    float sh = smoothstep(-0.95, -0.25, s) * smoothstep(3.45, 2.65, s)
+        * smoothstep(-0.38, 0.18, t) * smoothstep(1.80, 1.1, t);
+    o = over(o, vec3(0.0), uShadow * (1.0 - 0.45 * uLamp) * sh);   // fainter where lamps light the road
 
     vec2 ruv = vec2(vScrX / z / 1827.0 - uPan, 0.93 - min(1.0 / z, 0.4) * 1.1);
     vec3 sky = mix(texture2D(uSkyA, ruv, 6.0).rgb, texture2D(uSkyB, ruv, 6.0).rgb, uMix);
@@ -42,8 +42,9 @@ void main() {
     o = over(o, sky, (graze * 0.30 + uWet * (0.28 + 0.12 * graze)) * (1.0 - 0.75 * sh));
 
     float a = max(-(s + 0.75), 0.0);
-    float cone = smoothstep(1.3 + a * 0.45, 0.2, abs(t - 0.75)) * smoothstep(0.0, 0.7, a) * exp(-a * 0.20);
-    o.rgb += uLamp * (uTint * 0.61 + 0.035) * cone * vec3(1.5, 1.42, 1.26) * (1.0 - 0.6 * sh);
+    // wide and soft: a sharp edge makes the asphalt behind it look like a black patch
+    float cone = smoothstep(3.0 + a * 0.75, 0.0, abs(t - 0.75)) * smoothstep(0.0, 0.7, a) * exp(-a * 0.20);
+    o.rgb += uLamp * (uTint * 0.61 + 0.035) * cone * vec3(1.5, 1.42, 1.26) * (1.0 - 0.35 * sh);
 
     o = over(o, uHaze, clamp(1.0 - exp(-z * (0.007 + 0.07 * uFog)), 0.0, 1.0));
     gl_FragColor = o;
