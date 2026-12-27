@@ -105,6 +105,7 @@ class Car(json: JSONObject) {
     val picture = "car_$key.webp"
     val mask = "paint_$key.png"
     val gloss: String = json.getString("gloss")
+    val rim: String = json.getString("rim")
 
     /** The corners of its number plate, from the top left around. */
     val plate = json.getJSONArray("plate").floats()

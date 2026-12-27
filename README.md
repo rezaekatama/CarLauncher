@@ -9,7 +9,7 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 - **29 kota punya suasana sendiri**: Jakarta padat dan gemerlap dengan Monas dan GBK, Bandung lebih lapang dengan Gedung
   Sate dan Tangkuban Perahu. Lihat [Suasana kota](#suasana-kota).
 - **Pemandangan bisa mengikuti lokasi GPS** (Pengaturan › Pemandangan › Otomatis). Lihat [Pemandangan otomatis](#pemandangan-otomatis).
-- **Mobil dan warnanya bisa diganti**: Ayla 1.2 R Deluxe 2017 atau Agya 1.2 TRD S 2017, dalam warna yang memang dijual.
+- **Mobil dan warnanya bisa diganti**: Ayla 1.2 R Deluxe 2017, Ayla 1.2 R 2020, Agya 1.2 TRD S 2017, atau Agya 1.2 TRD S 2020, dalam warna yang memang dijual.
 - **Nomor plat bisa diganti**, papan putih dengan huruf hitam.
 - **Langit mengikuti cuaca** di sekitar mobil, dari pengamatan bandara terdekat: cerah, berawan, mendung, kabut, hujan, badai.
 - **Roda berputar dan jalan bergerak** sesuai kecepatan GPS, dan berhenti saat mobil berhenti.
@@ -268,24 +268,28 @@ Setelah angkanya diubah, jalankan `tools/cities/make.sh <folder kerja>` untuk me
 | Mobil | Warna |
 |---|---|
 | Ayla 1.2 R Deluxe 2017 | Orange Metallic, Icy White, Classic Silver Metallic, Dark Grey Metallic, Ultra Black, Red Solid |
+| Ayla 1.2 R 2020 (facelift Maret 2020) | Orange Metallic, Yellow Metallic, Glittering Silver Metallic, Icy White, Dark Grey Metallic, Ultra Black, Red Solid |
 | Agya 1.2 TRD S 2017 | Yellow, White, Silver Metallic, Grey Metallic, Black, Red |
+| Agya 1.2 TRD S 2020 (facelift Maret 2020) | Yellow, Orange Metallic, White, Silver Metallic, Grey Metallic, Black, Red |
 
 Warna diingat untuk tiap mobil. Mobil dicat sekali saat dimuat, jadi warna lain tidak menambah kerja GPU.
 Warna Ayla dari [Mobil123](https://www.mobil123.com/berita/ini-daftar-harga-varian-new-daihatsu-ayla/45006); warna Agya dari
 [Auto2000](https://auto2000.co.id/berita-dan-tips/perbedaan-dasar-lima-tipe-toyota-agya) dan foto peluncurannya di
 [Otodriver](https://otodriver.com/berita/2017/toyota-agya-facelift-resmi-dijual-harga-rp-127-151-jutaan-toybaijbaan), karena brosur resmi 2017 tidak ditemukan.
+Warna 2020 dari Kumparan: [Ayla](https://kumparan.com/kumparanoto/new-ayla-facelift-2020-resmi-meluncur-simak-ini-detailnya-1t3TRfEl4Fs) dan
+[Agya](https://kumparan.com/kumparanoto/12-ubahan-toyota-agya-facelift-2020-1t3o5eJAkrB). Keduanya tidak merinci warna per tipe, dan Agya hanya disebut warnanya tanpa nama resmi.
 
 Menambah mobil lain (jenis atau tahun lain) tidak perlu mengubah kode Kotlin selama sudut pandang dan letak rodanya sama:
 
-1. Buat gambarnya 2048x1024 dan topeng catnya: `tools/cars/paint.py` untuk yang berangkat dari foto, `tools/cars/agya.py` contoh untuk memasang muka dari foto mobil lain yang badannya sama.
-   Hasilnya `car_<kunci>.webp`, `paint_<kunci>.png` (putih = cat), dan bila mukanya beda `gloss_<kunci>.png` (bagian yang memantul).
-2. Tambahkan satu entri di `app/src/main/assets/cars.json`: nama, sudut pelat, letak lampu, dan warnanya. Warna tanpa `rgb` adalah warna asli gambarnya.
+1. Buat gambarnya 2048x1024 dan topeng catnya: `tools/cars/paint.py` untuk yang berangkat dari foto, `tools/cars/nose.py` untuk memasang muka dari foto mobil lain yang badannya sama (titik-titiknya di `CARS`).
+   Hasilnya `car_<kunci>.webp`, `paint_<kunci>.png` (putih = cat), dan bila beda `gloss_<kunci>.png` (bagian yang memantul) dan `rim_<kunci>.png` (pelek).
+2. Tambahkan satu entri di `app/src/main/assets/cars.json`: nama, pelek, sudut pelat, letak lampu, dan warnanya. Warna tanpa `rgb` adalah warna asli gambarnya.
 
-Perintah untuk membuat ulang dua mobil yang ada:
+Perintah untuk membuat ulang mobil yang ada:
 
 ```
 python3 tools/cars/paint.py tools/cars app/src/main/assets/tex
-python3 tools/cars/agya.py tools/cars app/src/main/assets/tex <folder kerja>
+python3 tools/cars/nose.py tools/cars app/src/main/assets/tex <folder kerja>
 ```
 
 ## Bangun sendiri
@@ -313,8 +317,10 @@ mengunduh sampul album bila pemutar memberikannya sebagai tautan. **Kembali otom
 
 - Foto dasar mobil: [Moladin](https://moladin.com/news/daihatsu-ayla-r-2017-bekas/). Latar, pelat, dan roda depannya
   disunting; pelek dan dinding ban depan dibuat dari foto roda asli kiriman pemilik mobil. **Hak cipta foto milik pemiliknya: untuk pemakaian pribadi, jangan disebarkan tanpa izin.**
-- Muka dan emblem Agya: foto [Agya 1.2 G TRD S 2018](https://commons.wikimedia.org/wiki/File:2018_Toyota_Agya_1.2_G_TRD_S_B101RA_%2820200522%29.jpg) dan [Agya 1.2 G 2017](https://commons.wikimedia.org/wiki/File:2017_Toyota_Agya_1.2_G_B101RA_%2820190515%29.jpg)
-  oleh オーバードライブ83, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); dicerminkan, disesuaikan sudutnya, dan dicat ulang (`tools/cars/agya.py`). Nama dan lambang mobil milik pemiliknya masing-masing.
+- Muka dan emblem Agya 2017: foto [Agya 1.2 G TRD S 2018](https://commons.wikimedia.org/wiki/File:2018_Toyota_Agya_1.2_G_TRD_S_B101RA_%2820200522%29.jpg) dan [Agya 1.2 G 2017](https://commons.wikimedia.org/wiki/File:2017_Toyota_Agya_1.2_G_B101RA_%2820190515%29.jpg)
+  oleh オーバードライブ83, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); dicerminkan, disesuaikan sudutnya, dan dicat ulang (`tools/cars/nose.py`).
+- Muka dan pelek mobil 2020: foto [Agya 1.2 TRD S 2020](https://commons.wikimedia.org/wiki/File:2020_Toyota_Agya_1.2_TRD_S_(front).jpg) oleh Alex Neman dan
+  [Ayla 1.2 R 2021](https://commons.wikimedia.org/wiki/File:2021_Daihatsu_Ayla_1.2_R_(Indonesia)_front_view.jpg) oleh Andra Febrian, keduanya [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); diubah dengan cara yang sama. Nama dan lambang mobil milik pemiliknya masing-masing.
 - Langit, aspal, dan pemandangan: [Poly Haven](https://polyhaven.com) (CC0). Pemandangan dibuat dari panorama Champagne
   Castle 1, Steinbach Field, Whipple Creek Regional Park 04, Immenstädter Horn, Radkow Lake, dan Dalkey View.
 - Gunung di pemandangan hutan: Tangkuban Perahu dilihat dari Lembang, dihitung dari data ketinggian

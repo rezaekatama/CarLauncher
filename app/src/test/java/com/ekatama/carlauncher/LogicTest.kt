@@ -776,7 +776,7 @@ class LogicTest {
         assertEquals("orange", cars[null].colour(null).key)
         assertEquals("orange", cars[null].colour("yellow").key)   // the Agya came in yellow, the Ayla did not
         for (car in cars.all) {
-            for (f in listOf(car.picture, car.mask, car.gloss)) assertTrue(f, File("src/main/assets/tex/$f").exists())
+            for (f in listOf(car.picture, car.mask, car.gloss, car.rim)) assertTrue(f, File("src/main/assets/tex/$f").exists())
             assertEquals(car.key, car.colours.size, car.colours.map { it.key }.toSet().size)
         }
         assertEquals(cars.all.size, cars.all.map { it.key }.toSet().size)

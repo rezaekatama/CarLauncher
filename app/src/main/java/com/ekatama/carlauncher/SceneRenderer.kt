@@ -162,7 +162,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
     private var loadingLand: Scenery? = null
     private var wantedDress: Dress? = null
     private lateinit var shownDress: Dress
-    private class CarPictures(val dress: Dress, val car: Bitmap, val gloss: Bitmap)
+    private class CarPictures(val dress: Dress, val car: Bitmap, val gloss: Bitmap, val rim: Bitmap)
     @Volatile private var pendingCar: CarPictures? = null
     private var loadingCar = false
 
@@ -303,7 +303,6 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
             wantedDress = it
             showCar(carIn(it))
         }
-        tRim = upload(bitmap("rim.png"), GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
         tRain = upload(bitmap("rain.png"), GL_REPEAT, GL_REPEAT)
 
         // the GL context is new: every texture and framebuffer name from before is gone
@@ -604,7 +603,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         pendingCar?.let {
             pendingCar = null
             loadingCar = false
-            glDeleteTextures(2, intArrayOf(tCar, tGloss), 0)
+            glDeleteTextures(3, intArrayOf(tCar, tGloss, tRim), 0)
             showCar(it)
             stale = true
         }
@@ -1241,13 +1240,14 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
             mask.recycle()
         }
         Plate.draw(context, car, d.car.plate, d.plate)
-        return CarPictures(d, car, bitmap(d.car.gloss))
+        return CarPictures(d, car, bitmap(d.car.gloss), bitmap(d.car.rim))
     }
 
     private fun showCar(pictures: CarPictures) {
         shownDress = pictures.dress
         tCar = upload(pictures.car, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
         tGloss = upload(pictures.gloss, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE, mip = false)
+        tRim = upload(pictures.rim, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
     }
 
     private fun makeSky(key: String, bmp: Bitmap) =
