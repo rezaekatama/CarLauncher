@@ -60,7 +60,7 @@ AYLA_2020 = dict(
     hide=[],
     plate=[(226, 699), (463, 719), (461, 820), (229, 799)],
     away=[(196, 608), (252, 616), (253, 661), (199, 654)],   # the slots, on the wrong side in the mirrored photo
-    slots=([(601, 697), (610, 698), (588, 739), (578, 738)], 16.2,   # the first of five and the next, in a photo of one that faces our way
+    slots=([(607, 697), (616, 698), (581, 739), (571, 738)], 16.2,   # the first of five and the next, in a photo of one that faces our way
            [(447, 656), (728, 682), (285, 745), (582, 765)], [(356, 597), (584, 620), (226, 699), (463, 719)]),
     emblem=(None, (356, 597, 34.5, 30, .084)),
     rim=dict(corner=(940, 710), centre=(1044, 867.4), half=(75.6, 130.8), lean=8.2, hub=(-.012, .005), best=90, contrast=1.7),
