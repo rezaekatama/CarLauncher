@@ -8,7 +8,7 @@
   {"key": "grey", "name": "Dark Grey Metallic", "rgb": [0.25, 0.265, 0.28], "curve": 1.1, "shine": 0.75},
   {"key": "black", "name": "Ultra Black", "rgb": [0.035, 0.036, 0.04], "curve": 1, "shine": 0.8},
   {"key": "red", "name": "Red Solid", "rgb": [0.72, 0.035, 0.045], "curve": 0.9, "shine": 0.8}]},
-{"key": "ayla_2020", "name": "Ayla 1.2 R 2020", "gloss": "gloss_ayla_2020.png", "rim": "rim_ayla_2020.png", "plate": [217, 665, 463, 694, 473, 802, 231, 775],
+{"key": "ayla_2020", "name": "Ayla 1.2 R 2020", "gloss": "gloss_ayla_2020.png", "rim": "rim_ayla_2020.png", "plate": [204, 673, 450, 698, 449, 814, 206, 788],
  "headlights": [[810, 497, 150, 1], [145, 490, 95, 0.8]], "daylights": [],
  "colours": [
   {"key": "orange", "name": "Orange Metallic"},
@@ -18,7 +18,7 @@
   {"key": "grey", "name": "Dark Grey Metallic", "rgb": [0.25, 0.265, 0.28], "curve": 1.1, "shine": 0.75},
   {"key": "black", "name": "Ultra Black", "rgb": [0.035, 0.036, 0.04], "curve": 1, "shine": 0.8},
   {"key": "red", "name": "Red Solid", "rgb": [0.72, 0.035, 0.045], "curve": 0.9, "shine": 0.8}]},
-{"key": "agya_2017", "name": "Agya 1.2 TRD S 2017", "gloss": "gloss_agya_2017.png", "rim": "rim.png", "plate": [200, 679, 440, 702, 433, 816, 199, 780],
+{"key": "agya_2017", "name": "Agya 1.2 TRD S 2017", "gloss": "gloss_agya_2017.png", "rim": "rim.png", "plate": [204, 693, 439, 723, 438, 822, 203, 786],
  "headlights": [[810, 497, 150, 1], [145, 490, 95, 0.8]], "daylights": [],
  "colours": [
   {"key": "yellow", "name": "Yellow", "rgb": [0.95, 0.74, 0.03], "curve": 0.75, "shine": 0.7, "mirror": 0.7},
@@ -27,7 +27,7 @@
   {"key": "grey", "name": "Grey Metallic", "rgb": [0.25, 0.265, 0.28], "curve": 1.1, "shine": 0.75},
   {"key": "black", "name": "Black", "rgb": [0.035, 0.036, 0.04], "curve": 1, "shine": 0.8},
   {"key": "red", "name": "Red", "rgb": [0.72, 0.035, 0.045], "curve": 0.9, "shine": 0.8}]},
-{"key": "agya_2020", "name": "Agya 1.2 TRD S 2020", "gloss": "gloss_agya_2020.png", "rim": "rim_agya_2020.png", "plate": [207, 679, 440, 691, 434, 804, 211, 793],
+{"key": "agya_2020", "name": "Agya 1.2 G 2020", "gloss": "gloss_agya_2020.png", "rim": "rim_agya_2020.png", "plate": [201, 694, 443, 717, 443, 824, 200, 797],
  "headlights": [[810, 497, 150, 1], [145, 490, 95, 0.8]], "daylights": [],
  "colours": [
   {"key": "yellow", "name": "Yellow", "rgb": [0.95, 0.74, 0.03], "curve": 0.75, "shine": 0.7, "mirror": 0.7},

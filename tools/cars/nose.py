@@ -1,14 +1,16 @@
 """Puts the noses of other cars on our picture of the Daihatsu Ayla 1.2 R Deluxe of 2017.
 
 Body, glass and tyres of the Ayla and its twin, the Toyota Agya, are the same from 2017 to 2022. A nose comes from a photo
-of a real car, mirrored where it looked the other way, bent to our camera by the points all these cars share, and cut where
-the real panels end. Its paint becomes the orange of our picture, so that the launcher can give it any colour.
+of a real car, mirrored where it looked the other way, turned to our camera as a whole by the points all these cars share, and cut
+where the real panels end. Nothing in the nose is bent, or grille and badge come out crooked: our bonnet and wing give way
+to it. That needs a photo taken from nearly the same side, height and distance as our picture. Its paint becomes the orange of our picture, so that the launcher can give it any colour.
 """
 import subprocess
 import sys
 import cv2
 import numpy as np
 from scipy.interpolate import RBFInterpolator
+from scipy.optimize import least_squares
 from scipy.sparse import lil_matrix
 from scipy.sparse.linalg import spsolve
 import paint
@@ -16,36 +18,37 @@ import paint
 # places are in the whole photo; the picture here is a piece of it that begins at [corner].
 # match: (photo) -> (our picture): lamps, bonnet, the seams at the front wheel and the ends of the lip
 AGYA_2017 = dict(
-    corner=(60, 500), white=True, sticker=True, moulding=True,
-    match=[((998, 625), (1053, 398)), ((950, 610), (992, 381)), ((940, 752), (985, 506)), ((752, 822), (766, 574)), ((665, 775), (656, 535)), ((702, 712), (702, 478)), ((252, 640), (192, 452)), ((437, 684), (390, 467)), ((330, 672), (290, 465)), ((560, 706), (545, 481)), ((207, 720), (138, 541)), ((1033, 852), (1108, 606)), ((1000, 936), (1050, 751)), ((104, 922), (70, 765)), ((988, 1075), (1044, 862)), ((437, 1048), (370, 832)), ((250, 1003), (180, 803)), ((640, 1092), (610, 868)), ((858, 1128), (872, 893))],
-    far_lamp=[(252, 540), (246, 600), (256, 640), (249, 690), (241, 702), (207, 722), (192, 700), (183, 660), (185, 610), (210, 560)],
-    lamp=[(664, 775), (702, 711), (745, 694), (800, 669), (870, 639), (950, 607), (985, 611), (1001, 627), (975, 690), (941, 753), (850, 792), (752, 824), (720, 807)],
-    nose=[(256, 636), (300, 654), (350, 670), (400, 684), (420, 684), (437, 682), (460, 685), (480, 694), (560, 705), (620, 709), (702, 711), (745, 694), (800, 669), (870, 639), (950, 607), (985, 611), (1001, 627), (975, 690), (941, 753), (980, 780), (1010, 815), (1035, 852), (1020, 890), (1002, 935), (996, 1000), (989, 1075), (930, 1106), (860, 1127), (780, 1124), (700, 1115), (610, 1082), (520, 1064), (437, 1046), (340, 1023), (250, 1001), (170, 970), (104, 921), (110, 890), (128, 850), (138, 815), (147, 780), (153, 745), (155, 700), (165, 670), (183, 660), (185, 610), (210, 560), (252, 540), (246, 600), (256, 640)],
-    other=[[(252, 640), (300, 662), (350, 678), (400, 690), (437, 684), (480, 698), (560, 712), (702, 716), (694, 726), (674, 748), (600, 749), (540, 751), (512, 756), (490, 770), (470, 780), (440, 781), (410, 771), (394, 754), (384, 737), (368, 724), (330, 708), (280, 683), (248, 670)]],
-    hide=[[(398, 1002), (430, 1006), (430, 1022), (398, 1017)], [(374, 930), (456, 948), (456, 970), (374, 953)]],
-    paint=[[(134, 868), (160, 902), (188, 914), (250, 949), (330, 979), (430, 1009), (500, 1027), (600, 1049), (700, 1057), (800, 1051), (856, 1041), (888, 1018), (914, 982), (1000, 945), (1000, 1080), (858, 1140), (600, 1100), (250, 1020), (90, 940), (100, 900)], [(140, 700), (180, 690), (207, 730), (246, 709), (252, 694), (300, 712), (345, 727), (250, 720), (220, 748), (200, 798), (189, 846), (172, 806), (161, 768), (140, 760)]],
-    lip=[(134, 868), (160, 902), (188, 914), (250, 949), (330, 979), (430, 1009), (500, 1027), (600, 1049), (700, 1057), (800, 1051), (856, 1041), (888, 1018), (914, 982), (1000, 945), (1000, 1080), (858, 1140), (600, 1100), (250, 1020), (90, 940), (100, 900)],
-    plate=[(296, 828), (538, 878), (534, 972), (297, 918)],
-    emblem=((75, 60, 47, 35), (432, 732, 35, 30)),   # centre and radii: in its own picture, in the photo
+    corner=(0, 420), white=True, sticker=True, moulding=True,
+    match=[((1005, 490), (1051, 395)), ((950, 480), (985, 383)), ((947, 632), (985, 508)), ((733, 722), (766, 574)), ((639, 672), (656, 535)), ((689, 607), (702, 478)), ((185, 580), (195, 456)), ((394, 603), (390, 467)), ((128, 675), (138, 538)), ((195, 455), (212, 366)), ((175, 520), (190, 415)), ((1062, 743), (1109, 607)), ((1019, 1002), (1046, 880)), ((21, 924), (18, 775))],
+    far_lamp=[(194, 456), (161, 477), (133, 505), (111, 538), (103, 580), (106, 608), (114, 647), (128, 676), (147, 666), (166, 649), (172, 619), (181, 580), (177, 541), (177, 513), (186, 480)],
+    lamp=[(639, 673), (658, 638), (689, 607), (733, 576), (800, 541), (867, 509), (922, 486), (954, 479), (989, 481), (1003, 487), (1006, 502), (983, 563), (947, 631), (911, 649), (833, 683), (778, 708), (747, 721), (731, 722), (686, 702)],
+    nose=[(183, 578), (233, 591), (294, 604), (350, 609), (367, 606), (394, 602), (417, 606), (433, 615), (500, 614), (600, 611), (689, 604), (733, 576), (800, 541), (867, 509), (922, 486), (954, 479), (989, 481), (1003, 487), (1006, 502), (983, 563), (947, 631), (985, 657), (1025, 697), (1062, 743), (1047, 774), (1036, 802), (1028, 840), (1022, 902), (1019, 952), (1019, 1002), (986, 1036), (889, 1062), (800, 1061), (706, 1059), (622, 1046), (500, 1033), (356, 1016), (300, 1008), (222, 994), (150, 983), (94, 977), (44, 958), (25, 936), (21, 919), (33, 863), (53, 819), (67, 794), (75, 763), (72, 697), (71, 652), (92, 619), (106, 602), (103, 580), (111, 538), (133, 505), (161, 477), (194, 456), (186, 480), (177, 513), (177, 541), (181, 580)],
+    other=[[(178, 578), (233, 591), (294, 604), (350, 609), (394, 602), (428, 616), (500, 616), (689, 606), (658, 638), (656, 647), (533, 653), (467, 657), (444, 669), (422, 691), (400, 701), (367, 699), (339, 691), (322, 669), (308, 652), (256, 638), (177, 607)]],
+    hide=[[(351, 966), (386, 969), (386, 981), (351, 979)]],
+    paint=[[(69, 791), (58, 841), (64, 869), (94, 902), (150, 924), (239, 936), (356, 955), (500, 972), (600, 980), (678, 982), (750, 977), (833, 961), (883, 938), (917, 883), (1028, 841), (1022, 902), (1019, 1002), (986, 1036), (889, 1062), (706, 1059), (500, 1033), (300, 1008), (150, 983), (44, 958), (21, 919), (33, 863)], [(71, 652), (92, 619), (106, 602), (114, 647), (128, 676), (147, 666), (169, 644), (177, 613), (250, 644), (311, 663), (311, 674), (183, 669), (161, 677), (139, 719), (125, 763), (118, 830), (106, 827), (89, 786), (75, 758), (72, 697)]],
+    lip=[(69, 791), (58, 841), (64, 869), (94, 902), (150, 924), (239, 936), (356, 955), (500, 972), (600, 980), (678, 982), (750, 977), (833, 961), (883, 938), (917, 883), (1028, 841), (1022, 902), (1019, 1002), (986, 1036), (889, 1062), (706, 1059), (500, 1033), (300, 1008), (150, 983), (44, 958), (21, 919), (33, 863)],
+    plate=[(232, 783), (496, 811), (499, 912), (236, 880)],
+    emblem=((75, 60, 47, 35), (375, 652, 37, 33)),   # centre and radii: in its own picture, in the photo
 )
 
 AGYA_2020 = dict(
     corner=(0, 420), red=True, moulding=True,
-    match=[((206, 449), (212, 366)), ((169, 532), (191, 428)), ((109, 591), (115, 475)), ((135, 508), (146, 404)), ((1040, 558), (1053, 398)), ((994, 545), (992, 381)), ((953, 729), (985, 506)), ((679, 842), (766, 574)), ((566, 778), (656, 535)), ((626, 689), (702, 478)), ((154, 588), (192, 452)), ((300, 646), (390, 467)), ((227, 635), (290, 465)), ((463, 685), (545, 481)), ((121, 666), (138, 541)), ((1095, 868), (1108, 606)), ((1029, 1029), (1050, 751)), ((24, 932), (70, 765)), ((1013, 1211), (1044, 862)), ((299, 1114), (355, 832)), ((821, 1285), (872, 893))],
-    far_lamp=[(206, 446), (159, 476), (124, 526), (109, 585), (110, 620), (121, 667), (132, 655), (154, 614), (152, 588), (165, 549), (179, 502), (206, 464)],
-    lamp=[(566, 778), (626, 689), (694, 652), (782, 620), (882, 586), (965, 551), (994, 544), (1026, 545), (1040, 560), (1012, 638), (953, 730), (824, 788), (679, 842), (635, 826)],
-    nose=[(154, 586), (176, 604), (203, 623), (247, 638), (276, 648), (300, 646), (324, 649), (347, 662), (382, 672), (447, 680), (529, 688), (626, 689), (694, 652), (782, 620), (882, 586), (965, 551), (994, 544), (1026, 545), (1040, 560), (1012, 638), (953, 730), (976, 761), (1024, 802), (1059, 832), (1095, 868), (1076, 908), (1053, 955), (1032, 1026), (1021, 1096), (1016, 1155), (1013, 1210), (941, 1242), (821, 1283), (765, 1285), (724, 1279), (647, 1269), (588, 1249), (547, 1215), (500, 1195), (412, 1159), (324, 1119), (235, 1074), (147, 1028), (94, 1002), (62, 992), (35, 962), (22, 938), (28, 920), (53, 891), (69, 855), (79, 802), (69, 749), (59, 679), (56, 661), (63, 641), (76, 620), (108, 604), (109, 585), (124, 526), (159, 476), (206, 446), (206, 464), (179, 502), (165, 549)],
-    other=[],
-    hide=[[(281, 1055), (316, 1066), (316, 1078), (281, 1068)]],
-    blank=[(205, 831), (386, 895), (386, 1019), (208, 948)],
-    plate=[(203, 828), (389, 894), (389, 1021), (206, 949)],
-    emblem=(None, (291, 706, 44, 45)),
+    match=[((1062, 490), (1051, 395)), ((1003, 475), (985, 383)), ((1000, 633), (985, 508)), ((762, 729), (766, 574)), ((663, 683), (656, 535)), ((715, 605), (702, 478)), ((211, 590), (195, 456)), ((389, 602), (390, 467)), ((160, 688), (138, 538)), ((230, 489), (212, 366)), ((212, 550), (190, 415)), ((1125, 755), (1109, 607)), ((1051, 1053), (1044, 862))],
+    far_lamp=[(230, 489), (200, 503), (175, 522), (152, 548), (140, 580), (138, 605), (146, 650), (154, 680), (160, 688), (178, 672), (196, 648), (196, 632), (200, 612), (208, 592), (212, 560), (213, 535), (219, 510)],
+    lamp=[(663, 683), (679, 652), (715, 605), (768, 572), (840, 537), (907, 507), (973, 480), (1007, 473), (1040, 476), (1058, 483), (1062, 494), (1037, 552), (1000, 633), (973, 630), (907, 669), (818, 708), (762, 729), (726, 716)],
+    nose=[(211, 589), (223, 599), (262, 607), (307, 612), (340, 615), (368, 609), (396, 605), (423, 609), (440, 620), (484, 623), (568, 621), (651, 615), (715, 608), (768, 572), (840, 537), (907, 507), (973, 480), (1007, 473), (1040, 476), (1058, 483), (1062, 494), (1037, 552), (1000, 633), (1040, 658), (1080, 695), (1110, 730), (1125, 755), (1110, 785), (1100, 815), (1090, 850), (1080, 890), (1072, 930), (1066, 975), (1062, 1015), (1058, 1049), (1046, 1055), (984, 1068), (907, 1081), (818, 1084), (715, 1091), (596, 1094), (501, 1081), (401, 1063), (301, 1039), (240, 1023), (201, 1001), (159, 973), (134, 973), (101, 958), (73, 941), (63, 927), (79, 902), (102, 869), (98, 836), (93, 802), (86, 758), (82, 688), (83, 664), (112, 641), (136, 626), (138, 605), (140, 580), (152, 548), (175, 522), (200, 503), (230, 489), (219, 510), (213, 535), (212, 560), (208, 592)],
+    other=[[(207, 601), (307, 616), (368, 610), (396, 607), (429, 613), (484, 624), (715, 610), (679, 652), (596, 651), (484, 653), (454, 661), (429, 691), (396, 699), (362, 694), (343, 680), (334, 641), (223, 628), (201, 629)]],
+    hide=[[(513, 961), (590, 961), (590, 984), (513, 982)], [(779, 998), (800, 998), (800, 1017), (779, 1017)]],
+    paint=[[(201, 630), (223, 629), (334, 641), (343, 691), (296, 694), (207, 687), (173, 719), (154, 719), (156, 708), (83, 690), (84, 664), (112, 641), (136, 626), (139, 630), (148, 663), (157, 684), (193, 655)], [(158, 705), (173, 720), (150, 783), (136, 841), (128, 899), (133, 924), (151, 952), (148, 971), (101, 958), (73, 941), (63, 927), (79, 902), (102, 872), (109, 863), (123, 797), (143, 736)], [(154, 901), (173, 924), (207, 941), (262, 952), (373, 970), (512, 991), (601, 1005), (651, 1005), (729, 988), (748, 987), (718, 1013), (640, 1041), (634, 1061), (540, 1049), (401, 1027), (318, 1013), (223, 988), (187, 966), (168, 936)]],
+    blank=[(262, 805), (512, 824), (512, 927), (262, 899)],
+    plate=[(253, 798), (515, 819), (517, 931), (256, 904)],
+    emblem=((61, 69, 36, 40), (385, 659, 39, 36)),
     rim=dict(corner=(1070, 860), centre=(1186.5, 1045), half=(91.75, 161.25), lean=33, hub=(-.027, -.008), best=120),
 )
 
 AYLA_2020 = dict(
-    corner=(40, 420), silver=True, smooth=150,
-    match=[((189, 587), (187, 504)), ((356, 596), (386, 513)), ((585, 609), (655, 531)), ((202, 453), (212, 366)), ((197, 500), (191, 428)), ((136, 530), (115, 475)), ((162, 473), (146, 404)), ((922, 471), (1053, 398)), ((883, 454), (992, 381)), ((859, 585), (985, 506)), ((670, 656), (766, 574)), ((585, 620), (656, 535)), ((626, 559), (702, 478)), ((201, 541), (192, 452)), ((374, 559), (390, 467)), ((151, 620), (138, 541)), ((963, 691), (1108, 606)), ((895, 926), (1046, 842)), ((75, 833), (76, 748))],
+    corner=(40, 420), silver=True,
+    match=[((922, 470), (1051, 395)), ((880, 452), (985, 383)), ((858, 585), (985, 508)), ((675, 655), (766, 574)), ((584, 620), (656, 535)), ((625, 560), (702, 478)), ((200, 540), (195, 456)), ((366, 556), (390, 467)), ((155, 622), (138, 538)), ((202, 452), (212, 366)), ((963, 690), (1109, 607)), ((895, 923), (1044, 862)), ((75, 830), (50, 752))],
     far_lamp=[(197, 452), (164, 471), (143, 511), (134, 541), (137, 565), (151, 620), (170, 608), (182, 592), (189, 576), (197, 538), (198, 500), (208, 462)],
     lamp=[(584, 620), (602, 592), (626, 559), (689, 527), (770, 492), (840, 464), (883, 453), (913, 457), (923, 471), (899, 527), (859, 586), (797, 608), (670, 657), (629, 644)],
     nose=[(201, 540), (229, 550), (283, 560), (326, 565), (351, 559), (374, 558), (394, 562), (413, 568), (462, 568), (526, 565), (581, 561), (626, 558), (689, 527), (770, 492), (840, 464), (883, 453), (913, 457), (923, 471), (899, 527), (859, 586), (899, 619), (932, 652), (963, 691), (954, 711), (935, 749), (918, 798), (908, 852), (901, 900), (895, 926), (797, 937), (705, 940), (591, 937), (572, 926), (554, 921), (418, 912), (299, 904), (218, 894), (162, 882), (140, 869), (105, 856), (78, 843), (76, 830), (94, 803), (86, 727), (81, 657), (86, 628), (84, 604), (99, 585), (129, 566), (134, 541), (143, 511), (164, 471), (197, 452), (208, 462), (198, 500), (197, 538)],
@@ -58,6 +61,11 @@ AYLA_2020 = dict(
 )
 
 CARS = dict(agya_2017=AGYA_2017, agya_2020=AGYA_2020, ayla_2020=AYLA_2020)
+
+
+# what the wheel and the edge of our picture leave no choice about: WHEEL. What stays where it is in our picture: windscreen, door, wing above the wheel
+STILL = [(330, 300), (480, 296), (700, 303), (900, 310), (1140, 303), (1180, 380), (1220, 480), (1200, 530), (1240, 300), (1100, 870), (1140, 700)]
+WHEEL = [(1109, 607), (1044, 862), (50, 752)]
 
 
 def path(p, closed=True, k=0.16):
@@ -95,18 +103,39 @@ def drawn():
 
 
 class Bend:
-    """From our picture to the photo and back."""
+    """From our picture to the photo and back: turned as a whole, nothing in it is bent."""
 
-    def __init__(self, shape, match, corner, smooth):
+    def __init__(self, shape, match, corner):
         self.corner = corner
-        a, b = (np.array([m[i] for m in match], float) for i in (0, 1))
-        flat, _ = cv2.findHomography(*((b[:12], a[:12], 0) if len(match) < 20 else (b, a, cv2.RANSAC, 12)))
-        rest = RBFInterpolator(b, a - cv2.perspectiveTransform(b[None], flat)[0], kernel='thin_plate_spline', smoothing=smooth)
+        photo, ours = (np.array([m[i] for m in match], float) for i in (0, 1))
+        flat, _ = cv2.findHomography(photo, ours, 0)
+        # the wheel cannot give way, the bonnet can
+        weight = np.array([4. if o in WHEEL else 1. for _, o in match])[:, None]
+        miss = lambda h: ((cv2.perspectiveTransform(photo[None], np.append(h, 1).reshape(3, 3))[0] - ours) * weight).ravel()
+        flat = np.append(least_squares(miss, (flat / flat[2, 2]).ravel()[:8], x_scale=np.maximum(np.abs(flat).ravel()[:8], 1e-5), loss='soft_l1', f_scale=6).x, 1).reshape(3, 3)
+        self.flat = flat
+        self.moved = ours, cv2.perspectiveTransform(photo[None], flat)[0]
+        print('off by', (self.moved[1] - ours).round().astype(int).tolist())
+        y, x = np.mgrid[0:shape[0], 0:shape[1]].astype(np.float32)
+        self.map = cv2.perspectiveTransform(np.dstack([x, y]).reshape(1, -1, 2), np.linalg.inv(flat)).reshape(*shape[:2], 2).astype(np.float32)
+
+    def follow(self, *pictures):
+        """Our bonnet and wing give way to the edges of the new nose, over so long a way that it does not show."""
+        ours, new = self.moved
+        bonnet = ours[:, 1] < 620
+        ours, new = ours[bonnet], new[bonnet]
+        still = np.float32(STILL)
+        at, by = np.vstack([new, still]), np.vstack([ours - new, still * 0])
+        shape = pictures[0].shape
         y, x = np.mgrid[0:shape[0] // 8 + 1, 0:shape[1] // 8 + 1] * 8.0
-        q = np.c_[x.ravel(), y.ravel()]
-        s = (cv2.perspectiveTransform(q[None], flat)[0] + rest(q)).reshape(*x.shape, 2).astype(np.float32)
-        yy, xx = np.mgrid[0:shape[0], 0:shape[1]].astype(np.float32) / 8
-        self.map = cv2.remap(s, xx, yy, cv2.INTER_LINEAR)
+        d = RBFInterpolator(at, by, kernel='thin_plate_spline', smoothing=5)(np.c_[x.ravel(), y.ravel()]).reshape(*x.shape, 2).astype(np.float32)
+        yy, xx = np.mgrid[0:shape[0], 0:shape[1]].astype(np.float32)
+        d = cv2.remap(d, xx / 8, yy / 8, cv2.INTER_LINEAR)
+        d *= np.clip((1230 - xx) / 60, 0, 1)[..., None] * np.clip((yy - 290) / 30, 0, 1)[..., None]
+        d *= np.clip((700 - yy) / 80, 0, 1)[..., None]
+        # not the tyre
+        d *= 1 - cv2.GaussianBlur(cv2.ellipse(np.zeros(shape[:2], np.float32), (1195, 770), (130, 215), 0, 0, 360, 1, -1), (0, 0), 6)[..., None]
+        return [cv2.remap(p, xx + d[..., 0], yy + d[..., 1], cv2.INTER_CUBIC if p.ndim == 3 else cv2.INTER_LINEAR) for p in pictures]
 
     def picture(self, im):
         return cv2.remap(im, self.map[..., 0] - self.corner[0], self.map[..., 1] - self.corner[1], cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
@@ -154,14 +183,14 @@ def orange(light, m, lip, bgr, ayla):
     even = np.where(m > .5, light, near(light, m, 10)).astype(np.float32)
     for _ in range(3):
         even = cv2.bilateralFilter(even, 9, 14, 5)
-    crease = np.clip(even / np.maximum(near(even, m, 26), 1), .3, 1.3) ** 2.2
+    crease = np.clip(even / np.maximum(near(even, m, 26), 1), .3, 1.02) ** 2.2
 
     # the bumper: as bright as that of the Ayla at the same place
     known = (cv2.erode((ayla > .97).astype(np.uint8), np.ones((9, 9), np.uint8)) == 1) & (np.arange(m.shape[0])[:, None] < 745)
     grille = cv2.fillPoly(np.zeros(m.shape, np.uint8), [np.int32([(150, 455), (700, 480), (770, 580), (690, 690), (980, 640), (985, 700), (950, 770), (60, 800), (40, 590), (120, 560)])], 1) == 1
     known &= ~grille
     flat = fill(bgr, ((m > 0) | grille) & ~known, known)
-    flat = cv2.GaussianBlur(np.where(known[..., None], bgr, flat).astype(np.float32), (0, 0), 7)
+    flat = cv2.GaussianBlur(np.where(known[..., None], bgr, flat).astype(np.float32), (0, 0), 24)
     # the lip bends from facing the sky to facing the road
     y = np.arange(m.shape[0], dtype=np.float32)[:, None]
     x = np.arange(m.shape[1], dtype=np.float32)
@@ -188,6 +217,13 @@ def from_red(new, m):
     s = np.clip((np.minimum(g, b) - 0.10 * r) / 0.9, 0, 1)
     d = np.clip(r - s, 0, 1) / 0.80
     d = np.minimum(d, 1.15) ** 1.15
+    # a bright floor or lamp leaves nothing of the colour in the photo
+    lost = np.clip((s - .06) / .16, 0, 1)
+    d = d * (1 - lost) + np.maximum(d, .92) * lost
+    s = np.minimum(s, .06 + .24 * s)
+    # no dark line around what was mirrored
+    beside = cv2.GaussianBlur(cv2.dilate(lost, np.ones((15, 15), np.uint8)), (0, 0), 2)
+    d = d * (1 - beside) + cv2.morphologyEx(d, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))) * beside
     return (np.dstack([d * .075, d * .275, d * .80]) + 0.85 * s[..., None]) * 255
 
 
@@ -195,7 +231,7 @@ def from_silver(light, m):
     d = np.clip(light / 172, 0, 1) ** 1.5
     s = np.clip((light - 165) / 90, 0, 1)
     d, s = (cv2.GaussianBlur(v.astype(np.float32), (0, 0), .8) for v in (d, s))
-    return (np.dstack([d * .085, d * .29, d * .80]) * (1 - .25 * s[..., None]) + (.05 * d + .20 * s)[..., None]) * 255
+    return (np.dstack([d * .055, d * .285, d * .90]) * (1 - .15 * s[..., None]) + (.015 * d + .13 * s)[..., None]) * 255
 
 
 def small_away(white, least):
@@ -211,15 +247,12 @@ def build(name, here, work):
     corner = np.array(car['corner'])
     im, m = paint.ayla(here)
     bgr, alpha = im[..., :3].astype(np.float32), im[..., 3].astype(np.float32) / 255
-    bend = Bend(m.shape, car['match'], car['corner'], car.get('smooth', 30))
+    bend = Bend(m.shape, car['match'], car['corner'])
+    whole, was = np.dstack([bgr * alpha[..., None], alpha]), m
     photo = cv2.imread(f'{here}/{name}_nose.webp')
     hide = np.zeros(photo.shape[:2], np.uint8)
     for p in car['hide']:
         cv2.fillPoly(hide, [np.array(p) - corner], 1)
-    if 'red' in car:   # neon signs mirrored in the paint
-        b, g, r = (photo[..., i].astype(int) for i in range(3))
-        neon = ((b > g + 26) & (r > 90) & (b > 90)).astype(np.uint8)
-        hide |= cv2.dilate(neon, np.ones((5, 5), np.uint8))
     photo = cv2.inpaint(photo, hide, 5, cv2.INPAINT_TELEA)
     if 'slats' in car:
         src, dst, gone = car['slats']
@@ -261,7 +294,7 @@ def build(name, here, work):
         for i in range(1, n):
             if stat[i, cv2.CC_STAT_AREA] < 1200 and np.median(light[lab == i]) > 110:
                 white[cv2.dilate((lab == i).astype(np.uint8), np.ones((3, 3), np.uint8)) == 1] = 1
-        white *= 1 - other
+        white = np.max([white] + [bend.area(p) for p in car['paint']], 0) * (1 - other)
         soft = new.astype(np.float32)
         for _ in range(2):
             soft = cv2.bilateralFilter(soft, 7, 22, 3)
@@ -278,13 +311,13 @@ def build(name, here, work):
     rest = rest * (1 - other[..., None]) + new * other[..., None]
     grey = (rest @ np.array([0.11, 0.59, 0.30], np.float32))[..., None]
     if 'white' in car:   # it stood in the shade
-        rest = grey + (rest - grey) * 0.75
+        rest = grey + (rest - grey) * 0.4
         rest = 255 * np.clip(rest / 255 * (1.12 + 0.22 * lamps[..., None]), 0, 1) ** (0.94 + 0.12 * lamps[..., None])
         rest = np.clip(rest * (1 + .35 * bend.area(car['far_lamp'])[..., None]), 0, 255)
     else:   # no trace of the paint in what is black
         tint = np.clip(1 - (rest[..., 2:] - rest[..., 1:2] - 30) / 25, 0, 1)   # the old paint seen in the lamps
         rest = grey + (rest - grey) * (.35 + .4 * lamps[..., None]) * tint
-        if 'silver' in car:   # the black parts mirror a white sky
+        if 'white' not in car:   # the black parts mirror a white sky
             black = np.clip((190 - grey) / 60, 0, 1) * (1 - lamps[..., None])
             rest = rest * (1 - black) + 255 * (rest / 255) ** 1.4 * black
     front = rest * (1 - white[..., None]) + paint_ * white[..., None]
@@ -300,21 +333,31 @@ def build(name, here, work):
     else:
         e, (ex, ey, erx, ery) = photo, (px - car['corner'][0], py - car['corner'][1], prx, pry)
         t = cv2.getAffineTransform(np.float32([(ex, ey), (ex - erx, ey), (ex, ey + ery)]), np.float32([c, r, d]))
+    if 'red' in car:
+        e = np.clip(cv2.merge([cv2.cvtColor(e, cv2.COLOR_BGR2GRAY)] * 3) * 1.2, 0, 255).astype(np.uint8)
     disc = cv2.ellipse(np.zeros(e.shape[:2], np.uint8), (ex, ey), (erx - 1, ery - 1), 0, 0, 360, 255, -1, cv2.LINE_AA)
     disc = cv2.GaussianBlur(cv2.warpAffine(disc, t, size).astype(np.float32) / 255, (0, 0), .8)[..., None]
     front = front * (1 - disc) + cv2.warpAffine(e, t, size, flags=cv2.INTER_AREA).astype(np.float32) * disc
 
     # away with the nose of the Ayla, up to its bonnet, lamps, seams and wheel; the dark under the car stays
-    old = cv2.fillPoly(np.zeros(m.shape, np.uint8), [np.int32([(0, 380), (150, 395), (190, 455), (300, 474), (390, 474), (545, 490), (700, 484), (985, 388), (1048, 400), (985, 512), (1100, 612), (1050, 751),
-                                                                 (1046, 880), (900, 884), (600, 880), (370, 846), (180, 818), (0, 818)])], 1) == 1
+    old = cv2.fillPoly(np.zeros(m.shape, np.float32), [np.int32([(0, 380), (150, 395), (190, 455), (300, 474), (390, 474), (545, 490), (700, 484), (985, 388), (1048, 400), (985, 512), (1100, 612), (1050, 751),
+                                                                 (1046, 880), (900, 884), (600, 880), (370, 846), (180, 818), (0, 818)])], 1)
+    whole, m, old = bend.follow(whole, was.astype(np.float32), old)
+    alpha, old = np.clip(whole[..., 3], 0, 1), old > .5
+    bgr = np.clip(whole[..., :3] / np.maximum(alpha, 1e-3)[..., None], 0, 255)
+    m = np.clip(m, 0, 1)
     along, down_ = np.arange(m.shape[1]), np.arange(m.shape[0])[:, None]
-    edge = 862 - 58 * np.clip((430 - along) / 195, 0, 1.2) ** 1.6
-    beside = (down_ > edge) | (along < 195)
-    alpha = np.where((along < 430) & (down_ > 700) & (nose < .5), np.minimum(alpha, np.clip((edge - down_) / 3 + 1, 0, 1)), alpha)
+    # the dark under the car: nothing at the far end of the lip, more towards the wheel
+    there = (nose > .5).any(0)
+    low = np.where(there, m.shape[0] - 1 - (nose > .5)[::-1].argmax(0), 0)
+    low = np.interp(along, along[there], low[there])
+    edge = cv2.GaussianBlur((low + 46 * np.clip((along - 330) / 420, 0, 1)).astype(np.float32).reshape(1, -1), (0, 0), 6)[0]
+    alpha = np.where((along < 1000) & (down_ > 700) & (nose < .5), np.minimum(alpha, np.clip((edge - down_) / 3 + 1, 0, 1)), alpha)
     below = np.cumsum(nose > .5, 0) > 0
-    under = np.arange(m.shape[1]) < 420
-    alpha = np.where(((old & ~below) | (beside & under)) & (nose < .98), 0, alpha)
-    dark = cv2.GaussianBlur((old & ~(beside & under) & below).astype(np.float32), (0, 0), 1.5)[..., None]
+    left = (along < 200) & (nose < .98) & ~below & (down_ > 380)
+    alpha = np.where((old & ~below & (along < 200)) | left, alpha * 0, alpha)
+    print('begins at', int(along[there].min()))
+    dark = cv2.GaussianBlur((old & below).astype(np.float32), (0, 0), 1.5)[..., None]
     bgr = bgr * (1 - dark) + np.float32([12, 11, 11]) * dark
     m = m * (1 - dark[..., 0])
     keep = alpha

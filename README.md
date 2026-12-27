@@ -9,7 +9,7 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 - **29 kota punya suasana sendiri**: Jakarta padat dan gemerlap dengan Monas dan GBK, Bandung lebih lapang dengan Gedung
   Sate dan Tangkuban Perahu. Lihat [Suasana kota](#suasana-kota).
 - **Pemandangan bisa mengikuti lokasi GPS** (Pengaturan › Pemandangan › Otomatis). Lihat [Pemandangan otomatis](#pemandangan-otomatis).
-- **Mobil dan warnanya bisa diganti**: Ayla 1.2 R Deluxe 2017, Ayla 1.2 R 2020, Agya 1.2 TRD S 2017, atau Agya 1.2 TRD S 2020, dalam warna yang memang dijual.
+- **Mobil dan warnanya bisa diganti**: Ayla 1.2 R Deluxe 2017, Ayla 1.2 R 2020, Agya 1.2 TRD S 2017, atau Agya 1.2 G 2020, dalam warna yang memang dijual.
 - **Nomor plat bisa diganti**, papan putih dengan huruf hitam.
 - **Langit mengikuti cuaca** di sekitar mobil, dari pengamatan bandara terdekat: cerah, berawan, mendung, kabut, hujan, badai.
 - **Roda berputar dan jalan bergerak** sesuai kecepatan GPS, dan berhenti saat mobil berhenti.
@@ -270,7 +270,7 @@ Setelah angkanya diubah, jalankan `tools/cities/make.sh <folder kerja>` untuk me
 | Ayla 1.2 R Deluxe 2017 | Orange Metallic, Icy White, Classic Silver Metallic, Dark Grey Metallic, Ultra Black, Red Solid |
 | Ayla 1.2 R 2020 (facelift Maret 2020) | Orange Metallic, Yellow Metallic, Glittering Silver Metallic, Icy White, Dark Grey Metallic, Ultra Black, Red Solid |
 | Agya 1.2 TRD S 2017 | Yellow, White, Silver Metallic, Grey Metallic, Black, Red |
-| Agya 1.2 TRD S 2020 (facelift Maret 2020) | Yellow, Orange Metallic, White, Silver Metallic, Grey Metallic, Black, Red |
+| Agya 1.2 G 2020 (facelift Maret 2020) | Yellow, Orange Metallic, White, Silver Metallic, Grey Metallic, Black, Red |
 
 Warna diingat untuk tiap mobil. Mobil dicat sekali saat dimuat, jadi warna lain tidak menambah kerja GPU.
 Warna Ayla dari [Mobil123](https://www.mobil123.com/berita/ini-daftar-harga-varian-new-daihatsu-ayla/45006); warna Agya dari
@@ -317,10 +317,11 @@ mengunduh sampul album bila pemutar memberikannya sebagai tautan. **Kembali otom
 
 - Foto dasar mobil: [Moladin](https://moladin.com/news/daihatsu-ayla-r-2017-bekas/). Latar, pelat, dan roda depannya
   disunting; pelek dan dinding ban depan dibuat dari foto roda asli kiriman pemilik mobil. **Hak cipta foto milik pemiliknya: untuk pemakaian pribadi, jangan disebarkan tanpa izin.**
-- Muka dan emblem Agya 2017: foto [Agya 1.2 G TRD S 2018](https://commons.wikimedia.org/wiki/File:2018_Toyota_Agya_1.2_G_TRD_S_B101RA_%2820200522%29.jpg) dan [Agya 1.2 G 2017](https://commons.wikimedia.org/wiki/File:2017_Toyota_Agya_1.2_G_B101RA_%2820190515%29.jpg)
-  oleh オーバードライブ83, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); dicerminkan, disesuaikan sudutnya, dan dicat ulang (`tools/cars/nose.py`).
-- Muka dan pelek mobil 2020: foto [Agya 1.2 TRD S 2020](https://commons.wikimedia.org/wiki/File:2020_Toyota_Agya_1.2_TRD_S_(front).jpg) oleh Alex Neman dan
-  [Ayla 1.2 R 2021](https://commons.wikimedia.org/wiki/File:2021_Daihatsu_Ayla_1.2_R_(Indonesia)_front_view.jpg) oleh Andra Febrian, keduanya [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); diubah dengan cara yang sama. Nama dan lambang mobil milik pemiliknya masing-masing.
+- Muka mobil lain, semuanya [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); dicerminkan, diputar ke sudut gambar kita, dan dicat ulang (`tools/cars/nose.py`):
+  - Agya 2017: foto [Agya 1.2 G TRD S 2017](https://commons.wikimedia.org/wiki/File:2017_Toyota_Agya_1.2_G_TRD_S_B101RA_%2820211006%29.jpg), emblem dari [Agya 1.2 G 2017](https://commons.wikimedia.org/wiki/File:2017_Toyota_Agya_1.2_G_B101RA_%2820190515%29.jpg), keduanya oleh オーバードライブ83.
+  - Agya 2020: foto [Agya 1.2 G 2021](https://commons.wikimedia.org/wiki/File:2021_Toyota_Agya_1.2_G_%28Indonesia%29_front_view.jpg) oleh Andra Febrian, pelek dan emblem dari [Agya 1.2 TRD S 2020](https://commons.wikimedia.org/wiki/File:2020_Toyota_Agya_1.2_TRD_S_%28front%29.jpg) oleh Alex Neman.
+  - Ayla 2020: foto [Ayla 1.2 R 2021](https://commons.wikimedia.org/wiki/File:2021_Daihatsu_Ayla_1.2_R_%28Indonesia%29_front_view.jpg) oleh Andra Febrian.
+- Nama dan lambang mobil milik pemiliknya masing-masing.
 - Langit, aspal, dan pemandangan: [Poly Haven](https://polyhaven.com) (CC0). Pemandangan dibuat dari panorama Champagne
   Castle 1, Steinbach Field, Whipple Creek Regional Park 04, Immenstädter Horn, Radkow Lake, dan Dalkey View.
 - Gunung di pemandangan hutan: Tangkuban Perahu dilihat dari Lembang, dihitung dari data ketinggian
