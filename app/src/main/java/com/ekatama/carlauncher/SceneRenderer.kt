@@ -1170,7 +1170,6 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         f("uRect", -vp.offX, -vp.offY, vp.dw, vp.dh)
         f("uDark", look[SCRIM])
         f("uRail", RAIL_W - vp.offX)
-        f("uStreet", if (land.city) 1f else 0f)
         draw()
     }
 

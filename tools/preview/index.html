@@ -104,7 +104,7 @@ function rain_(m){const v=m.v;over();use(rain);f('uRect',-ox,-oy,DW,DH);samp('uT
 const TY=q('tyre','0,0,0,0').split(',').map(Number),pj=(s,t,h)=>{const x=.627+s*.65-t*.76,z=4.14+s*.76+t*.65;return[1004+1473*x/z,297+1473*(1.006-h)/z]};
 function tyres(m){over();use(tyre);for(const i of[3,1,2,0]){if(!TY[i])continue;const R=.29,s=i>1?2.455:0,t=i%2?1.375:-.045,c=pj(s,t,R),a=pj(s+R/2,t,R),b=pj(s-R/2,t,R),u=pj(s,t,2*R),d=pj(s,t,0),A=[a[0]-b[0],a[1]-b[1]],B=[(d[0]-u[0])/2,(d[1]-u[1])/2],D=A[0]*B[1]-A[1]*B[0],I=[B[1]/D,-B[0]/D,-A[1]/D,A[0]/D],n=pj(s,t+(i%2?.16:.06),R),e=[n[0]-c[0],n[1]-c[1]],w=1.8*Math.abs(A[0]),h=1.8*B[1];
  f('uRect',c[0]+e[0]-w,c[1]+e[1]-h,2*w-e[0],2*h-e[1]);f('uCentre',...c);f('uInv',...I);f('uSweep',I[0]*e[0]+I[1]*e[1],I[2]*e[0]+I[3]*e[1]);f('uColor',...(TY[i]>1?[1,.2,.13]:[1,.8,.05]));const p=.5-.5*Math.cos(m.t*2*Math.PI*(TY[i]>1?1.8:1));f('uPulse',p*p*(3-2*p));f('uHidden',i%2);draw()}}
-function scrim_(){use(scrim);f('uRect',-ox,-oy,DW,DH);f('uDark',L[20]);f('uRail',148-ox);f('uStreet',+street);draw()}
+function scrim_(){use(scrim);f('uRect',-ox,-oy,DW,DH);f('uDark',L[20]);f('uRail',148-ox);draw()}
 const TINT=[.13,.15,.21,.30],panels=[[170,377,510,243,40],[180,664,218,180,38],[420,664,214,180,38],[654,664,213,180,38],[887,664,214,180,38],[1122,664,219,180,38],[1364,664,218,180,38],[25,65,97,177,34]];
 function blurred(m){gl.bindFramebuffer(gl.FRAMEBUFFER,S.f);gl.viewport(0,0,S.w,S.h);scene(m);gl.disable(gl.BLEND);use(blur);gl.uniform4f(P.u.uView,2,-2,-1,1);f('uRect',0,0,1,1);let src=S;
  for(let i=0;i<3;i++){for(const[dst,dx,dy]of[[B1,1,0],[B2,0,1]]){gl.bindFramebuffer(gl.FRAMEBUFFER,dst.f);gl.viewport(0,0,dst.w,dst.h);samp('uTex',0,src.t);f('uDir',dx/dst.w,dy/dst.h);draw();src=dst}}}

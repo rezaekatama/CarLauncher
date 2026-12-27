@@ -382,8 +382,7 @@ class MainActivity : Activity() {
         row.addView(weatherText)
         ui.addView(row, box(226f, 262f + lift, 700f, 54f))
         dateRow = row
-        // for when something bright passes behind them
-        for (v in listOf(clock, date, weatherText)) v.setShadowLayer(px(12f).toFloat(), 0f, px(1f).toFloat(), 0xE6000000.toInt())
+        for (v in listOf(clock, date, weatherText)) v.shaded()
 
         // status row
         val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END }
@@ -393,6 +392,8 @@ class MainActivity : Activity() {
         signalIcon = LevelView(this, wifi = false)
         wifiIcon = LevelView(this, wifi = true)
         smallClock = label(40f)
+        speedText.shaded()
+        smallClock.shaded()
         bar.addView(speedText)
         gap(btIcon, 42f, 42f, 26f)
         gap(signalIcon, 38f, 30f, 24f)
@@ -1395,6 +1396,9 @@ class MainActivity : Activity() {
         leftMargin = px(x)
         topMargin = px(y)
     }
+
+    /** For text right on the scenery: bright clouds and shop windows pass behind it. */
+    private fun TextView.shaded() = setShadowLayer(px(12f).toFloat(), 0f, px(1f).toFloat(), 0xE6000000.toInt())
 
     private fun label(size: Float, light: Boolean = false, alpha: Float = 1f) = TextView(this).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_PX, size * vp.scale)
