@@ -66,6 +66,17 @@ AYLA_2020 = dict(
     rim=dict(corner=(940, 710), centre=(1044, 867.4), half=(75.6, 130.8), lean=8.2, hub=(-.012, .005), best=90, contrast=1.7),
 )
 
+# the mirror both cars have since 2020: it comes to a point, black below, with a thin indicator
+MIRROR = dict(
+    corner=(1295, 285),
+    cap=[(1351, 396), (1345, 384), (1341, 370), (1340, 350), (1343, 340), (1349, 329), (1358, 317), (1371, 306), (1383, 300.5), (1392, 299), (1420, 299), (1455, 301), (1485, 306), (1510, 312), (1530, 319), (1544, 327),
+         (1554, 335), (1560, 342), (1560, 348), (1556, 360), (1549, 374), (1545, 382), (1500, 387), (1450, 392), (1400, 396)],
+    under=[(1311, 396), (1351, 394), (1400, 393), (1450, 389), (1500, 384), (1544, 381), (1542, 391), (1538, 399), (1532, 405), (1520, 410), (1480, 416), (1440, 421), (1400, 427), (1376, 431), (1357, 437), (1354, 441), (1340, 447), (1322, 451.5), (1318, 451)],
+    signal=[(1443, 396), (1455, 392), (1540, 383), (1539, 389), (1530, 393), (1480, 399), (1453, 402)],
+    match=[((1311, 397), (1327.5, 321)), ((1561, 345), (1537, 280)), ((1351, 298), (1362, 242))],
+    was=[(1364, 240), (1385, 234), (1500, 234), (1530, 244), (1542, 272), (1542, 296), (1536, 318), (1524, 334), (1490, 338), (1400, 338), (1364, 326)],
+)
+
 CARS = dict(agya_2017=AGYA_2017, agya_2020=AGYA_2020, ayla_2020=AYLA_2020)
 
 
@@ -390,25 +401,70 @@ def build(name, here, work):
     gap = cv2.GaussianBlur(cv2.polylines(np.zeros(m.shape, np.float32), at, False, 1, 2, cv2.LINE_AA, 4), (0, 0), .8)[..., None] * m[..., None]
     out = out * (1 - .72 * np.clip(gap * 1.4, 0, 1))
 
+    side = None
     moulding, sticker = (render(s, work).astype(np.float32) * (what in car) for s, what in zip(drawn(), ('moulding', 'sticker')))
     la = moulding[..., 3:] / 255 * m[..., None]
     out = out * (1 - la) + moulding[..., :3] * la
     la = sticker[..., 3:] / 255
     out = out * (1 - la) + sticker[..., :3] * la
     m = m * (1 - la[..., 0] ** 4)
+    if name.endswith('2020'):
+        out, m, side = mirror(here, out, m)
     red = np.clip((sticker[..., 2] - sticker[..., 0]) / 60, 0, 1) * la[..., 0]
     res = np.dstack([np.clip(out, 0, 255), alpha * 255]).round().astype(np.uint8)
     print('plate', [round(v * k) for p in car['plate'] for v, k in zip(bend.place(*p), (1800 / 2048, 1119 / 1024))])
-    return res, m, red, gloss(here, nose * (1 - lamps), m)
+    return res, m, red, gloss(here, nose * (1 - lamps), m, side)
 
 
-def gloss(here, gone, m):
+def mirror(here, bgr, m):
+    """The pointed mirror in place of the round one: (picture, paint, what the gloss picture gets there and where)."""
+    y, x = np.mgrid[0:m.shape[0], 0:m.shape[1]].astype(np.float32)
+    # what was behind the old one: window, sill and door go on as they do beside it
+    back = 1546 + 38 - np.abs((1546 - x) % 76 - 38)
+    sill = 304 - .285 * (x - 1537)   # where the window ends
+    down = np.where(y < sill - 5, y, y - .263 * (back - x))
+    behind = cv2.remap(bgr.astype(np.float32), back, down.astype(np.float32), cv2.INTER_LINEAR)
+    paint_ = cv2.remap(m.astype(np.float32), back, down.astype(np.float32), cv2.INTER_LINEAR)
+    shape = lambda p, s=.8: cv2.GaussianBlur(cv2.fillPoly(np.zeros(m.shape, np.float32), [np.round(np.array(p) * 16).astype(np.int32)], 1, cv2.LINE_8, 4), (0, 0), s)
+    old = shape(MIRROR['was'], 1.2)
+    bgr = bgr * (1 - old[..., None]) + behind * old[..., None]
+    m = m * (1 - old) + paint_ * old
+    # the new one
+    a, b = (np.float32([p[i] for p in MIRROR['match']]) for i in (0, 1))
+    t = cv2.getAffineTransform(a - np.float32(MIRROR['corner']), b)
+    at = lambda p: (np.array(p, np.float32) - MIRROR['corner']) @ t[:, :2].T + t[:, 2]
+    new = cv2.warpAffine(cv2.imread(f'{here}/agya_2020_mirror.webp'), t, (m.shape[1], m.shape[0]), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
+    cap, under, signal = (shape(at(MIRROR[k])) for k in ('cap', 'under', 'signal'))
+    grey = new @ np.array([.11, .59, .30], np.float32)
+    dark = np.repeat((255 * (grey / 255) ** 1.15)[..., None], 3, 2)
+    lit = np.repeat(np.clip(grey * 1.7 + 25, 0, 235)[..., None], 3, 2)
+    dark = dark * (1 - signal[..., None]) + lit * signal[..., None]
+    red, white = new[..., 2], np.minimum(new[..., 0], new[..., 1])
+    deep = np.clip((red - 160) / 65, 0, 1)[..., None]
+    top, low = at([(1392, 299)])[0][1], at([(1351, 396)])[0][1]
+    sky = np.clip(1 - (y - top) / (low - top) / .62, 0, 1)[..., None]
+    colour = np.float32([4, 42, 165]) * (1 - deep) + np.float32([14, 86, 226]) * deep
+    colour = colour + (np.float32([150, 185, 250]) - colour) * (.8 * sky ** 1.3)
+    colour = colour + (np.float32([215, 230, 255]) - colour) * np.clip((white - 60) / 130, 0, .85)[..., None]
+    for part, what, is_paint in ((under, dark, 0), (cap, colour, 1)):
+        bgr = bgr * (1 - part[..., None]) + what * part[..., None]
+        m = m * (1 - part) + is_paint * part
+    g = cv2.resize(cv2.imread(f'{here}/../../app/src/main/assets/tex/gloss.png')[..., 0], (m.shape[1], m.shape[0])).astype(np.float32)
+    shine = np.where(y < sill, g[262, 1562], 0) * (1 - np.maximum(under, cap))
+    where = cv2.dilate(np.maximum(np.maximum(cap, under), old), np.ones((9, 9), np.uint8))
+    return bgr, m, (np.where(m > .5, g[330, 1562], shine), where * (x > 1352))
+
+
+def gloss(here, gone, m, side_mirror=None):
     """What the car mirrors, for the new nose: painted where the grille of the Ayla was, dull where the new one is."""
     g = cv2.imread(f'{here}/../../app/src/main/assets/tex/gloss.png')
     h = lambda a: cv2.resize(a.astype(np.float32), (g.shape[1], g.shape[0]), interpolation=cv2.INTER_AREA)
     new, paint_ = h(gone), h(m)
     side = float(np.median(g[..., 0][(np.indices(g.shape[:2])[1] > 178) & (np.indices(g.shape[:2])[1] < 215) & (g[..., 0] > 60) & (np.indices(g.shape[:2])[0] > 140) & (np.indices(g.shape[:2])[0] < 200)]))
     g[..., 0] = np.clip(g[..., 0] * (1 - new) + side * paint_ * new, 0, 255)
+    if side_mirror:
+        shine, where = (h(a) for a in side_mirror)
+        g[..., 0] = np.clip(g[..., 0] * (1 - where) + shine * where, 0, 255)
     return g
 
 
