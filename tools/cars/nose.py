@@ -16,8 +16,10 @@ from scipy.sparse.linalg import spsolve
 import paint
 
 # places are in the whole photo; the picture here is a piece of it that begins at [corner].
+# emblem: centre, half its width and height, and how far the line across the car falls to the right; in its own picture, in the photo.
 # match: (photo) -> (our picture): lamps, bonnet, the seams at the front wheel and the ends of the lip
 AGYA_2017 = dict(
+    seam=[(947, 632), (985, 657), (1025, 697), (1062, 743)],
     corner=(0, 420), white=True, sticker=True, moulding=True,
     match=[((1005, 490), (1051, 395)), ((950, 480), (985, 383)), ((947, 632), (985, 508)), ((733, 722), (766, 574)), ((639, 672), (656, 535)), ((689, 607), (702, 478)), ((185, 580), (195, 456)), ((394, 603), (390, 467)), ((128, 675), (138, 538)), ((195, 455), (212, 366)), ((175, 520), (190, 415)), ((1062, 743), (1109, 607)), ((1019, 1002), (1046, 880)), ((21, 924), (18, 775))],
     far_lamp=[(194, 456), (161, 477), (133, 505), (111, 538), (103, 580), (106, 608), (114, 647), (128, 676), (147, 666), (166, 649), (172, 619), (181, 580), (177, 541), (177, 513), (186, 480)],
@@ -26,12 +28,13 @@ AGYA_2017 = dict(
     other=[[(178, 578), (233, 591), (294, 604), (350, 609), (394, 602), (428, 616), (500, 616), (689, 606), (658, 638), (656, 647), (533, 653), (467, 657), (444, 669), (422, 691), (400, 701), (367, 699), (339, 691), (322, 669), (308, 652), (256, 638), (177, 607)]],
     hide=[[(351, 966), (386, 969), (386, 981), (351, 979)]],
     paint=[[(69, 791), (58, 841), (64, 869), (94, 902), (150, 924), (239, 936), (356, 955), (500, 972), (600, 980), (678, 982), (750, 977), (833, 961), (883, 938), (917, 883), (1028, 841), (1022, 902), (1019, 1002), (986, 1036), (889, 1062), (706, 1059), (500, 1033), (300, 1008), (150, 983), (44, 958), (21, 919), (33, 863)], [(71, 652), (92, 619), (106, 602), (114, 647), (128, 676), (147, 666), (169, 644), (177, 613), (250, 644), (311, 663), (311, 674), (183, 669), (161, 677), (139, 719), (125, 763), (118, 830), (106, 827), (89, 786), (75, 758), (72, 697)]],
-    lip=[(69, 791), (58, 841), (64, 869), (94, 902), (150, 924), (239, 936), (356, 955), (500, 972), (600, 980), (678, 982), (750, 977), (833, 961), (883, 938), (917, 883), (1028, 841), (1022, 902), (1019, 1002), (986, 1036), (889, 1062), (706, 1059), (500, 1033), (300, 1008), (150, 983), (44, 958), (21, 919), (33, 863)],
     plate=[(232, 783), (496, 811), (499, 912), (236, 880)],
-    emblem=((75, 60, 47, 35), (375, 652, 37, 33)),   # centre and radii: in its own picture, in the photo
+    emblem=((78, 60.5, 41.5, 32, .06), (375, 654, 38.5, 31.5, .09)),
 )
 
 AGYA_2020 = dict(
+    seam=[(1000, 633), (1040, 658), (1080, 695), (1110, 730), (1125, 755)],
+    even=[(784, 916), (840, 913), (907, 958), (965, 974), (973, 1002), (951, 1041), (818, 1041), (802, 1008)],   # lamps of the showroom in the paint
     corner=(0, 420), red=True, moulding=True,
     match=[((1062, 490), (1051, 395)), ((1003, 475), (985, 383)), ((1000, 633), (985, 508)), ((762, 729), (766, 574)), ((663, 683), (656, 535)), ((715, 605), (702, 478)), ((211, 590), (195, 456)), ((389, 602), (390, 467)), ((160, 688), (138, 538)), ((230, 489), (212, 366)), ((212, 550), (190, 415)), ((1125, 755), (1109, 607)), ((1051, 1053), (1044, 862))],
     far_lamp=[(230, 489), (200, 503), (175, 522), (152, 548), (140, 580), (138, 605), (146, 650), (154, 680), (160, 688), (178, 672), (196, 648), (196, 632), (200, 612), (208, 592), (212, 560), (213, 535), (219, 510)],
@@ -42,11 +45,12 @@ AGYA_2020 = dict(
     paint=[[(201, 630), (223, 629), (334, 641), (343, 691), (296, 694), (207, 687), (173, 719), (154, 719), (156, 708), (83, 690), (84, 664), (112, 641), (136, 626), (139, 630), (148, 663), (157, 684), (193, 655)], [(158, 705), (173, 720), (150, 783), (136, 841), (128, 899), (133, 924), (151, 952), (148, 971), (101, 958), (73, 941), (63, 927), (79, 902), (102, 872), (109, 863), (123, 797), (143, 736)], [(154, 901), (173, 924), (207, 941), (262, 952), (373, 970), (512, 991), (601, 1005), (651, 1005), (729, 988), (748, 987), (718, 1013), (640, 1041), (634, 1061), (540, 1049), (401, 1027), (318, 1013), (223, 988), (187, 966), (168, 936)]],
     blank=[(262, 805), (512, 824), (512, 927), (262, 899)],
     plate=[(253, 798), (515, 819), (517, 931), (256, 904)],
-    emblem=((61, 69, 36, 40), (385, 659, 39, 36)),
+    emblem=((78, 60.5, 41.5, 32, .06), (386, 659, 41, 37, .085)),
     rim=dict(corner=(1070, 860), centre=(1186.5, 1045), half=(91.75, 161.25), lean=33, hub=(-.027, -.008), best=120),
 )
 
 AYLA_2020 = dict(
+    seam=[(859, 586), (899, 619), (932, 652), (963, 691)],
     corner=(40, 420), silver=True,
     match=[((922, 470), (1051, 395)), ((880, 452), (985, 383)), ((858, 585), (985, 508)), ((675, 655), (766, 574)), ((584, 620), (656, 535)), ((625, 560), (702, 478)), ((200, 540), (195, 456)), ((366, 556), (390, 467)), ((155, 622), (138, 538)), ((202, 452), (212, 366)), ((963, 690), (1109, 607)), ((895, 923), (1044, 862)), ((75, 830), (50, 752))],
     far_lamp=[(197, 452), (164, 471), (143, 511), (134, 541), (137, 565), (151, 620), (170, 608), (182, 592), (189, 576), (197, 538), (198, 500), (208, 462)],
@@ -55,8 +59,10 @@ AYLA_2020 = dict(
     other=[[(151, 620), (189, 592), (201, 541), (418, 565), (626, 558), (584, 620), (670, 657), (626, 668), (602, 689), (567, 765), (521, 868), (521, 889), (535, 919), (175, 889), (178, 885), (214, 849), (163, 646)], [(640, 708), (772, 680), (786, 688), (808, 874), (783, 881), (752, 716), (651, 722)], [(86, 629), (138, 668), (136, 678), (80, 657)], [(129, 725), (144, 738), (146, 765), (140, 784), (126, 787), (115, 776), (110, 752), (116, 733)]],
     hide=[],
     plate=[(226, 699), (463, 719), (461, 820), (229, 799)],
-    slats=([(198, 609), (252, 609), (198, 657)], [(535, 626), (470, 626), (535, 668)], [(200, 612), (250, 619), (251, 657), (201, 651)]),   # on the other side than in the mirrored photo: from, to, and what goes
-    emblem=(None, (356, 596, 36, 31)),
+    away=[(196, 608), (252, 616), (253, 661), (199, 654)],   # the slots, on the wrong side in the mirrored photo
+    slots=([(601, 697), (610, 698), (588, 739), (578, 738)], 16.2,   # the first of five and the next, in a photo of one that faces our way
+           [(447, 656), (728, 682), (285, 745), (582, 765)], [(356, 597), (584, 620), (226, 699), (463, 719)]),
+    emblem=(None, (356, 597, 34.5, 30, .084)),
     rim=dict(corner=(940, 710), centre=(1044, 867.4), half=(75.6, 130.8), lean=8.2, hub=(-.012, .005), best=90, contrast=1.7),
 )
 
@@ -65,6 +71,9 @@ CARS = dict(agya_2017=AGYA_2017, agya_2020=AGYA_2020, ayla_2020=AYLA_2020)
 
 # what the wheel and the edge of our picture leave no choice about: WHEEL. What stays where it is in our picture: windscreen, door, wing above the wheel
 STILL = [(330, 300), (480, 296), (700, 303), (900, 310), (1140, 303), (1180, 380), (1220, 480), (1200, 530), (1240, 300), (1100, 870), (1140, 700)]
+SEAM = [985, 1040, 1109], [508, 548, 607]   # between nose and wing
+OLD = [(0, 380), (150, 395), (190, 455), (300, 474), (390, 474), (545, 490), (700, 484), (985, 388), (1048, 400), (985, 512), (1112, 612), (1050, 751), (1046, 900), (0, 900)]
+EMBLEM = (386.5, 514, 41.5, 30, .076)   # of the Ayla in our picture
 WHEEL = [(1109, 607), (1044, 862), (50, 752)]
 
 
@@ -176,62 +185,58 @@ def fill(im, hole, known):
     return cv2.resize(small, (im.shape[1], im.shape[0]), interpolation=cv2.INTER_CUBIC)
 
 
-def orange(light, m, lip, bgr, ayla):
-    """The paint of our picture, with the creases and edges of the paint in the photo."""
+def slots(photo, corner, first, step, a, b):
+    """The five slots beside the badge."""
+    turn = cv2.getPerspectiveTransform(np.float32(a), np.float32(b) - np.float32(corner))
+    k = 8
+    x, y = 420 - corner[0], 580 - corner[1]
+    part = cv2.resize(photo[y:y + 100, x:x + 180], None, fx=k, fy=k, interpolation=cv2.INTER_CUBIC)
+    for i in range(5):
+        p = cv2.perspectiveTransform((np.float32(first) + np.float32([step * i, 0]))[None], turn)[0]
+        p = np.round((p - (x, y)) * k).astype(np.int32)
+        cv2.polylines(part, [p + (9, 5)], True, (112, 108, 106), 8, cv2.LINE_AA)
+        cv2.fillPoly(part, [p], (9, 8, 8), cv2.LINE_AA)
+        cv2.polylines(part, [p], True, (9, 8, 8), 5, cv2.LINE_AA)
+    out = photo.copy()
+    out[y:y + 100, x:x + 180] = cv2.resize(part, (180, 100), interpolation=cv2.INTER_AREA)
+    return out
+
+
+def orange(light, m, bgr, ayla, depth, low, high):
+    """The paint of our picture, carried on from the wing over the new nose, with the shapes and edges of the one in the photo.
+
+    [light]: how bright the paint is in the photo. [depth]: how much of that counts, at least [low] and at most [high]."""
     near = lambda v, w, s: cv2.GaussianBlur(v * w, (0, 0), s) / np.maximum(cv2.GaussianBlur(w, (0, 0), s), 1e-3)
-    # patches of sun and shade go
+    known = cv2.erode((ayla > .97).astype(np.uint8), np.ones((9, 9), np.uint8)) == 1
+    old = cv2.fillPoly(np.zeros(m.shape, np.uint8), [np.int32(OLD)], 1) == 1
+    known &= ~old
+    y, x = np.mgrid[0:m.shape[0], 0:m.shape[1]].astype(np.float32)
+    # as deep as the bumper that was there and the doors: every other colour is worked out from how bright this one is
+    tone = np.median(bgr[(ayla > .97) & (x > 985) & (x < 1090) & (y > 570) & (y < 740)], 0) * np.float32([1, 1.08, 1.03])
+    # it turns from the sky to the road, and at its far side away from us
+    v = np.clip((y - 440) / 440, 0, 1)
+    fall = np.interp(v, [0, .2, .5, .8, 1], [1.26, 1.14, .99, .90, .74])
+    side = np.interp(x, [0, 90, 220, 700, 900, 1010, 1100], [.80, .93, 1.02, 1.04, 1.0, .95, .90])
+    flat = tone * (fall * side)[..., None]
     even = np.where(m > .5, light, near(light, m, 10)).astype(np.float32)
-    for _ in range(3):
-        even = cv2.bilateralFilter(even, 9, 14, 5)
-    crease = np.clip(even / np.maximum(near(even, m, 26), 1), .3, 1.02) ** 2.2
-
-    # the bumper: as bright as that of the Ayla at the same place
-    known = (cv2.erode((ayla > .97).astype(np.uint8), np.ones((9, 9), np.uint8)) == 1) & (np.arange(m.shape[0])[:, None] < 745)
-    grille = cv2.fillPoly(np.zeros(m.shape, np.uint8), [np.int32([(150, 455), (700, 480), (770, 580), (690, 690), (980, 640), (985, 700), (950, 770), (60, 800), (40, 590), (120, 560)])], 1) == 1
-    known &= ~grille
-    flat = fill(bgr, ((m > 0) | grille) & ~known, known)
-    flat = cv2.GaussianBlur(np.where(known[..., None], bgr, flat).astype(np.float32), (0, 0), 24)
-    # the lip bends from facing the sky to facing the road
-    y = np.arange(m.shape[0], dtype=np.float32)[:, None]
-    x = np.arange(m.shape[1], dtype=np.float32)
-    inside = lip > .5
-    top = np.where(inside.any(0), inside.argmax(0), np.nan)
-    low = np.where(inside.any(0), m.shape[0] - 1 - inside[::-1].argmax(0), np.nan)
-    ok = ~np.isnan(top)
-    soft = lambda v: cv2.GaussianBlur(np.interp(x, x[ok], v[ok]).astype(np.float32).reshape(1, -1), (0, 0), 14)[0]
-    v = np.clip((y - soft(top)) / np.maximum(soft(low) - soft(top), 1), 0, 1)
-    at = [0, .05, .12, .3, .50, .54, .8, .93, 1]
-    body = np.interp(v, at, [.80, 1.05, 1.08, .98, .88, .70, .62, .52, .34])[..., None]
-    sheen = np.interp(v, at, [.03, .15, .11, .04, .02, .01, .01, .02, .01])[..., None] * np.interp(x, [60, 250, 700, 900, 1040], [.6, .8, 1.15, 1, .7])[None, :, None]
-    lips = np.float32([14, 58, 188]) * body * (1 - sheen) + 255 * sheen
-    w = cv2.GaussianBlur(lip, (0, 0), 2)[..., None]
-    out = flat * (1 - w) + lips * w
-    crease = np.where(cv2.dilate(lip, np.ones((9, 9), np.uint8)) * (y > soft(top) + 6) > .3, np.clip(crease, .9, 1.06), crease)
-    lift = np.clip(crease - 1, 0, .4)[..., None] * .5
-    return (out * np.minimum(crease, 1.08)[..., None] * (1 - lift) + 255 * lift).astype(np.float32)
-
-
-def from_red(new, m):
-    """Red paint to orange: what is white in it was mirrored, the rest is paint and stays as bright as it is."""
-    b, g, r = (new[..., i] / 255 for i in range(3))
-    s = np.clip((np.minimum(g, b) - 0.10 * r) / 0.9, 0, 1)
-    d = np.clip(r - s, 0, 1) / 0.80
-    d = np.minimum(d, 1.15) ** 1.15
-    # a bright floor or lamp leaves nothing of the colour in the photo
-    lost = np.clip((s - .06) / .16, 0, 1)
-    d = d * (1 - lost) + np.maximum(d, .92) * lost
-    s = np.minimum(s, .06 + .24 * s)
-    # no dark line around what was mirrored
-    beside = cv2.GaussianBlur(cv2.dilate(lost, np.ones((15, 15), np.uint8)), (0, 0), 2)
-    d = d * (1 - beside) + cv2.morphologyEx(d, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))) * beside
-    return (np.dstack([d * .075, d * .275, d * .80]) + 0.85 * s[..., None]) * 255
-
-
-def from_silver(light, m):
-    d = np.clip(light / 172, 0, 1) ** 1.5
-    s = np.clip((light - 165) / 90, 0, 1)
-    d, s = (cv2.GaussianBlur(v.astype(np.float32), (0, 0), .8) for v in (d, s))
-    return (np.dstack([d * .055, d * .285, d * .90]) * (1 - .15 * s[..., None]) + (.015 * d + .13 * s)[..., None]) * 255
+    shape = np.clip((even / np.maximum(near(even, m, 60), 1)) ** depth, low, high)[..., None]
+    # what is turned to the sky mirrors it: lighter, not only brighter
+    lift = np.clip(shape - 1, 0, 1)
+    out = flat * np.minimum(shape, 1 + (shape - 1) * .5)
+    out = out + (np.float32([150, 190, 255]) - out) * np.clip(lift * .75, 0, .6)
+    # the sky in the paint under the lamps, down to the line where the road begins, as in the wing
+    line = np.interp(x[0], [0, 120, 230, 420, 600, 700, 780, 985, 1109], [560, 575, 560, 552, 575, 628, 632, 556, 566]).astype(np.float32)
+    line = cv2.GaussianBlur(line.reshape(1, -1), (0, 0), 16)[0]
+    sky = 1 / (1 + np.exp(np.clip((y - line) / 5, -30, 30)))
+    sky = sky * np.clip(1.1 - (line - y) / 260, .4, 1) * np.interp(x, [0, 150, 500, 800, 1109], [.45, .75, .8, 1, .9])
+    # and once more on the edge of the lip, soft
+    low_ = np.exp(-((y - np.interp(x[0], [0, 100, 450, 900, 1050], [715, 745, 815, 822, 775])) / 16) ** 2) * .32
+    out = out + (np.float32([150, 185, 250]) - out) * (.17 * np.maximum(sky, low_))[..., None]
+    # where it meets the wing it has its colour
+    seam = np.clip(1 - np.abs(np.interp(y, SEAM[1], SEAM[0]) - x) / 70, 0, 1) * (y > 495) * (y < 640)
+    wing = fill(bgr, (m > 0) & ~known, known)
+    w = cv2.GaussianBlur((seam ** 1.5).astype(np.float32), (0, 0), 6)[..., None]
+    return np.clip(out * (1 - w) + wing * np.clip(shape, .85, 1.05) * w, 0, 255).astype(np.float32)
 
 
 def small_away(white, least):
@@ -254,20 +259,14 @@ def build(name, here, work):
     for p in car['hide']:
         cv2.fillPoly(hide, [np.array(p) - corner], 1)
     photo = cv2.inpaint(photo, hide, 5, cv2.INPAINT_TELEA)
-    if 'slats' in car:
-        src, dst, gone = car['slats']
-        size = (photo.shape[1], photo.shape[0])
-        t = cv2.getAffineTransform(np.float32(src) - np.float32(corner), np.float32(dst) - np.float32(corner))
-        moved = cv2.warpAffine(photo, t, size, flags=cv2.INTER_CUBIC)
-        box = cv2.fillPoly(np.zeros(photo.shape[:2], np.float32), [np.int32([dst[0], dst[1], (dst[1][0], dst[2][1]), dst[2]]) - corner], 1)
-        box = cv2.GaussianBlur(cv2.erode(box, np.ones((7, 7))), (0, 0), 2)[..., None]
-        photo = photo * (1 - box) + np.minimum(photo, moved) * box
-        photo = photo.astype(np.uint8)
-        away = cv2.fillPoly(np.zeros(photo.shape[:2], np.uint8), [np.array(gone) - corner], 1)
+    if 'away' in car:
+        away = cv2.fillPoly(np.zeros(photo.shape[:2], np.uint8), [np.array(car['away']) - corner], 1)
         photo = cv2.inpaint(photo, away, 7, cv2.INPAINT_TELEA)
     photo = cv2.fastNlMeansDenoisingColored(photo, None, 5 if 'white' in car else 3, 9 if 'white' in car else 5, 5, 15)
     if 'blank' in car:
         cv2.fillPoly(photo, [np.array(car['blank']) - corner], (22, 21, 21), cv2.LINE_AA)
+    if 'slots' in car:
+        photo = slots(photo, corner, *car['slots'])
     new = bend.picture(photo).astype(np.float32)
     light = new @ np.array([0.11, 0.59, 0.30], np.float32)
 
@@ -283,7 +282,10 @@ def build(name, here, work):
         small_away(white, 3500)
         sure = np.max([bend.area(p) for p in car['paint']], 0)
         white = np.maximum(white, sure) * (1 - other)
-        paint_ = orange(light, white * (nose > .5), bend.area(car['lip']) * nose, bgr, m)
+        smooth = light.astype(np.float32)
+        for _ in range(4):   # patches of sun and shade go
+            smooth = cv2.bilateralFilter(smooth, 9, 16, 5)
+        paint_ = orange(smooth, white * (nose > .5), bgr, m, 1.0, .68, 1.12)
     elif 'red' in car:
         b, g, r = (cv2.GaussianBlur(new[..., i], (0, 0), .7) for i in range(3))
         white = np.clip((r - np.maximum(g, b) - 26) / 22, 0, 1) * (other < .5)
@@ -295,16 +297,25 @@ def build(name, here, work):
             if stat[i, cv2.CC_STAT_AREA] < 1200 and np.median(light[lab == i]) > 110:
                 white[cv2.dilate((lab == i).astype(np.uint8), np.ones((3, 3), np.uint8)) == 1] = 1
         white = np.max([white] + [bend.area(p) for p in car['paint']], 0) * (1 - other)
-        soft = new.astype(np.float32)
+        b, g, r = (new[..., i] for i in range(3))
+        shine = np.clip(np.minimum(g, b) - .30 * r, 0, 255)
+        bright = (r + .35 * np.minimum(shine, 90)).astype(np.float32)
+        # no dark line around what is mirrored
+        bright = cv2.morphologyEx(bright, cv2.MORPH_CLOSE, round_(9))
         for _ in range(2):
-            soft = cv2.bilateralFilter(soft, 7, 22, 3)
-        down = np.clip((np.arange(m.shape[0]) - 560) / 320, 0, 1)[:, None, None]
-        paint_ = from_red(soft, white) * (1.10 - .26 * down)
+            bright = cv2.bilateralFilter(bright, 9, 24, 4)
+        bright = cv2.GaussianBlur(bright, (0, 0), 1.2)
+        even = cv2.GaussianBlur(bend.area(car['even']), (0, 0), 5) * white
+        around = white * (1 - np.clip(bend.area(car['even']) * 1.5, 0, 1))
+        calm = cv2.GaussianBlur(bright * around, (0, 0), 22) / np.maximum(cv2.GaussianBlur(around.astype(np.float32), (0, 0), 22), 1e-3)
+        bright = bright * (1 - even) + calm * even
+        paint_ = orange(bright, white * (nose > .5), bgr, m, 1.5, .50, 1.35)
     else:
         white = np.clip((cv2.GaussianBlur(light, (0, 0), .8) - 84) / 26, 0, 1) * (other < .5)
         small_away(white, 2500)
         white *= 1 - other
-        paint_ = from_silver(light, white)
+        smooth = cv2.bilateralFilter(light.astype(np.float32), 7, 18, 4)
+        paint_ = orange(smooth, white * (nose > .5), bgr, m, .75, .62, 1.30)
 
     # black plastic, lamps and chrome: no rim of the old paint where they meet the new
     rest = np.where(cv2.dilate(white, np.ones((5, 5), np.uint8))[..., None] > .05, cv2.erode(new, np.ones((5, 5), np.uint8)), new)
@@ -322,22 +333,19 @@ def build(name, here, work):
             rest = rest * (1 - black) + 255 * (rest / 255) ** 1.4 * black
     front = rest * (1 - white[..., None]) + paint_ * white[..., None]
 
-    # the emblem as it is, not mirrored
+    # the emblem as it is, not mirrored: across and down as the car stands, not as the picture does
+    own, (px, py, w, h, fall) = car['emblem']
+    c, r, d = bend.place(px, py), bend.place(px + w, py + fall * w), bend.place(px, py + h)
+    e, (ex, ey, ew, eh, efall) = (cv2.imread(f'{here}/agya_2017_emblem.webp'), own) if own else (im[..., :3], EMBLEM)
+    t = cv2.getAffineTransform(np.float32([(ex, ey), (ex + ew, ey + efall * ew), (ex, ey + eh)]), np.float32([c, r, d]))
+    turn = np.linspace(0, 2 * np.pi, 90)[:, None]
+    ring = np.array([ex, ey]) + np.cos(turn) * np.array([ew, efall * ew]) + np.sin(turn) * np.array([0, eh])
+    disc = cv2.fillPoly(np.zeros(e.shape[:2], np.uint8), [np.round(ring * 16).astype(np.int32)], 255, cv2.LINE_AA, 4)
     size = (m.shape[1], m.shape[0])
-    own, (px, py, prx, pry) = car['emblem']
-    c, r, d = bend.place(px, py), bend.place(px + prx, py), bend.place(px, py + pry)
-    if own:
-        e = cv2.imread(f'{here}/{name}_emblem.webp')
-        ex, ey, erx, ery = own
-        t = cv2.getAffineTransform(np.float32([(ex, ey), (ex + erx, ey), (ex, ey + ery)]), np.float32([c, r, d]))
-    else:
-        e, (ex, ey, erx, ery) = photo, (px - car['corner'][0], py - car['corner'][1], prx, pry)
-        t = cv2.getAffineTransform(np.float32([(ex, ey), (ex - erx, ey), (ex, ey + ery)]), np.float32([c, r, d]))
-    if 'red' in car:
-        e = np.clip(cv2.merge([cv2.cvtColor(e, cv2.COLOR_BGR2GRAY)] * 3) * 1.2, 0, 255).astype(np.uint8)
-    disc = cv2.ellipse(np.zeros(e.shape[:2], np.uint8), (ex, ey), (erx - 1, ery - 1), 0, 0, 360, 255, -1, cv2.LINE_AA)
-    disc = cv2.GaussianBlur(cv2.warpAffine(disc, t, size).astype(np.float32) / 255, (0, 0), .8)[..., None]
-    front = front * (1 - disc) + cv2.warpAffine(e, t, size, flags=cv2.INTER_AREA).astype(np.float32) * disc
+    disc = cv2.GaussianBlur(cv2.warpAffine(disc, t, size).astype(np.float32) / 255, (0, 0), .7)[..., None]
+    e = cv2.warpAffine(e, t, size, flags=cv2.INTER_CUBIC).astype(np.float32)
+    e = np.repeat((e @ np.array([0.11, 0.59, 0.30], np.float32))[..., None], 3, 2)
+    front = front * (1 - disc) + e * disc
 
     # away with the nose of the Ayla, up to its bonnet, lamps, seams and wheel; the dark under the car stays
     old = cv2.fillPoly(np.zeros(m.shape, np.float32), [np.int32([(0, 380), (150, 395), (190, 455), (300, 474), (390, 474), (545, 490), (700, 484), (985, 388), (1048, 400), (985, 512), (1100, 612), (1050, 751),
@@ -363,8 +371,24 @@ def build(name, here, work):
     keep = alpha
     a = keep * (1 - nose) + nose
     out = (bgr * (keep * (1 - nose))[..., None] + front * nose[..., None]) / np.maximum(a, 1e-3)[..., None]
-    m = m * (1 - nose) + white * nose
+    # what is half paint and half black takes the new colour too
+    m = m * (1 - nose) + np.clip(white * 3, 0, 1) * (1 - np.clip(lamps * 1.5 - .5, 0, 1)) * nose
     alpha = a
+
+    # one clean gap between nose and wing
+    line = np.array([bend.place(*p) for p in car['seam']])
+    u = np.linspace(0, 1, 60)
+    line = np.c_[[np.interp(u, np.linspace(0, 1, len(line)), line[:, i]) for i in (0, 1)]].T
+    line = cv2.GaussianBlur(line.astype(np.float32), (1, 0), 4, borderType=cv2.BORDER_REPLICATE) * .8 + line * .2
+    at = [np.round(line * 16).astype(np.int32)]
+    band = cv2.polylines(np.zeros(m.shape, np.uint8), at, False, 1, 17, cv2.LINE_8, 4) * (m > .5).astype(np.uint8) * (lamps < .1).astype(np.uint8)
+    out = np.clip(out, 0, 255)
+    soft = cv2.inpaint(out.astype(np.uint8), band, 9, cv2.INPAINT_TELEA).astype(np.float32)
+    w = cv2.GaussianBlur(band.astype(np.float32), (0, 0), 1.5)[..., None]
+    out = out * (1 - w) + cv2.GaussianBlur(soft, (0, 0), 3) * w
+    m = np.maximum(m, band)
+    gap = cv2.GaussianBlur(cv2.polylines(np.zeros(m.shape, np.float32), at, False, 1, 2, cv2.LINE_AA, 4), (0, 0), .8)[..., None] * m[..., None]
+    out = out * (1 - .72 * np.clip(gap * 1.4, 0, 1))
 
     moulding, sticker = (render(s, work).astype(np.float32) * (what in car) for s, what in zip(drawn(), ('moulding', 'sticker')))
     la = moulding[..., 3:] / 255 * m[..., None]
