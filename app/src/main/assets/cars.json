@@ -30,11 +30,10 @@
 {"key": "agya_2020", "name": "Agya 1.2 G 2020", "gloss": "gloss_agya_2020.png", "rim": "rim_agya_2020.png", "plate": [201, 694, 443, 717, 443, 824, 200, 797],
  "headlights": [[810, 497, 150, 1], [145, 490, 95, 0.8]], "daylights": [],
  "colours": [
-  {"key": "yellow", "name": "Yellow", "rgb": [0.95, 0.74, 0.03], "curve": 0.75, "shine": 0.7, "mirror": 0.7},
+  {"key": "red", "name": "Red", "rgb": [0.72, 0.035, 0.045], "curve": 0.9, "shine": 0.8},
   {"key": "orange", "name": "Orange Metallic"},
   {"key": "white", "name": "White", "rgb": [0.86, 0.87, 0.88], "curve": 0.7, "shine": 0.55, "mirror": 0.35},
   {"key": "silver", "name": "Silver Metallic", "rgb": [0.66, 0.68, 0.7], "curve": 1.15, "shine": 0.75, "mirror": 0.6},
   {"key": "grey", "name": "Grey Metallic", "rgb": [0.25, 0.265, 0.28], "curve": 1.1, "shine": 0.75},
-  {"key": "black", "name": "Black", "rgb": [0.035, 0.036, 0.04], "curve": 1, "shine": 0.8},
-  {"key": "red", "name": "Red", "rgb": [0.72, 0.035, 0.045], "curve": 0.9, "shine": 0.8}]}
+  {"key": "black", "name": "Black", "rgb": [0.035, 0.036, 0.04], "curve": 1, "shine": 0.8}]}
 ]

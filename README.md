@@ -270,7 +270,7 @@ Setelah angkanya diubah, jalankan `tools/cities/make.sh <folder kerja>` untuk me
 | Ayla 1.2 R Deluxe 2017 | Orange Metallic, Icy White, Classic Silver Metallic, Dark Grey Metallic, Ultra Black, Red Solid |
 | Ayla 1.2 R 2020 (facelift Maret 2020) | Orange Metallic, Yellow Metallic, Glittering Silver Metallic, Icy White, Dark Grey Metallic, Ultra Black, Red Solid |
 | Agya 1.2 TRD S 2017 | Yellow, White, Silver Metallic, Grey Metallic, Black, Red |
-| Agya 1.2 G 2020 (facelift Maret 2020) | Yellow, Orange Metallic, White, Silver Metallic, Grey Metallic, Black, Red |
+| Agya 1.2 G 2020 (facelift Maret 2020) | Red, Orange Metallic, White, Silver Metallic, Grey Metallic, Black |
 
 Warna diingat untuk tiap mobil. Mobil dicat sekali saat dimuat, jadi warna lain tidak menambah kerja GPU.
 Warna Ayla dari [Mobil123](https://www.mobil123.com/berita/ini-daftar-harga-varian-new-daihatsu-ayla/45006); warna Agya dari
@@ -278,6 +278,7 @@ Warna Ayla dari [Mobil123](https://www.mobil123.com/berita/ini-daftar-harga-vari
 [Otodriver](https://otodriver.com/berita/2017/toyota-agya-facelift-resmi-dijual-harga-rp-127-151-jutaan-toybaijbaan), karena brosur resmi 2017 tidak ditemukan.
 Warna 2020 dari Kumparan: [Ayla](https://kumparan.com/kumparanoto/new-ayla-facelift-2020-resmi-meluncur-simak-ini-detailnya-1t3TRfEl4Fs) dan
 [Agya](https://kumparan.com/kumparanoto/12-ubahan-toyota-agya-facelift-2020-1t3o5eJAkrB). Keduanya tidak merinci warna per tipe, dan Agya hanya disebut warnanya tanpa nama resmi.
+Kuning tidak ada untuk Agya 1.2 G 2020 karena menurut [TopGear](https://www.topgear.com.ph/news/car-news/2020-toyota-wigo-facelift-indonesia-a4354-20200320) hanya untuk TRD S.
 
 Menambah mobil lain (jenis atau tahun lain) tidak perlu mengubah kode Kotlin selama sudut pandang dan letak rodanya sama:
 
