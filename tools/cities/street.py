@@ -17,12 +17,19 @@ TREES = ['tree1', 'palm1', '', 'tree2', 'palm1', '', 'tree1', '', 'palm1', 'palm
 # where a building begins in the 256 m of the picture, how deep and how high it is: its end wall shows when it comes by
 ENDS = {'metro': [[22, 15, 20.4], [66, 24, 14.2], [180, 15, 21], [204, 9, 8]], 'town': [[20, 11, 9.9], [61, 12, 14.9], [102, 18, 9.6], [186, 11, 6.8], [208.5, 9, 8]]}
 
+# the picture is drawn up to the first height all along, and higher only between these places: empty air costs time too
+TALL = {'metro': [10.3, [21.7, 49.5, 22.6], [65.6, 92, 14.4], [92, 112, 17], [112, 138.4, 14.4], [179.6, 201.4, 21.2]], 'town': [11.2, [60.7, 81.8, 17.2], [116, 132, 12.4]]}
+
 
 def load(work, n, w, h):
     d, l = [cv2.resize(q, (w, h), interpolation=cv2.INTER_AREA) for q in (pre(read(f'{work}/street_{n}_day.png')), read(f'{work}/street_{n}_night.png')[..., :3])]; return d, l
 
 
-def lights(name, l): cv2.imwrite(TEX + name + '_lights.webp', to(cv2.resize(l, (l.shape[1] // 2, l.shape[0] // 2), interpolation=cv2.INTER_AREA)), [cv2.IMWRITE_WEBP_QUALITY, 84])
+def lights(name, l):
+    # the glow around the lights is in the picture, so the shader has to look only once
+    wide = lambda q, x: cv2.GaussianBlur(q, (0, 0), x, borderType=cv2.BORDER_CONSTANT)
+    l = np.clip(l + .4 * wide(l, 5), 0, 1)
+    cv2.imwrite(TEX + name + '_lights.webp', to(cv2.resize(l, (l.shape[1] // 2, l.shape[0] // 2), interpolation=cv2.INTER_AREA)), [cv2.IMWRITE_WEBP_QUALITY, 84])
 
 
 def main(work):
@@ -34,7 +41,7 @@ def main(work):
     save('street_things.webp', d, 86); lights('street_things', l)
     at = {n: [x / W, y / H, w / W, h / H, a, b] for n, (x, y, w, h, a, b) in AT.items()}; at['roof'] = [(x + 32) / W, (y + 16) / H, (w - 64) / W, (h - 32) / H, 10, 0]
     row = lambda k, q: f'  "{k}": {json.dumps(q)}'
-    open(TEX + '../street.json', 'w').write('{\n' + ',\n'.join([row(k, [round(v, 5) for v in q]) for k, q in at.items()] + [row('trees', TREES), row('ends', ENDS)]) + '\n}\n')
+    open(TEX + '../street.json', 'w').write('{\n' + ',\n'.join([row(k, [round(v, 5) for v in q]) for k, q in at.items()] + [row('trees', TREES), row('ends', ENDS), row('tall', TALL)]) + '\n}\n')
 
 
 if __name__ == '__main__': main(sys.argv[1])

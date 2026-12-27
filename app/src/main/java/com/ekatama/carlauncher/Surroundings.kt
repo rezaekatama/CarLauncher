@@ -17,7 +17,7 @@ class Props(json: JSONObject) {
     /** Where it is in the picture, 0..1, and its size in metres. */
     class Prop(val u: Float, val v: Float, val uw: Float, val vh: Float, val w: Float, val h: Float)
 
-    private val all = json.keys().asSequence().filter { it != "trees" && it != "ends" }.associateWith { k ->
+    private val all = json.keys().asSequence().filter { it !in listOf("trees", "ends", "tall") }.associateWith { k ->
         json.getJSONArray(k).let { a -> FloatArray(6) { a.getDouble(it).toFloat() } }.let { Prop(it[0], it[1], it[2], it[3], it[4], it[5]) }
     }
 
@@ -40,6 +40,19 @@ class Props(json: JSONObject) {
 
     /** The end wall of a building: where it begins in the picture of the street, how deep and how high it is, in metres. */
     class End(val x: Float, val depth: Float, val height: Float)
+
+    /** The part of a picture that is drawn: all of it up to [low], and up to the height of [towers] only where they are. */
+    class Skyward(val low: Float, val towers: List<Tower>)
+    class Tower(val x: Float, val width: Float, val height: Float)
+
+    val tall: Map<String, Skyward> = json.getJSONObject("tall").let { o ->
+        o.keys().asSequence().associateWith { k ->
+            val a = o.getJSONArray(k)
+            Skyward(a.getDouble(0).toFloat(), List(a.length() - 1) { i ->
+                a.getJSONArray(i + 1).let { Tower(it.getDouble(0).toFloat(), (it.getDouble(1) - it.getDouble(0)).toFloat(), it.getDouble(2).toFloat()) }
+            })
+        }
+    }
 
     /** By the name of the picture, from the nearest to the furthest. */
     val ends: Map<String, List<End>> = json.getJSONObject("ends").let { o ->

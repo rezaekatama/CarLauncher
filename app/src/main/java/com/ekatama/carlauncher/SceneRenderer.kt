@@ -126,6 +126,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         private val side = town?.let { if (it.glow >= 1f) "metro" else "town" }
         val street = side?.let { listOf("street_hedge", "street_$it", "street_${it}_lights", "street_things", "street_things_lights") }.orEmpty()
         val ends = side?.let(props.ends::getValue).orEmpty()
+        val tall = side?.let(props.tall::getValue)
         val busway = town?.busway == true
         val trains = town?.rail.orEmpty().map(props::train)
         val streetTex = IntArray(street.size)
@@ -943,8 +944,15 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         }
         rgb("uTint", CITY, 1.25f)
         f("uLights", lights)
-        f("uUv", ((-12 - block) / SIDE_L % 1).toFloat(), 1f, (1400 / SIDE_L).toFloat(), -1f)
-        stand(-12f, SIDE_T, 0f, 1400f, SIDE_H)
+        val tall = land.tall ?: return
+        f("uUv", ((-12 - block) / SIDE_L % 1).toFloat(), 1f, (1400 / SIDE_L).toFloat(), -tall.low / SIDE_H)
+        stand(-12f, SIDE_T, 0f, 1400f, tall.low)
+        for (n in 3 downTo -1) for (o in tall.towers) {
+            val s = o.x + (block % SIDE_L).toFloat() + n * SIDE_L.toFloat()
+            if (s + o.width < 0f || s > 700f) continue
+            f("uUv", o.x / SIDE_L.toFloat(), 1 - tall.low / SIDE_H, o.width / SIDE_L.toFloat(), (tall.low - o.height) / SIDE_H)
+            stand(s, SIDE_T, tall.low, o.width, o.height - tall.low)
+        }
 
         tex("uTex", 0, things)
         tex("uGlow", 1, thingsGlow)
@@ -1162,6 +1170,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         f("uRect", -vp.offX, -vp.offY, vp.dw, vp.dh)
         f("uDark", look[SCRIM])
         f("uRail", RAIL_W - vp.offX)
+        f("uStreet", if (land.city) 1f else 0f)
         draw()
     }
 

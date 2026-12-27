@@ -18,10 +18,8 @@ void main() {
     vec4 t = texture2D(uTex, uv);
     vec3 c = mix(uHaze * t.a, uTint * t.rgb, uClear * (1.0 - 0.30 * vUv.y));
     if (uLights > 0.0) {
-        // the smaller copies of the picture serve as the glow around the lights
-        vec3 near = texture2D(uGlow, uv, 2.5).rgb;
-        vec3 wide = texture2D(uGlow, uv, 4.5).rgb;
-        c += (texture2D(uGlow, uv).rgb + 0.45 * near + 0.35 * wide) * uLights;
+        // a smaller copy of the picture serves as the glow around the lights
+        c += (texture2D(uGlow, uv).rgb + 0.78 * texture2D(uGlow, uv, 3.4).rgb) * uLights;
     }
     gl_FragColor = vec4(c, t.a);
 }

@@ -764,5 +764,6 @@ class LogicTest {
         for (n in listOf("hedge", "metro", "metro_lights", "town", "town_lights", "things", "things_lights")) {
             assertTrue(n, File("src/main/assets/tex/street_$n.webp").exists())
         }
+        for (t in props.tall.values) assertTrue(t.towers.all { it.width > 0 && it.height > t.low && it.height <= 24f })
     }
 }

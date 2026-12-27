@@ -382,6 +382,8 @@ class MainActivity : Activity() {
         row.addView(weatherText)
         ui.addView(row, box(226f, 262f + lift, 700f, 54f))
         dateRow = row
+        // for when something bright passes behind them
+        for (v in listOf(clock, date, weatherText)) v.setShadowLayer(px(8f).toFloat(), 0f, px(1f).toFloat(), 0xB0000000.toInt())
 
         // status row
         val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END }
