@@ -122,8 +122,11 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         val glow = town?.glow ?: 0.9f
         val row: String? = if (json.has("row")) json.getString("row") else null   // of the tea or the rice beside the road
         var rowTex = 0
+        /** The buildings across the street: glass and malls in the big cities, shophouses elsewhere. */
+        val street = town?.let { if (it.glow >= 1f) "street_metro" else "street_town" }?.let { listOf("street_hedge", it, "${it}_lights", "street_things", "street_things_lights") }.orEmpty()
+        val streetTex = IntArray(street.size)
         val strips = listOfNotNull(hills, far, near)
-        val textures get() = (strips.flatMap { listOf(it.tex, it.lights) } + rowTex).filter { it != 0 }
+        val textures get() = (strips.flatMap { listOf(it.tex, it.lights) } + rowTex + streetTex.toList()).filter { it != 0 }
 
         /** What slides over the paint, and the colour the surroundings give it. */
         val mirror: String = json.getString("mirror")
@@ -135,8 +138,8 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     }
 
     /** The pictures of a [Land]: one for each strip, the lights of those that have them, what the paint mirrors, and a row of tea or rice. */
-    private class LandPictures(val strips: List<Bitmap>, val lights: List<Bitmap>, val mirror: Bitmap, val row: Bitmap?) {
-        fun recycle() = (strips + lights + mirror + listOfNotNull(row)).forEach(Bitmap::recycle)
+    private class LandPictures(val strips: List<Bitmap>, val lights: List<Bitmap>, val mirror: Bitmap, val row: Bitmap?, val street: List<Bitmap>) {
+        fun recycle() = (strips + lights + mirror + street + listOfNotNull(row)).forEach(Bitmap::recycle)
     }
 
     private val loader = Executors.newSingleThreadExecutor()
@@ -150,6 +153,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     @Volatile private var pendingLand: Pair<Land, LandPictures>? = null
     private val cities: Cities
     private val skyline: Skyline
+    private val props = Props(JSONObject(text("street.json")))
     private var loadingLand: Scenery? = null
     private var carPlate = ""
     @Volatile private var pendingCar: Bitmap? = null
@@ -162,6 +166,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private lateinit var pWater: Program
     private lateinit var pPaddy: Program
     private lateinit var pTea: Program
+    private lateinit var pStand: Program
     private lateinit var pRoad: Program
     private lateinit var pWall: Program
     private lateinit var pCar: Program
@@ -204,6 +209,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     // motion state; doubles, wrapped, so a day of driving does not lose precision
     private var speed = 0f
     private var dist = 0.0
+    private var block = 0.0                             // and for the streets of a city
     private var field = 0.0                             // the same for the rice, which repeats less often
     private var angle = 0.0
     private var clock = 0.0
@@ -250,7 +256,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private fun pictures(l: Land): LandPictures {
         val rows = l.town?.let { skyline.draw(it, lite) }.orEmpty()
         val files = l.strips.mapNotNull { it.file }.map(::bitmap)
-        return LandPictures(files + rows.map { it.day }, rows.map { it.lights } + listOfNotNull(l.lights).map(::bitmap), bitmap(l.mirror), l.row?.let(::bitmap))
+        return LandPictures(files + rows.map { it.day }, rows.map { it.lights } + listOfNotNull(l.lights).map(::bitmap), bitmap(l.mirror), l.row?.let(::bitmap), l.street.map { bitmap("$it.webp") })
     }
 
     fun setState(s: SceneState) {
@@ -267,6 +273,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         pWater = program("world", "water")
         pPaddy = program("world", "paddy")
         pTea = program("world", "tea")
+        pStand = program("stand", "stand")
         pRoad = program("world", "road")
         pWall = program("world", "wall")
         pCar = program("body", "car")
@@ -518,6 +525,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         val step = (speed * dt).toDouble()
         dist = (dist + step) % 24.0
         field = (field + step) % 96.0
+        block = (block + step) % (SLOTS * 12.0)
         angle = (angle + step / WHEEL_RADIUS) % (2 * PI)
         clock += dt
         panSky = (panSky + step * 2e-5) % 1.0
@@ -854,7 +862,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         f("uLamp", beam)
     }
 
-    /** Kerb, pavement, barrier and lamp posts in town, a guard rail elsewhere. */
+    /** Kerb, pavement and all that stands behind them in town, a guard rail elsewhere. */
     private fun walls() {
         val d = dist.toFloat()
         use(pWall)
@@ -871,17 +879,106 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
             wall(4f, 9.6f, 0f, 0f, 0.5f)
             return
         }
-        wall(1f, 9f, 0.18f, 1.2f, 0f)
+        wall(1f, 9f, 0.18f, 2.75f, 0f)
         wall(0f, 9f, 0f, 0f, 0.18f)
-        wall(2f, 10.2f, 0.18f, 0f, 0.80f)
-        f("uKind", 3f)
-        f("uAxA", 0.16f, 0f, 0f)
-        f("uAxB", 0f, 0f, 9f)
-        for (k in -1..7) {
-            f("uOrg", -12f + 24f * k + d, 10.4f, 0f)
+        over()
+        street()
+    }
+
+    /** What stands beside the road in town, from the furthest to the nearest. tools/cities/street.py makes the pictures. */
+    private fun street() {
+        val (hedge, side, sideGlow, things, thingsGlow) = land.streetTex
+        val lights = look[LIGHTS] * look[LIGHTS]
+        val first = (block / 12).toInt()
+        val into = (block % 12).toFloat()
+
+        use(pStand)
+        f("uDist", dist.toFloat())
+        rgb("uHaze", HAZE)
+        tex("uTex", 0, side)
+        tex("uGlow", 1, sideGlow)
+        rgb("uTint", CITY, 1.15f)
+        far(0.0030f, 0.20f)
+        f("uLamp", 0f)
+        f("uLights", lights)
+        f("uUv", ((-12 - block) / SIDE_L % 1).toFloat(), 1f, (1500 / SIDE_L).toFloat(), -1f)
+        stand(-12f, SIDE_T, 0f, 1500f, SIDE_H)
+
+        tex("uTex", 0, things)
+        tex("uGlow", 1, thingsGlow)
+        rgb("uTint", ROAD)
+        far(0.0045f, 0.5f)
+        f("uLamp", lamp * 0.45f)
+        f("uLights", 0f)
+        for (k in 11 downTo -1) {
+            val id = (k - first).mod(SLOTS)
+            val p = props.trees[id % props.trees.size] ?: continue
+            val size = 0.88f + id * 3 % 4 * 0.08f
+            val s = 12 * k + into + id * 5 % 8 * 0.45f - 1.5f
+            val w = p.w * size
+            uv(p)
+            // turned to the camera
+            f("uOrg", s - 0.325f * w, 13.4f + 0.38f * w, 0f)
+            f("uAxA", 0.65f * w, -0.76f * w, 0f)
+            f("uAxB", 0f, 0f, p.h * size)
             draw()
         }
+
+        tex("uTex", 0, hedge)
+        far(0.0045f, 0.5f, min(1f, speed / 7f) * 0.8f)
+        f("uLamp", lamp * 0.8f)
+        f("uUv", ((-14 - dist) / 24).toFloat(), 1f, 214f / 24f, -1f)
+        stand(-14f, 11.7f, 0.16f, 214f, 1.5f)
+
+        tex("uTex", 0, things)
+        far(0.0045f, 0.5f)
+        f("uLights", lights)
+        for (k in 7 downTo -1) {
+            val s = -12f + 24f * k + dist.toFloat()
+            use(pWall)
+            f("uKind", 3f)
+            f("uAxA", 0.16f, 0f, 0f)
+            f("uAxB", 0f, 0f, 9f)
+            f("uOrg", s, 9.5f, 0f)
+            draw()
+            use(pStand)
+            if (s > -8f) {   // the banner hangs across the pavement
+                uv(props.banner)
+                f("uOrg", s + 0.08f, 9.45f, 1.95f)
+                f("uAxA", 0f, -props.banner.w, 0f)
+                f("uAxB", 0f, 0f, props.banner.h)
+                draw()
+            }
+            val id = (2 * k - first).mod(SLOTS) % 64
+            if (id == 20) busStop(24f * k + into - 5f) else if (id == 21) busStop(24f * k + into - 17f)
+        }
     }
+
+    /** Its glass wall, its ceiling and its front, so it has depth when it passes. */
+    private fun busStop(s: Float) {
+        if (s < -13f) return
+        uv(props.stopBack)
+        stand(s, 11.5f, 0.18f, props.stopBack.w, props.stopBack.h)
+        uv(props.stopRoof)
+        f("uOrg", s, 10.1f, 2.84f)
+        f("uAxB", 0f, 1.4f, 0f)
+        draw()
+        uv(props.stopFront)
+        stand(s, 10.1f, 0.18f, props.stopFront.w, props.stopFront.h)
+    }
+
+    /** Along the road from [s], [t] metres to the side of the car. */
+    private fun stand(s: Float, t: Float, foot: Float, length: Float, height: Float) {
+        f("uOrg", s, t, foot)
+        f("uAxA", length, 0f, 0f)
+        f("uAxB", 0f, 0f, height)
+        draw()
+    }
+
+    private fun uv(p: Props.Prop) = f("uUv", p.u, p.v + p.vh, p.uw, -p.vh)
+
+    /** How fast it fades into the haze, and how much of it at most. */
+    private fun far(rate: Float, most: Float, blur: Float = 0f) = f("uFar", rate + 0.06f * fog, most + (1 - most) * fog, blur)
 
     private fun car(moving: Boolean) {
         use(pCar)
@@ -1046,6 +1143,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         (if (l.town != null) listOf(l.far, l.near) else listOf(l.near)).filterNotNull().zip(pictures.lights).forEach { (s, bmp) -> s.lights = upload(bmp, GL_REPEAT, GL_CLAMP_TO_EDGE) }
         tEnv = upload(pictures.mirror, GL_REPEAT, GL_CLAMP_TO_EDGE, mip = false)
         l.rowTex = pictures.row?.let { upload(it, GL_REPEAT, GL_CLAMP_TO_EDGE) } ?: 0
+        pictures.street.forEachIndexed { i, bmp -> l.streetTex[i] = upload(bmp, if (i < 3) GL_REPEAT else GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE) }
     }
 
     private fun upload(bmp: Bitmap, wrapS: Int, wrapT: Int, mip: Boolean = true): Int {
@@ -1115,6 +1213,12 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         /** Metres until the mirrored surroundings repeat. Longer than life, so they glide instead of flicker. */
         const val SHINE_M = 60.0
         private const val ROWS = 6
+        /** Places for a tree, 12 m apart, until the street begins anew. */
+        const val SLOTS = 192
+        /** Of the buildings across the street, in metres: how far they are, how high the picture is and how long. */
+        private const val SIDE_T = 100f
+        private const val SIDE_H = 12.8f
+        private const val SIDE_L = 288.0
         /** Headlights that are on in daylight. */
         private const val DAY_BEAM = 0.8f
         private const val WHEEL_RADIUS = 0.2915   // 175/65 R14

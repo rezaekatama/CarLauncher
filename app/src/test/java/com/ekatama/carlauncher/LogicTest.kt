@@ -747,4 +747,17 @@ class LogicTest {
         stamp(day, lights, 0, 0, 2, 2, c, Pixels(2, 2), -1f, 1f, 1f, true, 255)
         assertEquals(listOf("00000000", "00000000", "FF102030", "00000000"), c.hex())
     }
+
+    @Test
+    fun `the streets of a city have all their pictures`() {
+        val props = Props(JSONObject(File("src/main/assets/street.json").readText()))
+        assertTrue(props.trees.filterNotNull().size > props.trees.size / 2)
+        assertEquals(0, SceneRenderer.SLOTS % props.trees.size)   // or they jump when the street begins anew
+        for (p in props.trees.filterNotNull() + props.stopBack + props.stopFront + props.stopRoof + props.banner) {
+            assertTrue(p.u >= 0 && p.v >= 0 && p.u + p.uw <= 1.001f && p.v + p.vh <= 1.001f && p.w > 0)
+        }
+        for (n in listOf("hedge", "metro", "metro_lights", "town", "town_lights", "things", "things_lights")) {
+            assertTrue(n, File("src/main/assets/tex/street_$n.webp").exists())
+        }
+    }
 }

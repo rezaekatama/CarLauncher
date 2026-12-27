@@ -11,6 +11,23 @@ private fun kmBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double) =
 /** A city with a skyline of its own. [km] around its centre it is shown; [hills] is how high its mountains stand, 0 = none. */
 class City(val key: String, val name: String, val lat: Double, val lon: Double, val km: Double, val glow: Float, val hills: Float)
 
+/** Trees, a bus stop and a banner for the streets of a city: assets/street.json, made by tools/cities. */
+class Props(json: JSONObject) {
+    /** Where it is in the picture, 0..1, and its size in metres. */
+    class Prop(val u: Float, val v: Float, val uw: Float, val vh: Float, val w: Float, val h: Float)
+
+    private val all = json.keys().asSequence().filter { it != "trees" }.associateWith { k ->
+        json.getJSONArray(k).let { a -> FloatArray(6) { a.getDouble(it).toFloat() } }.let { Prop(it[0], it[1], it[2], it[3], it[4], it[5]) }
+    }
+
+    /** One after the other along the road; null leaves the place empty. */
+    val trees: List<Prop?> = json.getJSONArray("trees").let { a -> List(a.length()) { i -> a.getString(i).takeIf(String::isNotEmpty)?.let(all::getValue) } }
+    val stopBack = all.getValue("halte1")
+    val stopFront = all.getValue("halte2")
+    val stopRoof = all.getValue("roof")
+    val banner = all.getValue("banner")
+}
+
 /** assets/cities.json, made by tools/cities. */
 class Cities(json: JSONObject) {
     val all: List<City> = json.getJSONObject("cities").let { o ->

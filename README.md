@@ -235,6 +235,10 @@ Bodetabek, Solo, Malang, Cirebon, Tasikmalaya, Kediri, Mataram, Medan, Pekanbaru
 Banjarmasin, Balikpapan, Samarinda, Makassar, Manado, Ambon, Ternate, dan Jayapura punya kepadatan, tinggi gedung, dan gunung
 sendiri, tanpa ikon. Kota lain memakai suasana umum.
 
+Tepi jalannya digambar terpisah: trotoar, taman pembatas, pohon peneduh dan palem, tiang lampu dengan umbul-umbul, halte setiap
+768 m, dan deretan bangunan di seberang taman. Kota dengan `glow` 1,0 ke atas mendapat gedung perkantoran, mal, dan kafe; kota
+lain mendapat ruko dan swalayan. Gambarnya dibuat `tools/cities/street.html`, dan urutan pohonnya ada di `street.py`.
+
 Angkanya ada di tabel `CITIES` dalam `tools/cities/cities.py`:
 
 | Parameter | Arti |
@@ -284,7 +288,7 @@ mengunduh sampul album bila pemutar memberikannya sebagai tautan. **Kembali otom
 - Peta jenis daerah: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA
   WorldCover consortium ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), diolah menjadi kotak 1,5 km, dan
   ketinggian dari Terrain Tiles.
-- Gedung dan ikon kota: model sederhana buatan sendiri (`tools/cities`), tanpa foto. Begitu juga kebun teh,
+- Gedung, ikon, dan tepi jalan kota: model dan gambar sederhana buatan sendiri (`tools/cities`), tanpa foto; nama tokonya karangan. Begitu juga kebun teh,
   sawah, vila, rumah kampung, dan Masjid At-Ta'awun. Pohonnya dari panorama Poly Haven di atas (CC0), pinusnya dari
   [Misty Pines](https://polyhaven.com/a/misty_pines) (CC0). Gunung di belakang kota dan kebun teh dihitung dari Terrain Tiles.
 - Cuaca: [NOAA Aviation Weather Center](https://aviationweather.gov).
