@@ -110,7 +110,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     }
 
     /** [town]: which city, null for the country. */
-    private class Land(val scenery: Scenery, json: JSONObject, val town: City?) {
+    private class Land(val scenery: Scenery, json: JSONObject, val town: City?, props: Props) {
         /** The mountains behind a city. */
         val hills = town?.takeIf { it.hills > 0 }?.let { Strip("hills_${it.key}.webp", 2048f, 304 - it.hills, it.hills, 0.25) }
 
@@ -123,7 +123,10 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         val row: String? = if (json.has("row")) json.getString("row") else null   // of the tea or the rice beside the road
         var rowTex = 0
         /** The buildings across the street: glass and malls in the big cities, shophouses elsewhere. */
-        val street = town?.let { if (it.glow >= 1f) "street_metro" else "street_town" }?.let { listOf("street_hedge", it, "${it}_lights", "street_things", "street_things_lights") }.orEmpty()
+        private val side = town?.let { if (it.glow >= 1f) "metro" else "town" }
+        val street = side?.let { listOf("street_hedge", "street_$it", "street_${it}_lights", "street_things", "street_things_lights") }.orEmpty()
+        val ends = side?.let(props.ends::getValue).orEmpty()
+        val busway = town?.busway == true
         val streetTex = IntArray(street.size)
         val strips = listOfNotNull(hills, far, near)
         val textures get() = (strips.flatMap { listOf(it.tex, it.lights) } + rowTex + streetTex.toList()).filter { it != 0 }
@@ -249,7 +252,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         }
     }
 
-    private fun land(s: Scenery, town: String) = Land(s, sceneries.getJSONObject(s.key), if (s == Scenery.CITY) cities[town] else null)
+    private fun land(s: Scenery, town: String) = Land(s, sceneries.getJSONObject(s.key), if (s == Scenery.CITY) cities[town] else null, props)
 
     private fun isWanted(l: Land) = l.scenery == scenery && (l.town == null || l.town.key == cities[city].key)
 
@@ -885,43 +888,72 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         street()
     }
 
+    /** Where place [id] of every 64 is now, in metres along the road, or [NOWHERE]. */
+    private fun place(id: Int): Float {
+        val first = (block / 12).toInt()
+        for (k in 12 downTo -4) if ((k - first).mod(64) == id) return 12 * k + (block % 12).toFloat()
+        return NOWHERE
+    }
+
     /** What stands beside the road in town, from the furthest to the nearest. tools/cities/street.py makes the pictures. */
     private fun street() {
         val (hedge, side, sideGlow, things, thingsGlow) = land.streetTex
         val lights = look[LIGHTS] * look[LIGHTS]
         val first = (block / 12).toInt()
         val into = (block % 12).toFloat()
+        val crossing = place(46)
+        val stop = place(20)
+
+        if (crossing > -20f) {   // on the road, so before everything that stands
+            f("uKind", 2f)
+            f("uDist2", crossing + 1.8f)
+            f("uShadow", if (lite) 0f else look[SHADOW])
+            f("uHead", if (lite) 0f else beam)
+            f("uOrg", crossing - 1f, -1.2f, 0.004f)
+            f("uAxA", 7f, 0f, 0f)
+            f("uAxB", 0f, 9.7f, 0f)
+            draw()
+        }
 
         use(pStand)
         f("uDist", dist.toFloat())
         rgb("uHaze", HAZE)
         tex("uTex", 0, side)
         tex("uGlow", 1, sideGlow)
-        rgb("uTint", CITY, 1.15f)
-        far(0.0030f, 0.20f)
+        far(0.0018f, 0.24f)
         f("uLamp", 0f)
+        // the end walls first: they are behind what grows in front of them
+        rgb("uTint", CITY, 0.80f)
+        f("uLights", lights * 0.55f)
+        for (n in 0 downTo -1) for (i in land.ends.indices.reversed()) {
+            val e = land.ends[i]
+            val s = e.x + (block % SIDE_L).toFloat() + n * SIDE_L.toFloat()
+            if (s < 2f || s > 170f) continue
+            f("uUv", e.x / SIDE_L.toFloat(), 1f, e.depth / SIDE_L.toFloat(), -e.height / SIDE_H)
+            f("uOrg", s, SIDE_T, 0f)
+            f("uAxA", 0f, e.depth, 0f)
+            f("uAxB", 0f, 0f, e.height)
+            draw()
+        }
+        rgb("uTint", CITY, 1.25f)
         f("uLights", lights)
-        f("uUv", ((-12 - block) / SIDE_L % 1).toFloat(), 1f, (1500 / SIDE_L).toFloat(), -1f)
-        stand(-12f, SIDE_T, 0f, 1500f, SIDE_H)
+        f("uUv", ((-12 - block) / SIDE_L % 1).toFloat(), 1f, (1400 / SIDE_L).toFloat(), -1f)
+        stand(-12f, SIDE_T, 0f, 1400f, SIDE_H)
 
         tex("uTex", 0, things)
         tex("uGlow", 1, thingsGlow)
-        rgb("uTint", ROAD)
         far(0.0045f, 0.5f)
+        if (land.busway && stop != NOWHERE) station(stop, lights)
+        rgb("uTint", ROAD)
         f("uLamp", lamp * 0.45f)
         f("uLights", 0f)
         for (k in 11 downTo -1) {
             val id = (k - first).mod(SLOTS)
+            if (land.busway && id % 64 in 19..22) continue   // nothing in front of the station
             val p = props.trees[id % props.trees.size] ?: continue
             val size = 0.88f + id * 3 % 4 * 0.08f
             val s = 12 * k + into + id * 5 % 8 * 0.45f - 1.5f
-            val w = p.w * size
-            uv(p)
-            // turned to the camera
-            f("uOrg", s - 0.325f * w, 13.4f + 0.38f * w, 0f)
-            f("uAxA", 0.65f * w, -0.76f * w, 0f)
-            f("uAxB", 0f, 0f, p.h * size)
-            draw()
+            facing(p, s, 13.4f, size)
         }
 
         tex("uTex", 0, hedge)
@@ -933,8 +965,13 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         tex("uTex", 0, things)
         far(0.0045f, 0.5f)
         f("uLights", lights)
+        var shown = land.busway || stop < -13f
         for (k in 7 downTo -1) {
             val s = -12f + 24f * k + dist.toFloat()
+            if (!shown && s < stop) {
+                busStop(stop)
+                shown = true
+            }
             use(pWall)
             f("uKind", 3f)
             f("uAxA", 0.16f, 0f, 0f)
@@ -942,21 +979,34 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
             f("uOrg", s, 9.5f, 0f)
             draw()
             use(pStand)
-            if (s > -8f) {   // the banner hangs across the pavement
-                uv(props.banner)
-                f("uOrg", s + 0.08f, 9.45f, 1.95f)
-                f("uAxA", 0f, -props.banner.w, 0f)
-                f("uAxB", 0f, 0f, props.banner.h)
-                draw()
-            }
-            val id = (2 * k - first).mod(SLOTS) % 64
-            if (id == 20) busStop(24f * k + into - 5f) else if (id == 21) busStop(24f * k + into - 17f)
         }
+        if (!shown) busStop(stop)
+        // green for a moving car
+        if (crossing > -20f) facing(if (speed > 1f) props.green else props.red, crossing - 0.29f, 9.65f, 1f, 0.18f)
+    }
+
+    /** The big bus stop in the middle of the road: its end, its long side, and a bus in front of it. */
+    private fun station(s: Float, lights: Float) {
+        val front = props.station
+        val end = props.stationEnd
+        val bus = props.bus
+        f("uLamp", lamp * 0.3f)
+        f("uLights", lights)
+        rgb("uTint", ROAD, 0.8f)
+        uv(end)
+        f("uOrg", s, 20f + end.w, 0f)
+        f("uAxA", 0f, -end.w, 0f)
+        f("uAxB", 0f, 0f, end.h)
+        draw()
+        rgb("uTint", ROAD)
+        uv(front)
+        stand(s, 20f, 0f, front.w, front.h)
+        uv(bus)
+        stand(s + 19f, 17f, 0f, bus.w, bus.h)
     }
 
     /** Its glass wall, its ceiling and its front, so it has depth when it passes. */
     private fun busStop(s: Float) {
-        if (s < -13f) return
         uv(props.stopBack)
         stand(s, 11.5f, 0.18f, props.stopBack.w, props.stopBack.h)
         uv(props.stopRoof)
@@ -965,6 +1015,16 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         draw()
         uv(props.stopFront)
         stand(s, 10.1f, 0.18f, props.stopFront.w, props.stopFront.h)
+    }
+
+    /** Turned to the camera, with its middle at [s], [t]. */
+    private fun facing(p: Props.Prop, s: Float, t: Float, size: Float, foot: Float = 0f) {
+        val w = p.w * size
+        uv(p)
+        f("uOrg", s - 0.325f * w, t + 0.38f * w, foot)
+        f("uAxA", 0.65f * w, -0.76f * w, 0f)
+        f("uAxB", 0f, 0f, p.h * size)
+        draw()
     }
 
     /** Along the road from [s], [t] metres to the side of the car. */
@@ -1216,9 +1276,10 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         /** Places for a tree, 12 m apart, until the street begins anew. */
         const val SLOTS = 192
         /** Of the buildings across the street, in metres: how far they are, how high the picture is and how long. */
-        private const val SIDE_T = 100f
-        private const val SIDE_H = 12.8f
-        private const val SIDE_L = 288.0
+        private const val SIDE_T = 60f
+        private const val SIDE_H = 24f
+        private const val SIDE_L = 256.0
+        private const val NOWHERE = -1000f
         /** Headlights that are on in daylight. */
         private const val DAY_BEAM = 0.8f
         private const val WHEEL_RADIUS = 0.2915   // 175/65 R14

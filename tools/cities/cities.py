@@ -12,13 +12,14 @@ FAR_W, NEAR_W, SIDE = 2048, 4096, 256
 # tall:  towers in the skyline (0..1), and high: how tall the tallest are
 # mid:   buildings of 5 to 20 floors among the houses near the road
 # glow:  how bright the lights are at night
+# busway: the bus stops are the big ones in the middle of the road
 # hills: direction to look for the mountains, how much higher than in reality they are shown, and, if one of them should
 #        be in view at the start, the direction of that one
 # green: big trees among the houses (0..1)
 # marks: landmarks near the road, in this order
 CITIES = {
     #            latitude, longitude, km around it
-    'jakarta':     dict(at=(-6.200, 106.820, 14), name='Jakarta', tall=1.00, high=1.00, mid=.95, glow=1.35, marks=['monas', 'gbk', 'selamat', 'dpr', 'pancoran', 'istiqlal']),
+    'jakarta':     dict(at=(-6.200, 106.820, 14), name='Jakarta', tall=1.00, high=1.00, mid=.95, glow=1.35, busway=True, marks=['monas', 'gbk', 'selamat', 'dpr', 'pancoran', 'istiqlal']),
     'bodetabek':   dict(at=(-6.260, 106.830, 42), name='Bodetabek', tall=.50, high=.70, mid=.60, glow=1.05),
     'bandung':     dict(at=(-6.915, 107.620, 17), name='Bandung', tall=.24, high=.52, mid=.40, glow=.95, hills=(18, 1.75), marks=['sate', 'pasupati']),
     'surabaya':    dict(at=(-7.270, 112.740, 18), name='Surabaya', tall=.68, high=.80, mid=.70, glow=1.15, hills=(204, 1.0), marks=['pahlawan', 'suramadu']),
@@ -113,6 +114,7 @@ def main(work):
     os.makedirs(ASSETS + 'cities', exist_ok=True); at = atlas(work); order = list(at); out = {'sprites': list(at.values()), 'cities': {}}
     for k, c in CITIES.items():
         o = {'name': c['name'], 'glow': c['glow']}
+        if c.get('busway'): o['busway'] = True
         if c['at']: o['at'] = c['at']
         with open(ASSETS + f'cities/{k}.json', 'w') as f: json.dump(compose(k, c, at, order), f, separators=(',', ':'))
         if 'hills' in c:

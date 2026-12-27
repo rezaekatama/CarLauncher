@@ -8,15 +8,16 @@ import kotlin.math.hypot
 private fun kmBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double) =
     hypot((lat1 - lat2) * 111.195, (lon1 - lon2) * 111.195 * cos(Math.toRadians(lat1)))
 
-/** A city with a skyline of its own. [km] around its centre it is shown; [hills] is how high its mountains stand, 0 = none. */
-class City(val key: String, val name: String, val lat: Double, val lon: Double, val km: Double, val glow: Float, val hills: Float)
+/** A city with a skyline of its own. [km] around its centre it is shown; [hills] is how high its mountains stand, 0 = none.
+ * [busway]: its bus stops are the big ones in the middle of the road. */
+class City(val key: String, val name: String, val lat: Double, val lon: Double, val km: Double, val glow: Float, val hills: Float, val busway: Boolean)
 
-/** Trees, a bus stop and a banner for the streets of a city: assets/street.json, made by tools/cities. */
+/** Trees, bus stops and traffic lights for the streets of a city: assets/street.json, made by tools/cities. */
 class Props(json: JSONObject) {
     /** Where it is in the picture, 0..1, and its size in metres. */
     class Prop(val u: Float, val v: Float, val uw: Float, val vh: Float, val w: Float, val h: Float)
 
-    private val all = json.keys().asSequence().filter { it != "trees" }.associateWith { k ->
+    private val all = json.keys().asSequence().filter { it != "trees" && it != "ends" }.associateWith { k ->
         json.getJSONArray(k).let { a -> FloatArray(6) { a.getDouble(it).toFloat() } }.let { Prop(it[0], it[1], it[2], it[3], it[4], it[5]) }
     }
 
@@ -25,7 +26,21 @@ class Props(json: JSONObject) {
     val stopBack = all.getValue("halte1")
     val stopFront = all.getValue("halte2")
     val stopRoof = all.getValue("roof")
-    val banner = all.getValue("banner")
+    val station = all.getValue("station")
+    val stationEnd = all.getValue("stationend")
+    val bus = all.getValue("bus")
+    val red = all.getValue("stop")
+    val green = all.getValue("go")
+
+    /** The end wall of a building: where it begins in the picture of the street, how deep and how high it is, in metres. */
+    class End(val x: Float, val depth: Float, val height: Float)
+
+    /** By the name of the picture, from the nearest to the furthest. */
+    val ends: Map<String, List<End>> = json.getJSONObject("ends").let { o ->
+        o.keys().asSequence().associateWith { k ->
+            o.getJSONArray(k).let { a -> List(a.length()) { i -> a.getJSONArray(i).let { End(it.getDouble(0).toFloat(), it.getDouble(1).toFloat(), it.getDouble(2).toFloat()) } } }
+        }
+    }
 }
 
 /** assets/cities.json, made by tools/cities. */
@@ -36,7 +51,7 @@ class Cities(json: JSONObject) {
             val at = c.optJSONArray("at")
             City(
                 k, c.getString("name"), at?.getDouble(0) ?: 0.0, at?.getDouble(1) ?: 0.0, at?.getDouble(2) ?: 0.0,
-                c.getDouble("glow").toFloat(), c.optDouble("hills", 0.0).toFloat(),
+                c.getDouble("glow").toFloat(), c.optDouble("hills", 0.0).toFloat(), c.optBoolean("busway"),
             )
         }.toList()
     }

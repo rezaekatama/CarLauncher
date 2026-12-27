@@ -3,7 +3,7 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-// uKind 0 = kerb (black/white blocks), 1 = pavement, 3 = lamp post, 4 = guard rail
+// uKind 0 = kerb (black/white blocks), 1 = pavement, 2 = zebra crossing, 3 = lamp post, 4 = guard rail
 varying vec2 vRoad;
 varying vec2 vTexR;
 varying vec3 vMisc;
@@ -11,9 +11,12 @@ uniform sampler2D uTex;
 uniform vec3 uHaze;
 uniform vec3 uTint;
 uniform float uKind;
+uniform float uDist2;    // where the crossing is
 uniform float uFog;
 uniform float uLamp;
 uniform float uStep;
+uniform float uShadow;   // of the car, on the crossing; 0 in light mode, where a later layer has both
+uniform float uHead;     // headlights, likewise
 void main() {
     float s = vMisc.x;
     float h = vMisc.y;
@@ -33,6 +36,20 @@ void main() {
         float d = abs(mod(s, 1.2) - 0.6);
         v -= 0.16 * smoothstep(0.02 + soft, 0.0, d) * 0.02 / (0.02 + soft * 0.4);
         strip = smoothstep(0.02 + z * 0.002, 0.0, abs(across - 1.45) - 0.17);
+    } else if (uKind < 2.5) {
+        // bars of half a metre, and the line to stop at
+        float s0 = vRoad.x - uDist2;
+        float aa = 0.01 + z * z * 0.0004;
+        float edge = 0.04 + uStep * 0.5 + z * 0.006;
+        float bars = smoothstep(0.25 + aa, 0.25 - aa, abs(mod(vRoad.y, 1.0) - 0.5)) * smoothstep(1.6 + edge, 1.6 - edge, abs(s0));
+        float halt = smoothstep(0.17 + edge, 0.17 - edge, abs(s0 - 3.2)) * 0.34 / (0.34 + uStep);
+        float side = smoothstep(-1.15, -1.05, vRoad.y) * smoothstep(8.45, 8.35, vRoad.y);
+        cover = max(bars, halt) * side * (0.72 + 0.5 * (grain - 0.5));
+        float sh = smoothstep(-1.15, -0.35, vRoad.x) * smoothstep(3.45, 2.65, vRoad.x)
+            * smoothstep(-0.38, 0.18, vRoad.y) * smoothstep(1.95, 1.2, vRoad.y);
+        v = 0.94 * (1.0 - uShadow * sh);
+        float a = max(-(vRoad.x + 0.75), 0.0);
+        v += uHead * 1.2 * smoothstep(1.3 + a * 0.45, 0.2, abs(vRoad.y - 0.75)) * smoothstep(0.0, 0.7, a) * exp(-a * 0.20);
     } else if (uKind < 3.5) {
         float d = (mod(s, 24.0) - 12.0) / 0.16;   // round, and lit from the left
         v = 0.20 + 0.34 * clamp(1.0 - abs(d - 0.34) * 1.9, 0.0, 1.0);

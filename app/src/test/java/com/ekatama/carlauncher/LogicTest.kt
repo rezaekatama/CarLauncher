@@ -753,9 +753,10 @@ class LogicTest {
         val props = Props(JSONObject(File("src/main/assets/street.json").readText()))
         assertTrue(props.trees.filterNotNull().size > props.trees.size / 2)
         assertEquals(0, SceneRenderer.SLOTS % props.trees.size)   // or they jump when the street begins anew
-        for (p in props.trees.filterNotNull() + props.stopBack + props.stopFront + props.stopRoof + props.banner) {
+        for (p in props.trees.filterNotNull() + props.stopBack + props.stopFront + props.stopRoof + props.station + props.stationEnd + props.bus + props.red + props.green) {
             assertTrue(p.u >= 0 && p.v >= 0 && p.u + p.uw <= 1.001f && p.v + p.vh <= 1.001f && p.w > 0)
         }
+        for (e in listOf("metro", "town").flatMap(props.ends::getValue)) assertTrue(e.x in 0f..256f && e.height <= 24f)
         for (n in listOf("hedge", "metro", "metro_lights", "town", "town_lights", "things", "things_lights")) {
             assertTrue(n, File("src/main/assets/tex/street_$n.webp").exists())
         }

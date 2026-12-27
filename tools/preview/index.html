@@ -68,16 +68,25 @@ function walls(m){const step=m.v/(lite?30:60);use(wall);f('uDist',m.d);samp('uTe
  if(!street){over();f('uKind',4);f('uOrg',-14,9.6,0);f('uAxB',0,0,.5);draw();return}
  f('uKind',1);f('uOrg',-14,9,.18);f('uAxB',0,2.75,0);draw();f('uKind',0);f('uOrg',-14,9,0);f('uAxB',0,0,.18);draw();standing(m)}
 // what stands beside the road in the city, from the furthest to the nearest, as in SceneRenderer.kt
-function standing(m){const b=m.block,light=L[7]*L[7],s0=-12;over();use(stand);f('uDist',m.d);f('uHaze',...haze);
+function standing(m){const b=m.block,light=L[7]*L[7],s0=-12,busway=CITY.busway,first=Math.floor(b/12),into=b%12,mod=(a,n)=>(a%n+n)%n;over();
  const quad=(o,a,b,uv)=>{f('uOrg',...o);f('uAxA',...a);f('uAxB',...b);f('uUv',...uv);draw()},far=(k,max,blur)=>f('uFar',k+.06*fogA,max+(1-max)*fogA,blur),uv=n=>[AT[n][0],AT[n][1]+AT[n][3],AT[n][2],-AT[n][3]];
- samp('uTex',0,T.side);samp('uGlow',1,T.sideGlow);far(.0030,.20,0);f('uTint',...L.slice(3,6).map(x=>x*1.15));f('uLamp',0);f('uLights',light);quad([s0,100,0],[1500,0,0],[0,0,12.8],[(s0-b)/288,1,1500/288,-1]);
- samp('uTex',0,T.things);samp('uGlow',1,T.thingsGlow);far(.0045,.5,0);f('uTint',...L.slice(8,11));f('uLamp',lamp*.45);f('uLights',0);
- const first=Math.floor(b/12);for(let k=11;k>=-1;k--){const id=((k-first)%192+192)%192,n=AT.trees[id%AT.trees.length];if(!n)continue;const[,,,,w,h]=AT[n],s=12*k+b%12+id*5%8*.45-1.5,size=.88+id*3%4*.08;quad([s-.325*w*size,13.4+.38*w*size,0],[.65*w*size,-.76*w*size,0],[0,0,h*size],uv(n))}
+ // the zebra crossing by the traffic lights: place 46 of every 64
+ const at=(id,from,to)=>{for(let k=to;k>=from;k--)if(mod(k-first,64)==id)return 12*k+into;return null},cross=at(46,-2,12);
+ if(cross!==null){f('uKind',2);f('uDist2',cross+1.8);f('uShadow',lite?0:L[18]);f('uHead',lite?0:beam);f('uOrg',cross-1,-1.2,.004);f('uAxA',7,0,0);f('uAxB',0,9.7,0);draw();f('uAxA',214,0,0)}
+ use(stand);f('uDist',m.d);f('uHaze',...haze);
+ samp('uTex',0,T.side);samp('uGlow',1,T.sideGlow);far(.0018,.24,0);f('uLamp',0);const tint=k=>f('uTint',...L.slice(3,6).map(x=>x*k));
+ tint(.80);f('uLights',light*.55);const ends=AT.ends[side.slice(7)];for(let n=0;n>=-1;n--)for(let i=ends.length-1;i>=0;i--){const[x,d,h]=ends[i],s=x+b%256+n*256;if(s>2&&s<170)quad([s,60,0],[0,d,0],[0,0,h],[x/256,1,d/256,-h/24])}
+ tint(1.25);f('uLights',light);quad([s0,60,0],[1400,0,0],[0,0,24],[(s0-b)/256,1,1400/256,-1]);
+ samp('uTex',0,T.things);samp('uGlow',1,T.thingsGlow);far(.0045,.5,0);
+ if(busway){const s=at(20,-4,11);if(s!==null){f('uLamp',lamp*.3);f('uLights',light);f('uTint',...L.slice(8,11).map(x=>x*.8));quad([s,23.4,0],[0,-3.4,0],[0,0,5.5],uv('stationend'));f('uTint',...L.slice(8,11));quad([s,20,0],[36,0,0],[0,0,5.5],uv('station'));quad([s+19,17,0],[12,0,0],[0,0,3.2],uv('bus'))}}
+ f('uTint',...L.slice(8,11));f('uLamp',lamp*.45);f('uLights',0);
+ for(let k=11;k>=-1;k--){const id=mod(k-first,192),n=AT.trees[id%AT.trees.length];if(!n||busway&&id%64>=19&&id%64<=22)continue;const[,,,,w,h]=AT[n],s=12*k+into+id*5%8*.45-1.5,size=.88+id*3%4*.08;quad([s-.325*w*size,13.4+.38*w*size,0],[.65*w*size,-.76*w*size,0],[0,0,h*size],uv(n))}
  samp('uTex',0,T.hedge);far(.0045,.5,Math.min(1,m.v/7)*.8);f('uLamp',lamp*.8);quad([-14,11.7,.16],[214,0,0],[0,0,1.5],[(-14-m.d)/24,1,214/24,-1]);
- samp('uTex',0,T.things);far(.0045,.5,0);f('uLights',light);for(let k=7;k>=-1;k--){
-  const s=-12+24*k+m.d;use(wall);f('uKind',3);f('uAxA',.16,0,0);f('uAxB',0,0,9);f('uOrg',s,9.5,0);draw();use(stand);if(s>-8)quad([s+.08,9.45,1.95],[0,-.62,0],[0,0,1.7],uv('banner'));
-  const id=(((2*k-first)%192)+192)%192;if(id%64==20||id%64==21){const h=12*(2*k+(id%2?-1:0))+b%12-5;if(h>-13){quad([h,11.5,.18],[10,0,0],[0,0,2.625],uv('halte1'));quad([h,10.1,2.84],[10,0,0],[0,1.4,0],[AT.roof[0],AT.roof[1],AT.roof[2],AT.roof[3]]);quad([h,10.1,.18],[10,0,0],[0,0,3],uv('halte2'))}}}
-}
+ samp('uTex',0,T.things);far(.0045,.5,0);f('uLights',light);const halt=busway?null:at(20,-2,11);let shown=halt===null||halt<-13;
+ const stop=()=>{shown=true;quad([halt,11.5,.18],[10,0,0],[0,0,2.625],uv('halte1'));quad([halt,10.1,2.84],[10,0,0],[0,1.4,0],AT.roof.slice(0,4));quad([halt,10.1,.18],[10,0,0],[0,0,3],uv('halte2'))};
+ for(let k=7;k>=-1;k--){const s=-12+24*k+m.d;if(!shown&&s<halt)stop();use(wall);f('uKind',3);f('uAxA',.16,0,0);f('uAxB',0,0,9);f('uOrg',s,9.5,0);draw();use(stand)}if(!shown)stop();
+ // it is green for a moving car
+ if(cross!==null)quad([cross-.5,9.9,.18],[.42,-.49,0],[0,0,3.5],uv(m.v>1?'go':'stop'))}
 const body=on=>{if(on&&(bob[0]||bob[1])){f('uMove',...bob);gl.drawArrays(gl.TRIANGLE_STRIP,4,mesh.length/2)}else{f('uMove',0,0);draw()}};
 function car_(m,on){use(car);f('uRect',722,128,900,559.5);f('uPart',0,0,1,1);samp('uTex',0,T.car);f('uTint',...L.slice(11,14));f('uLift',...L.slice(14,17));f('uSat',L[17]);f('uFlash',flash);samp('uGloss',1,T.gloss);samp('uEnv',2,T.env);f('uShine',on*m.shine,m.d/24);f('uHaze',...haze);f('uLamp',on*street*lamp);f('uAround',...L.slice(3,6).map((x,i)=>x*LAND*SC.around[i]),SC.around[3]);body(on)}
 function rims(m){const step=m.v/(lite?30:60);use(rim);samp('uTex',0,T.rim);const g=Math.min(45,step/.2915*57.3*.75);let i=0;while(i<2&&g>CELLS[i+1])i++;f('uCellA',i);f('uCellB',i+1);f('uMix',Math.min(1,(g-CELLS[i])/(CELLS[i+1]-CELLS[i])));f('uRot',Math.cos(m.a),Math.sin(m.a));

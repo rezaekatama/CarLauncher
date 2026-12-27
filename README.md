@@ -235,9 +235,15 @@ Bodetabek, Solo, Malang, Cirebon, Tasikmalaya, Kediri, Mataram, Medan, Pekanbaru
 Banjarmasin, Balikpapan, Samarinda, Makassar, Manado, Ambon, Ternate, dan Jayapura punya kepadatan, tinggi gedung, dan gunung
 sendiri, tanpa ikon. Kota lain memakai suasana umum.
 
-Tepi jalannya digambar terpisah: trotoar, taman pembatas, pohon peneduh dan palem, tiang lampu dengan umbul-umbul, halte setiap
-768 m, dan deretan bangunan di seberang taman. Kota dengan `glow` 1,0 ke atas mendapat gedung perkantoran, mal, dan kafe; kota
-lain mendapat ruko dan swalayan. Gambarnya dibuat `tools/cities/street.html`, dan urutan pohonnya ada di `street.py`.
+Tepi jalannya digambar terpisah: trotoar, taman pembatas, pohon peneduh dan palem, tiang lampu, halte, lampu merah dengan zebra
+cross (masing-masing setiap 768 m), dan deretan bangunan di seberang jalan. Tidak ada iklan atau spanduk.
+
+- Kota dengan `glow` 1,0 ke atas: hotel, mal dengan pintu masuk kaca, plaza dengan air mancur, gedung kantor, dan kafe.
+- Kota lain: ruko, hotel dan mal yang lebih kecil, dan plaza.
+- Kota dengan `busway` (Jakarta): halte besar Transjakarta di tengah jalan, dengan bus di depannya.
+- Lampu merahnya hijau selama mobil berjalan, dan merah saat mobil berhenti.
+
+Gambarnya dibuat `tools/cities/street.html`; urutan pohon dan letak dinding samping gedung ada di `street.py`.
 
 Angkanya ada di tabel `CITIES` dalam `tools/cities/cities.py`:
 
@@ -288,7 +294,7 @@ mengunduh sampul album bila pemutar memberikannya sebagai tautan. **Kembali otom
 - Peta jenis daerah: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA
   WorldCover consortium ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), diolah menjadi kotak 1,5 km, dan
   ketinggian dari Terrain Tiles.
-- Gedung, ikon, dan tepi jalan kota: model dan gambar sederhana buatan sendiri (`tools/cities`), tanpa foto; nama tokonya karangan. Begitu juga kebun teh,
+- Gedung, ikon, dan tepi jalan kota: model dan gambar sederhana buatan sendiri (`tools/cities`), tanpa foto; nama mal dan hotelnya karangan. Begitu juga kebun teh,
   sawah, vila, rumah kampung, dan Masjid At-Ta'awun. Pohonnya dari panorama Poly Haven di atas (CC0), pinusnya dari
   [Misty Pines](https://polyhaven.com/a/misty_pines) (CC0). Gunung di belakang kota dan kebun teh dihitung dari Terrain Tiles.
 - Cuaca: [NOAA Aviation Weather Center](https://aviationweather.gov).
