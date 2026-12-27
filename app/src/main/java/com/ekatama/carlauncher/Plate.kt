@@ -25,15 +25,15 @@ fun plateText(typed: String?): String {
     return parts?.groupValues?.drop(1)?.filter { it.isNotEmpty() }?.joinToString(" ") ?: s.take(PLATE_MAX).trim()
 }
 
-/** Draws the number plate, white with black letters, over the one in the photo of the car. */
+/** Draws the number plate, white with black letters, over the one in the picture of the car. */
 internal object Plate {
-    // the plate lying flat, and where its corners are in the 1800x1119 photo
+    // the plate lying flat
     private const val W = 1380f
     private const val H = 640f
-    private val CORNERS = floatArrayOf(212f, 643f, 446f, 665f, 447f, 775f, 216f, 751f)
 
-    fun draw(context: Context, car: Bitmap, text: String) {
-        val to = FloatArray(8) { CORNERS[it] * if (it % 2 == 0) car.width / 1800f else car.height / 1119f }
+    /** [corners]: where it is, in an 1800x1119 picture of the car. */
+    fun draw(context: Context, car: Bitmap, corners: FloatArray, text: String) {
+        val to = FloatArray(8) { corners[it] * if (it % 2 == 0) car.width / 1800f else car.height / 1119f }
         val place = Matrix().apply { setPolyToPoly(floatArrayOf(0f, 0f, W, 0f, W, H, 0f, H), 0, to, 0, 4) }
         val canvas = Canvas(car)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)

@@ -55,7 +55,7 @@ class Viewport(val width: Int, val height: Int) {
  * a frame is then little more than the asphalt, the wheels and that one picture on top. Its part with the car bends when
  * the car goes over a bump.
  */
-class SceneRenderer(private val context: Context, private val onNeedsFrames: (Boolean) -> Unit) : GLSurfaceView.Renderer {
+class SceneRenderer(private val context: Context, dress: Dress, private val onNeedsFrames: (Boolean) -> Unit) : GLSurfaceView.Renderer {
 
     /** Speed to show, m/s. The renderer eases towards it so 1 Hz GPS fixes look continuous. */
     @Volatile var targetSpeed = 0f
@@ -68,8 +68,8 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     /** Which of [Cities] is shown when [scenery] is a city. */
     @Volatile var city = Cities.ELSEWHERE
 
-    /** The text on the number plate. */
-    @Volatile var plate = PLATE
+    /** Which car, in which colour, with which number plate. */
+    @Volatile var dress = dress
 
     /** Weak hardware: no moving reflections, half the frame rate, most of the picture reused. */
     @Volatile var lite = false
@@ -160,8 +160,10 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private val skyline: Skyline
     private val props = Props(JSONObject(text("street.json")))
     private var loadingLand: Scenery? = null
-    private var carPlate = ""
-    @Volatile private var pendingCar: Bitmap? = null
+    private var wantedDress: Dress? = null
+    private lateinit var shownDress: Dress
+    private class CarPictures(val dress: Dress, val car: Bitmap, val gloss: Bitmap)
+    @Volatile private var pendingCar: CarPictures? = null
     private var loadingCar = false
 
     private lateinit var pSky: Program
@@ -297,10 +299,11 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         tRoad = upload(bitmap("road.png"), GL_REPEAT, GL_REPEAT)
         loadingCar = false
         pendingCar = null
-        carPlate = plate
-        tCar = upload(carWith(carPlate), GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
+        dress.let {
+            wantedDress = it
+            showCar(carIn(it))
+        }
         tRim = upload(bitmap("rim.png"), GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
-        tGloss = upload(bitmap("gloss.png"), GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE, mip = false)
         tRain = upload(bitmap("rain.png"), GL_REPEAT, GL_REPEAT)
 
         // the GL context is new: every texture and framebuffer name from before is gone
@@ -601,15 +604,15 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         pendingCar?.let {
             pendingCar = null
             loadingCar = false
-            glDeleteTextures(1, intArrayOf(tCar), 0)
-            tCar = upload(it, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
+            glDeleteTextures(2, intArrayOf(tCar, tGloss), 0)
+            showCar(it)
             stale = true
         }
-        if (carPlate != plate && !loadingCar) {
-            val text = plate
-            carPlate = text
+        if (wantedDress != dress && !loadingCar) {
+            val d = dress
+            wantedDress = d
             loadingCar = true
-            loader.execute { pendingCar = carWith(text) }
+            loader.execute { pendingCar = carIn(d) }
         }
         if (!isWanted(land) && loadingLand == null) {
             val l = land(scenery, city)
@@ -1093,6 +1096,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         f("uSat", look[SAT])
         f("uFlash", flash)
         tex("uGloss", 1, tGloss)
+        f("uMirror", shownDress.colour.mirror)
         tex("uEnv", 2, tEnv)
         // one street light every 24 m, in step with the posts
         f("uShine", if (moving) panShine.toFloat() else 0f, dist.toFloat() / 24f)
@@ -1146,10 +1150,8 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     private fun glows(lift: Float) {
         glBlendFunc(GL_ONE, GL_ONE)
         use(pGlow)
-        glow(810f, 497f, lift, 150f, 1f, 0.95f, 0.84f, beam)
-        glow(145f, 490f, lift, 95f, 1f, 0.95f, 0.84f, beam * 0.8f)
-        glow(478f, 832f, lift, 30f, 0.9f, 0.96f, 1f, 0.25f + 0.5f * beam)
-        glow(210f, 798f, lift, 26f, 0.9f, 0.96f, 1f, 0.25f + 0.5f * beam)
+        for (l in shownDress.car.headlights) glow(l[0], l[1], lift, l[2], 1f, 0.95f, 0.84f, beam * l[3])
+        for (l in shownDress.car.daylights) glow(l[0], l[1], lift, l[2], 0.9f, 0.96f, 1f, 0.25f + 0.5f * beam)
     }
 
     private fun rain() {
@@ -1229,12 +1231,23 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inScaled = false })
     } ?: error("Cannot decode $name")
 
-    private fun carWith(plate: String): Bitmap {
-        val car = context.assets.open("tex/car.webp").use {
+    /** The picture of the car, painted and with its plate on, and what it mirrors. */
+    private fun carIn(d: Dress): CarPictures {
+        val car = context.assets.open("tex/${d.car.picture}").use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inScaled = false; inMutable = true })
-        } ?: error("Cannot decode car.webp")
-        Plate.draw(context, car, plate)
-        return car
+        } ?: error("Cannot decode ${d.car.picture}")
+        if (!d.colour.original) bitmap(d.car.mask).let { mask ->
+            d.colour.paint(car, mask)
+            mask.recycle()
+        }
+        Plate.draw(context, car, d.car.plate, d.plate)
+        return CarPictures(d, car, bitmap(d.car.gloss))
+    }
+
+    private fun showCar(pictures: CarPictures) {
+        shownDress = pictures.dress
+        tCar = upload(pictures.car, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
+        tGloss = upload(pictures.gloss, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE, mip = false)
     }
 
     private fun makeSky(key: String, bmp: Bitmap) =

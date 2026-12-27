@@ -39,6 +39,8 @@
     <string name="l_paddy">Sawah</string>
     <string name="l_lake">Danau</string>
     <string name="l_sea">Laut</string>
+    <string name="s_car">Mobil</string>
+    <string name="s_colour">Warna mobil</string>
     <string name="s_plate">Nomor plat</string>
     <string name="save">Simpan</string>
     <string name="s_time">Waktu latar</string>

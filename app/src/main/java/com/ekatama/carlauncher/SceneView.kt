@@ -27,7 +27,7 @@ private const val LITE_PIXELS = 1280f * 720f
 private const val BOOT_MS = 120_000L
 private const val SETTLE_MS = 8_000L
 
-class SceneView(context: Context, lite: Boolean) : GLSurfaceView(context) {
+class SceneView(context: Context, dress: Dress, lite: Boolean) : GLSurfaceView(context) {
     private var level = 0
     private var slow = 0
     private var busy = true
@@ -46,7 +46,7 @@ class SceneView(context: Context, lite: Boolean) : GLSurfaceView(context) {
     var surfaceHeight = 0
         private set
 
-    val renderer = SceneRenderer(context) { b ->
+    val renderer = SceneRenderer(context, dress) { b ->
         post {
             busy = b
             pace()

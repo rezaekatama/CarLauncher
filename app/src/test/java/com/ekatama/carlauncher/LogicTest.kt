@@ -1,5 +1,6 @@
 package com.ekatama.carlauncher
 
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -765,5 +766,38 @@ class LogicTest {
             assertTrue(n, File("src/main/assets/tex/street_$n.webp").exists())
         }
         for (t in props.tall.values) assertTrue(t.towers.all { it.width > 0 && it.height > t.low && it.height <= 24f })
+    }
+
+    @Test
+    fun everyCarHasItsPicturesAndColours() {
+        val cars = Cars(JSONArray(File("src/main/assets/cars.json").readText()))
+        assertEquals("ayla_2017", cars[null].key)
+        assertEquals("ayla_2017", cars["sold"].key)
+        assertEquals("orange", cars[null].colour(null).key)
+        assertEquals("orange", cars[null].colour("yellow").key)   // the Agya came in yellow, the Ayla did not
+        for (car in cars.all) {
+            for (f in listOf(car.picture, car.mask, car.gloss)) assertTrue(f, File("src/main/assets/tex/$f").exists())
+            assertEquals(car.key, car.colours.size, car.colours.map { it.key }.toSet().size)
+        }
+        assertEquals(cars.all.size, cars.all.map { it.key }.toSet().size)
+    }
+
+    @Test
+    fun paintKeepsLightAndShadow() {
+        val car = Cars(JSONArray(File("src/main/assets/cars.json").readText()))["ayla_2017"]
+        fun luma(c: Int) = (c shr 16 and 255) * 0.3 + (c shr 8 and 255) * 0.59 + (c and 255) * 0.11
+        val door = 0xFF942600.toInt()
+        val shadow = 0xFF451200.toInt()
+        val sky = 0xFFFAD0C0.toInt()
+        assertEquals(door, car.colour("orange").paint(door))
+        for (c in car.colours.filter { !it.original }) {
+            assertTrue(c.key, luma(c.paint(shadow)) < luma(c.paint(door)))
+            assertTrue(c.key, luma(c.paint(door)) < luma(c.paint(sky)))
+            assertEquals(c.key, 0x80, c.paint(door and 0xFFFFFF or (0x80 shl 24)) ushr 24)
+        }
+        val white = car.colour("white").paint(door)
+        assertTrue(luma(white) > 180)
+        assertTrue(kotlin.math.abs((white shr 16 and 255) - (white and 255)) < 12)
+        assertTrue(luma(car.colour("black").paint(door)) < 25)
     }
 }

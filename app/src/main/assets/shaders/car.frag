@@ -10,6 +10,7 @@ uniform vec3 uLift;      // ambient bounce
 uniform float uSat;
 uniform float uFlash;
 uniform sampler2D uGloss;  // r: metres along the car / 4, g: what it mirrors (road .. sky), b: how shiny
+uniform float uMirror;     // light paint hardly shows what it mirrors
 uniform sampler2D uEnv;    // blurred surroundings, tiling in x
 uniform vec2 uShine;       // offset of the surroundings, of the street lights
 uniform vec3 uHaze;
@@ -23,6 +24,7 @@ void main() {
     c += t.rgb * uFlash * 0.8;
     // surroundings and street lights sliding over paint and glass, front to back
     vec3 g = texture2D(uGloss, vUv).rgb;
+    g.b *= uMirror;
     float e = texture2D(uEnv, vec2(g.r * 0.9 - uShine.x, 1.0 - g.g)).r - 0.5;
     float q = fract(g.r * 1.15 - uShine.y) - 0.5;
     float band = max(1.0 - q * q * 45.0, 0.0);

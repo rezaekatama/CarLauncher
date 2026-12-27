@@ -9,6 +9,7 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 - **29 kota punya suasana sendiri**: Jakarta padat dan gemerlap dengan Monas dan GBK, Bandung lebih lapang dengan Gedung
   Sate dan Tangkuban Perahu. Lihat [Suasana kota](#suasana-kota).
 - **Pemandangan bisa mengikuti lokasi GPS** (Pengaturan › Pemandangan › Otomatis). Lihat [Pemandangan otomatis](#pemandangan-otomatis).
+- **Mobil dan warnanya bisa diganti**: Ayla 1.2 R Deluxe 2017 atau Agya 1.2 TRD S 2017, dalam warna yang memang dijual.
 - **Nomor plat bisa diganti**, papan putih dengan huruf hitam.
 - **Langit mengikuti cuaca** di sekitar mobil, dari pengamatan bandara terdekat: cerah, berawan, mendung, kabut, hujan, badai.
 - **Roda berputar dan jalan bergerak** sesuai kecepatan GPS, dan berhenti saat mobil berhenti.
@@ -53,7 +54,7 @@ adb shell appwidget grantbind --package com.ekatama.carlauncher --user 0
 ## Pakai
 
 - **Tekan lama** sebuah pintasan untuk mengganti aplikasinya. Geser baris pintasan untuk pindah halaman.
-- **Pengaturan** (roda gigi): pilih pemandangan, ganti nomor plat, kunci waktu atau cuaca tertentu, coba mode demo 60 km/jam, sembunyikan angka km/jam.
+- **Pengaturan** (roda gigi): pilih pemandangan, ganti mobil, warna, dan nomor plat, kunci waktu atau cuaca tertentu, coba mode demo 60 km/jam, sembunyikan angka km/jam.
 - Pintasan Telepon dan Android Auto mencari aplikasi bawaan head unit yang umum. Kalau tidak ketemu, pilih sendiri.
 
 ### Mode ringan
@@ -262,6 +263,31 @@ Angkanya ada di tabel `CITIES` dalam `tools/cities/cities.py`:
 
 Setelah angkanya diubah, jalankan `tools/cities/make.sh <folder kerja>` untuk membuat ulang gambarnya.
 
+## Mobil dan warna
+
+| Mobil | Warna |
+|---|---|
+| Ayla 1.2 R Deluxe 2017 | Orange Metallic, Icy White, Classic Silver Metallic, Dark Grey Metallic, Ultra Black, Red Solid |
+| Agya 1.2 TRD S 2017 | Yellow, White, Silver Metallic, Grey Metallic, Black, Red |
+
+Warna diingat untuk tiap mobil. Mobil dicat sekali saat dimuat, jadi warna lain tidak menambah kerja GPU.
+Warna Ayla dari [Mobil123](https://www.mobil123.com/berita/ini-daftar-harga-varian-new-daihatsu-ayla/45006); warna Agya dari
+[Auto2000](https://auto2000.co.id/berita-dan-tips/perbedaan-dasar-lima-tipe-toyota-agya) dan foto peluncurannya di
+[Otodriver](https://otodriver.com/berita/2017/toyota-agya-facelift-resmi-dijual-harga-rp-127-151-jutaan-toybaijbaan), karena brosur resmi 2017 tidak ditemukan.
+
+Menambah mobil lain (jenis atau tahun lain) tidak perlu mengubah kode Kotlin selama sudut pandang dan letak rodanya sama:
+
+1. Buat gambarnya 2048x1024 dan topeng catnya: `tools/cars/paint.py` untuk yang berangkat dari foto, `tools/cars/agya.py` contoh untuk muka yang digambar ulang.
+   Hasilnya `car_<kunci>.webp`, `paint_<kunci>.png` (putih = cat), dan bila mukanya beda `gloss_<kunci>.png` (bagian yang memantul).
+2. Tambahkan satu entri di `app/src/main/assets/cars.json`: nama, sudut pelat, letak lampu, dan warnanya. Warna tanpa `rgb` adalah warna asli gambarnya.
+
+Perintah untuk membuat ulang dua mobil yang ada:
+
+```
+python3 tools/cars/paint.py tools/cars app/src/main/assets/tex
+python3 tools/cars/agya.py tools/cars app/src/main/assets/tex <folder kerja>
+```
+
 ## Bangun sendiri
 
 ```
@@ -274,7 +300,7 @@ Perlu JDK 17+ dan Android SDK 35. APK rilis ditandatangani dengan kunci debug me
 
 Pratinjau latar di browser, dengan shader dan gambar yang sama: jalankan `python3 -m http.server` di folder ini, lalu buka
 `http://localhost:8000/tools/preview/index.html?part=sore&wx=rain&v=60` (tambahkan `&lite=1` untuk mode ringan,
-`&scn=gunung|hutan|teh|sawah|danau|laut` untuk pemandangan lain, `&city=bandung` untuk kota lain, `&tyre=1,0,0,2` untuk ban yang kurang angin, `&plate=D+1234+XYZ` untuk plat lain, `&beam=1` atau `0` untuk lampu mobil,
+`&scn=gunung|hutan|teh|sawah|danau|laut` untuk pemandangan lain, `&city=bandung` untuk kota lain, `&tyre=1,0,0,2` untuk ban yang kurang angin, `&plate=D+1234+XYZ` untuk plat lain, `&car=agya_2017&paint=white` untuk mobil dan warna lain, `&beam=1` atau `0` untuk lampu mobil,
 `&bob=9,-6` untuk bodi depan naik dan belakang turun sekian piksel).
 
 ## Data dan privasi
@@ -287,6 +313,7 @@ mengunduh sampul album bila pemutar memberikannya sebagai tautan. **Kembali otom
 
 - Foto dasar mobil: [Moladin](https://moladin.com/news/daihatsu-ayla-r-2017-bekas/). Latar, pelat, dan roda depannya
   disunting; pelek dan dinding ban depan dibuat dari foto roda asli kiriman pemilik mobil. **Hak cipta foto milik pemiliknya: untuk pemakaian pribadi, jangan disebarkan tanpa izin.**
+- Muka Agya digambar sendiri di atas foto yang sama; bentuknya diukur dari foto di Wikimedia Commons, yang tidak ikut dipakai. Nama dan lambang mobil milik pemiliknya masing-masing; untuk pemakaian pribadi.
 - Langit, aspal, dan pemandangan: [Poly Haven](https://polyhaven.com) (CC0). Pemandangan dibuat dari panorama Champagne
   Castle 1, Steinbach Field, Whipple Creek Regional Park 04, Immenstädter Horn, Radkow Lake, dan Dalkey View.
 - Gunung di pemandangan hutan: Tangkuban Perahu dilihat dari Lembang, dihitung dari data ketinggian

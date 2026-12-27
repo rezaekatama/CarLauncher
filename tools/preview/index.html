@@ -13,14 +13,21 @@ async function prog(v,f){const p=gl.createProgram();for(const[t,n]of[[gl.VERTEX_
  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(n+': '+gl.getShaderInfoLog(s));gl.attachShader(p,s)}gl.bindAttribLocation(p,0,'aPos');gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
  const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){const n=gl.getActiveUniform(p,i).name;u[n]=gl.getUniformLocation(p,n)}return{p,u}}
 // the number plate as in Plate.kt (?plate=...), without its slight perspective
-async function plated(i){const c=document.createElement('canvas'),x=c.getContext('2d'),W=1380,H=640;c.width=i.width;c.height=i.height;x.drawImage(i,0,0);
+const CARS=JSON.parse(await text('cars.json')),CAR=CARS.find(c=>c.key==q('car'))||CARS[0],COLOUR=CAR.colours.find(c=>c.key==q('paint'))||CAR.colours[0];
+const pic=async n=>{const i=new Image;i.src=A+'tex/'+n;await i.decode();return i};
+// the colour as in Cars.kt (?car=agya_2017&paint=white)
+async function painted(x,w,h){if(!COLOUR.rgb)return;const m=document.createElement('canvas').getContext('2d');m.canvas.width=w;m.canvas.height=h;m.drawImage(await pic('paint_'+CAR.key+'.png'),0,0,w,h);const k=m.getImageData(0,0,w,h).data,I=x.getImageData(0,0,w,h),D=I.data,C=COLOUR;
+ for(let i=0;i<D.length;i+=4){const a=k[i]/255;if(!a||!D[i+3])continue;const r=D[i]/255,g=D[i+1]/255,b=D[i+2]/255,s=Math.max((b-.13*r)/.87,0),d=Math.max(((r-s)*.62+(g-s)*.9)/.62,0)+.45*s,l=d+(d**C.curve-d)*Math.min(d/.45,1);
+  for(let j=0;j<3;j++){let v=l*C.rgb[j]+s*C.shine;if(v>.75)v=.75+.25*(1-Math.exp((.75-v)*4));D[i+j]+=(v*255-D[i+j])*a}}
+ x.putImageData(I,0,0)}
+async function plated(i){const c=document.createElement('canvas'),x=c.getContext('2d'),W=1380,H=640;c.width=i.width;c.height=i.height;x.drawImage(i,0,0);await painted(x,c.width,c.height);
  const F=new FontFace('Plat',"url("+A+"font/BarlowCondensed-SemiBold.ttf)");document.fonts.add(await F.load());
  x.setTransform(...[234/W,23/W,3/H,109/H,213,642].map((v,n)=>v*(n%2?c.height/1119:c.width/1800)));
  const box=(d,r)=>{x.beginPath();x.roundRect(d,d,W-2*d,H-2*d,r)},g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#f6f6f3');g.addColorStop(1,'#cecfd0');
  x.fillStyle=g;box(6,44);x.fill();x.strokeStyle=x.fillStyle='#141416';x.lineWidth=11;box(37,30);x.stroke();
  const t=q('plate','B 2708 FMN');x.font='400px Plat';x.textAlign='center';const m=x.measureText(t),sy=370/x.measureText('H').actualBoundingBoxAscent;
  x.translate(W/2,505);x.scale(Math.min(sy*1.15,1190/m.width),sy);x.fillText(t,0,0);return c}
-async function tex(n,rep,mip,premul){let i=n;if(typeof n=='string'){i=new Image;i.src=A+'tex/'+n;await i.decode()}if(n=='car.webp')i=await plated(i);const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,!!premul);
+async function tex(n,rep,mip,premul){let i=n;if(typeof n=='string'){i=new Image;i.src=A+'tex/'+n;await i.decode()}if(n==='car_'+CAR.key+'.webp')i=await plated(i);const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,!!premul);
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,i);const w=rep?gl.REPEAT:gl.CLAMP_TO_EDGE;gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,w);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,rep===2?w:gl.CLAMP_TO_EDGE);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
  if(mip){gl.generateMipmap(gl.TEXTURE_2D);const e=gl.getExtension('EXT_texture_filter_anisotropic');if(e)gl.texParameterf(gl.TEXTURE_2D,e.TEXTURE_MAX_ANISOTROPY_EXT,4)}return t}
@@ -35,7 +42,7 @@ if(street){const all=JSON.parse(await text('cities.json')),day=await picture('ci
   for(const o of[-W,0,W]){if(x+o+w*k/2<0||x+o-w*k/2>W)continue;for(const[ctx,img,op]of[[cx,day,'source-over'],[gx,dark,'source-over'],[gx,lit,'lighter']]){ctx.setTransform(s<0?-1:1,0,0,1,x+o,256-up-h*k);ctx.globalAlpha=a;ctx.globalCompositeOperation=op;ctx.drawImage(img,sx,sy,w,h,-w*k/2,0,w*k,h*k)}}});return[c,g]};
  strips=[strip(2048,[...CITY.pale,...CITY.far],CITY.pale.length),strip(4096,CITY.near,0)];SC.far=[,2048,48,256,.5];SC.near=[,4096,56,256,2]}
 const AT=street&&JSON.parse(await text('street.json')),side='street_'+(street&&CITY.glow>=1?'metro':'town');
-const T={...(street?{hedge:await tex('street_hedge.webp',1,1,1),things:await tex('street_things.webp',0,1,1),thingsGlow:await tex('street_things_lights.webp',0,1),side:await tex(side+'.webp',1,1,1),sideGlow:await tex(side+'_lights.webp',1,1)}:{}),sky:await tex('sky_'+key+'.webp',1,1),far:await tex(street?strips[0][0]:SC.far[0],1,1,1),near:SC.near&&await tex(street?strips[1][0]:SC.near[0],1,1,1),farGlow:street&&await tex(strips[0][1],1,1),row:SC.row&&await tex(SC.row,1,1,1),nearGlow:street?await tex(strips[1][1],1,1):SC.lights&&await tex(SC.lights,1,1),hills:street&&CITY.hills&&await tex('hills_'+q('city','jakarta')+'.webp',1,1,1),road:await tex('road.png',2,1),car:await tex('car.webp',0,1,1),rim:await tex('rim.png',0,1),gloss:await tex('gloss.png',0,0),env:await tex(SC.mirror,1,0),rain:await tex('rain.png',2,1)};
+const T={...(street?{hedge:await tex('street_hedge.webp',1,1,1),things:await tex('street_things.webp',0,1,1),thingsGlow:await tex('street_things_lights.webp',0,1),side:await tex(side+'.webp',1,1,1),sideGlow:await tex(side+'_lights.webp',1,1)}:{}),sky:await tex('sky_'+key+'.webp',1,1),far:await tex(street?strips[0][0]:SC.far[0],1,1,1),near:SC.near&&await tex(street?strips[1][0]:SC.near[0],1,1,1),farGlow:street&&await tex(strips[0][1],1,1),row:SC.row&&await tex(SC.row,1,1,1),nearGlow:street?await tex(strips[1][1],1,1):SC.lights&&await tex(SC.lights,1,1),hills:street&&CITY.hills&&await tex('hills_'+q('city','jakarta')+'.webp',1,1,1),road:await tex('road.png',2,1),car:await tex('car_'+CAR.key+'.webp',0,1,1),rim:await tex('rim.png',0,1),gloss:await tex(CAR.gloss,0,0),env:await tex(SC.mirror,1,0),rain:await tex('rain.png',2,1)};
 const bob=q('bob','0,0').split(',').map(Number),MX=96,MY=60,mesh=[];for(let y=0;y<MY;y++){mesh.push(0,y/MY);for(let x=0;x<=MX;x++)mesh.push(x/MX,y/MY,x/MX,(y+1)/MY);mesh.push(1,(y+1)/MY)}
 const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1,...mesh]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
 const L=looks[key],DW=Math.max(1672,941*W/H),DH=DW*H/W,ox=DW-1672,oy=DH-941,view=[2/DW,-2/DH,-1+2*ox/DW,1-2*oy/DH];
@@ -94,11 +101,11 @@ function standing(m){const b=m.block,light=L[7]*L[7]*.72,s0=-12,busway=CITY.busw
  // it is green for a moving car
  if(cross!==null)quad([cross-.5,9.9,.18],[.42,-.49,0],[0,0,3.5],uv(m.v>1?'go':'stop'))}
 const body=on=>{if(on&&(bob[0]||bob[1])){f('uMove',...bob);gl.drawArrays(gl.TRIANGLE_STRIP,4,mesh.length/2)}else{f('uMove',0,0);draw()}};
-function car_(m,on){use(car);f('uRect',722,128,900,559.5);f('uPart',0,0,1,1);samp('uTex',0,T.car);f('uTint',...L.slice(11,14));f('uLift',...L.slice(14,17));f('uSat',L[17]);f('uFlash',flash);samp('uGloss',1,T.gloss);samp('uEnv',2,T.env);f('uShine',on*m.shine,m.d/24);f('uHaze',...haze);f('uLamp',on*street*lamp);f('uAround',...L.slice(3,6).map((x,i)=>x*LAND*SC.around[i]),SC.around[3]);body(on)}
+function car_(m,on){use(car);f('uRect',722,128,900,559.5);f('uPart',0,0,1,1);samp('uTex',0,T.car);f('uTint',...L.slice(11,14));f('uLift',...L.slice(14,17));f('uSat',L[17]);f('uFlash',flash);samp('uGloss',1,T.gloss);f('uMirror',COLOUR.mirror??1);samp('uEnv',2,T.env);f('uShine',on*m.shine,m.d/24);f('uHaze',...haze);f('uLamp',on*street*lamp);f('uAround',...L.slice(3,6).map((x,i)=>x*LAND*SC.around[i]),SC.around[3]);body(on)}
 function rims(m){const step=m.v/(lite?30:60);use(rim);samp('uTex',0,T.rim);const g=Math.min(45,step/.2915*57.3*.75);let i=0;while(i<2&&g>CELLS[i+1])i++;f('uCellA',i);f('uCellB',i+1);f('uMix',Math.min(1,(g-CELLS[i])/(CELLS[i+1]-CELLS[i])));f('uRot',Math.cos(m.a),Math.sin(m.a));
  RIMS.forEach(([x,y,a,b,t],n)=>{const k=.5,c=Math.cos(t),s=Math.sin(t),d=n?.86:1;f('uTint',...L.slice(11,14).map(z=>z*d));f('uCentre',722+x*k,128+y*k);f('uMat',a*k*c,a*k*s,-b*k*s,b*k*c);draw()})}
 function glows(up=0){gl.blendFunc(gl.ONE,gl.ONE);use(glow);const G=(x,y,r,c,i)=>{if(i<=.01)return;f('uRect',722+x*.5-r,128+y*.5-up-r,2*r,2*r);f('uColor',...c.map(z=>z*i));draw()};
- G(810,497,150,[1,.95,.84],beam);G(145,490,95,[1,.95,.84],beam*.8);G(478,832,30,[.9,.96,1],.25+.5*beam);G(210,798,26,[.9,.96,1],.25+.5*beam)}
+ for(const l of CAR.headlights)G(l[0],l[1],l[2],[1,.95,.84],beam*l[3]);for(const l of CAR.daylights)G(l[0],l[1],l[2],[.9,.96,1],.25+.5*beam)}
 function rain_(m){const v=m.v;over();use(rain);f('uRect',-ox,-oy,DW,DH);samp('uTex',0,T.rain);f('uAspect',W/H);f('uAmount',Math.min(1,rainA*1.1));f('uSlant',.06+Math.min(v,30)*.012);f('uFallA',0,m.t*1.9%1);f('uFallB',.37,m.t*2.6%1);f('uColor',...haze.map(x=>.35+.65*x));draw()}
 // tyres that need air, as in Tyres.kt: ?tyre=1,0,0,2 = front left, front right, rear left, rear right; 1 low, 2 leaking
 const TY=q('tyre','0,0,0,0').split(',').map(Number),pj=(s,t,h)=>{const x=.627+s*.65-t*.76,z=4.14+s*.76+t*.65;return[1004+1473*x/z,297+1473*(1.006-h)/z]};

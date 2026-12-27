@@ -45,6 +45,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -69,6 +70,7 @@ class MainActivity : Activity() {
     private lateinit var weatherRepo: WeatherRepository
     private var guide: SceneryGuide? = null   // only while the scenery follows the GPS
     private var place: Location? = null
+    private val cars by lazy { Cars(JSONArray(assets.open("cars.json").bufferedReader().use { it.readText() })) }
     private val cities by lazy { Cities(JSONObject(assets.open("cities.json").bufferedReader().use { it.readText() })) }
     private lateinit var media: MediaHub
     private lateinit var nav: NavHub
@@ -171,10 +173,9 @@ class MainActivity : Activity() {
             runCatching { applicationContext.startActivity(home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
 
-        scene = SceneView(this, wantsLite())
+        scene = SceneView(this, dress(), wantsLite())
         scene.renderer.scenery = scenery()
         scene.renderer.city = city()
-        scene.renderer.plate = plateText(prefs.getString("plate", null))
         scene.onTooSlow = {
             if (prefs.getString("graphics", null) == null) {
                 prefs.edit().putBoolean("measured_slow", true).apply()
@@ -899,13 +900,16 @@ class MainActivity : Activity() {
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val refresh = { showSettings(settingsY) }
 
-        fun row(name: Int, options: List<Triple<String, Boolean, () -> Unit>>) {
-            // eight do not fit next to each other
-            options.chunked(if (options.size > 7) 4 else 7).forEachIndexed { i, some ->
+        // eight do not fit next to each other
+        fun row(
+            name: Int, options: List<Triple<String, Boolean, () -> Unit>>,
+            perLine: Int = if (options.size > 7) 4 else 7, dots: List<Int>? = null,
+        ) {
+            options.chunked(perLine).forEachIndexed { i, some ->
                 val line = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
                 line.addView(label(30f, alpha = 0.8f).apply { if (i == 0) setText(name) }, LinearLayout.LayoutParams(px(270f), -2))
-                for ((text, on, run) in some) {
-                    line.addView(chip(text, on, run), LinearLayout.LayoutParams(-2, px(66f)).apply { rightMargin = px(14f) })
+                some.forEachIndexed { j, (text, on, run) ->
+                    line.addView(chip(text, on, dots?.get(i * perLine + j), run), LinearLayout.LayoutParams(-2, px(66f)).apply { rightMargin = px(14f) })
                 }
                 body.addView(line, LinearLayout.LayoutParams(-1, px(if (i == 0) 98f else 82f)).apply { leftMargin = px(16f) })
             }
@@ -945,6 +949,16 @@ class MainActivity : Activity() {
             val text = if (g.found) getString(R.string.scenery_here, getString((g.scenery ?: Scenery.CITY).label)) else getString(R.string.scenery_wait)
             body.addView(label(22f, alpha = 0.55f).apply { this.text = text }, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
         }
+        val car = cars[prefs.getString("car", null)]
+        choice(R.string.s_car, "car", cars.all.map { it.key.takeIf { k -> k != cars.all[0].key } to it.name }, ::applyDress)
+        val colour = car.colour(prefs.getString("colour_${car.key}", null))
+        row(R.string.s_colour, car.colours.map { c ->
+            Triple(c.name, c == colour) {
+                prefs.edit().putString("colour_${car.key}", c.key).apply()
+                applyDress()
+                refresh()
+            }
+        }, perLine = 3, dots = car.colours.map { it.sample })
         row(R.string.s_plate, listOf(Triple(plateText(prefs.getString("plate", null)), false) { askPlate { refresh() } }))
         choice(R.string.s_time, "part", listOf(null to getString(R.string.auto)) + DayPart.entries.map { it.name to getString(it.label) }, ::showWeather)
         choice(R.string.s_weather, "sky", listOf(null to getString(R.string.auto)) + Sky.entries.map { it.name to getString(it.label) }, ::showWeather)
@@ -1098,7 +1112,7 @@ class MainActivity : Activity() {
                 true -> "  ·  " + getString(R.string.on)
                 false -> "  ·  " + getString(R.string.off)
             }
-            body.addView(chip(getString(text) + state, false, run), LinearLayout.LayoutParams(px(620f), px(66f)).apply { leftMargin = px(286f); bottomMargin = px(14f) })
+            body.addView(chip(getString(text) + state, false, run = run), LinearLayout.LayoutParams(px(620f), px(66f)).apply { leftMargin = px(286f); bottomMargin = px(14f) })
         }
         body.addView(View(this), LinearLayout.LayoutParams(1, px(16f)))
         access(R.string.a_launcher, isDefaultHome()) {
@@ -1145,6 +1159,16 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun dress(): Dress {
+        val car = cars[prefs.getString("car", null)]
+        return Dress(car, car.colour(prefs.getString("colour_${car.key}", null)), plateText(prefs.getString("plate", null)))
+    }
+
+    private fun applyDress() {
+        val d = dress()
+        scene.update { dress = d }
+    }
+
     private fun askPlate(done: () -> Unit) {
         val field = EditText(this).apply {
             setText(plateText(prefs.getString("plate", null)))
@@ -1158,7 +1182,7 @@ class MainActivity : Activity() {
         fun save() {
             val plate = plateText(field.text.toString())
             prefs.edit().putString("plate", plate).apply()
-            scene.update { this.plate = plate }
+            applyDress()
             done()
         }
         val pad = (20 * resources.displayMetrics.density).toInt()
@@ -1417,7 +1441,7 @@ class MainActivity : Activity() {
 
     private fun icon(res: Int) = ImageView(this).apply { setImageResource(res) }
 
-    private fun tile(radius: Float, color: Int): Drawable = GradientDrawable().apply {
+    private fun tile(radius: Float, color: Int) = GradientDrawable().apply {
         cornerRadius = radius * vp.scale
         setColor(color)
     }
@@ -1428,8 +1452,17 @@ class MainActivity : Activity() {
         setStroke(px(2f), 0x5535B4FF)
     }
 
-    private fun chip(text: String, on: Boolean, run: () -> Unit): TextView = label(27f).apply {
+    /** [dot]: a colour to show in front of the text. */
+    private fun chip(text: String, on: Boolean, dot: Int? = null, run: () -> Unit): TextView = label(27f).apply {
         this.text = text
+        if (dot != null) {
+            val d = tile(17f, dot).apply {
+                setStroke(px(2f), if (on) 0x66000000 else 0x99FFFFFF.toInt())
+                setBounds(0, 0, px(34f), px(34f))
+            }
+            setCompoundDrawables(d, null, null, null)
+            compoundDrawablePadding = px(14f)
+        }
         gravity = Gravity.CENTER
         setPadding(px(30f), 0, px(30f), 0)
         setTextColor(if (on) 0xFF10141E.toInt() else Color.WHITE)
