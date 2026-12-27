@@ -277,7 +277,7 @@ Warna Ayla dari [Mobil123](https://www.mobil123.com/berita/ini-daftar-harga-vari
 
 Menambah mobil lain (jenis atau tahun lain) tidak perlu mengubah kode Kotlin selama sudut pandang dan letak rodanya sama:
 
-1. Buat gambarnya 2048x1024 dan topeng catnya: `tools/cars/paint.py` untuk yang berangkat dari foto, `tools/cars/agya.py` contoh untuk muka yang digambar ulang.
+1. Buat gambarnya 2048x1024 dan topeng catnya: `tools/cars/paint.py` untuk yang berangkat dari foto, `tools/cars/agya.py` contoh untuk memasang muka dari foto mobil lain yang badannya sama.
    Hasilnya `car_<kunci>.webp`, `paint_<kunci>.png` (putih = cat), dan bila mukanya beda `gloss_<kunci>.png` (bagian yang memantul).
 2. Tambahkan satu entri di `app/src/main/assets/cars.json`: nama, sudut pelat, letak lampu, dan warnanya. Warna tanpa `rgb` adalah warna asli gambarnya.
 
@@ -313,7 +313,8 @@ mengunduh sampul album bila pemutar memberikannya sebagai tautan. **Kembali otom
 
 - Foto dasar mobil: [Moladin](https://moladin.com/news/daihatsu-ayla-r-2017-bekas/). Latar, pelat, dan roda depannya
   disunting; pelek dan dinding ban depan dibuat dari foto roda asli kiriman pemilik mobil. **Hak cipta foto milik pemiliknya: untuk pemakaian pribadi, jangan disebarkan tanpa izin.**
-- Muka Agya digambar sendiri di atas foto yang sama; bentuknya diukur dari foto di Wikimedia Commons, yang tidak ikut dipakai. Nama dan lambang mobil milik pemiliknya masing-masing; untuk pemakaian pribadi.
+- Muka dan emblem Agya: foto [Agya 1.2 G TRD S 2018](https://commons.wikimedia.org/wiki/File:2018_Toyota_Agya_1.2_G_TRD_S_B101RA_%2820200522%29.jpg) dan [Agya 1.2 G 2017](https://commons.wikimedia.org/wiki/File:2017_Toyota_Agya_1.2_G_B101RA_%2820190515%29.jpg)
+  oleh オーバードライブ83, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); dicerminkan, disesuaikan sudutnya, dan dicat ulang (`tools/cars/agya.py`). Nama dan lambang mobil milik pemiliknya masing-masing.
 - Langit, aspal, dan pemandangan: [Poly Haven](https://polyhaven.com) (CC0). Pemandangan dibuat dari panorama Champagne
   Castle 1, Steinbach Field, Whipple Creek Regional Park 04, Immenstädter Horn, Radkow Lake, dan Dalkey View.
 - Gunung di pemandangan hutan: Tangkuban Perahu dilihat dari Lembang, dihitung dari data ketinggian

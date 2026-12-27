@@ -8,7 +8,7 @@
   {"key": "grey", "name": "Dark Grey Metallic", "rgb": [0.25, 0.265, 0.28], "curve": 1.1, "shine": 0.75},
   {"key": "black", "name": "Ultra Black", "rgb": [0.035, 0.036, 0.04], "curve": 1, "shine": 0.8},
   {"key": "red", "name": "Red Solid", "rgb": [0.72, 0.035, 0.045], "curve": 0.9, "shine": 0.8}]},
-{"key": "agya_2017", "name": "Agya 1.2 TRD S 2017", "gloss": "gloss_agya_2017.png", "plate": [212, 643, 446, 665, 447, 775, 216, 751],
+{"key": "agya_2017", "name": "Agya 1.2 TRD S 2017", "gloss": "gloss_agya_2017.png", "plate": [200, 679, 440, 702, 433, 816, 199, 780],
  "headlights": [[810, 497, 150, 1], [145, 490, 95, 0.8]], "daylights": [],
  "colours": [
   {"key": "yellow", "name": "Yellow", "rgb": [0.95, 0.74, 0.03], "curve": 0.75, "shine": 0.7, "mirror": 0.7},
