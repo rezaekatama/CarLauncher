@@ -900,7 +900,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     /** What stands beside the road in town, from the furthest to the nearest. tools/cities/street.py makes the pictures. */
     private fun street() {
         val (hedge, side, sideGlow, things, thingsGlow) = land.streetTex
-        val lights = look[LIGHTS] * look[LIGHTS]
+        val lights = look[LIGHTS] * look[LIGHTS] * 0.72f   // so white text stays readable in front of them
         val first = (block / 12).toInt()
         val into = (block % 12).toFloat()
         val crossing = place(46)

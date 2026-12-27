@@ -68,7 +68,7 @@ function walls(m){const step=m.v/(lite?30:60);use(wall);f('uDist',m.d);samp('uTe
  if(!street){over();f('uKind',4);f('uOrg',-14,9.6,0);f('uAxB',0,0,.5);draw();return}
  f('uKind',1);f('uOrg',-14,9,.18);f('uAxB',0,2.75,0);draw();f('uKind',0);f('uOrg',-14,9,0);f('uAxB',0,0,.18);draw();standing(m)}
 // what stands beside the road in the city, from the furthest to the nearest, as in SceneRenderer.kt
-function standing(m){const b=m.block,light=L[7]*L[7],s0=-12,busway=CITY.busway,first=Math.floor(b/12),into=b%12,mod=(a,n)=>(a%n+n)%n;over();
+function standing(m){const b=m.block,light=L[7]*L[7]*.72,s0=-12,busway=CITY.busway,first=Math.floor(b/12),into=b%12,mod=(a,n)=>(a%n+n)%n;over();
  const quad=(o,a,b,uv)=>{f('uOrg',...o);f('uAxA',...a);f('uAxB',...b);f('uUv',...uv);draw()},far=(k,max,blur)=>f('uFar',k+.06*fogA,max+(1-max)*fogA,blur),uv=n=>[AT[n][0],AT[n][1]+AT[n][3],AT[n][2],-AT[n][3]];
  // the zebra crossing by the traffic lights: place 46 of every 64
  const at=(id,from,to)=>{for(let k=to;k>=from;k--)if(mod(k-first,64)==id)return 12*k+into;return null},cross=at(46,-2,12);
