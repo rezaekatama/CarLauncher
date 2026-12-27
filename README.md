@@ -241,6 +241,8 @@ cross (masing-masing setiap 768 m), dan deretan bangunan di seberang jalan. Tida
 - Kota dengan `glow` 1,0 ke atas: hotel, mal dengan pintu masuk kaca, plaza dengan air mancur, gedung kantor, dan kafe.
 - Kota lain: ruko, hotel dan mal yang lebih kecil, dan plaza.
 - Kota dengan `busway` (Jakarta): halte besar Transjakarta di tengah jalan, dengan bus di depannya.
+- Kota dengan `rail`: jalur layang dengan stasiun di belakang gedung, dan kereta yang menyalip mobil. Jakarta mendapat MRT, LRT,
+  dan KRL; Bodetabek LRT dan KRL; Palembang LRT. Kereta hanya bergerak selama mobil berjalan.
 - Lampu merahnya hijau selama mobil berjalan, dan merah saat mobil berhenti.
 
 Gambarnya dibuat `tools/cities/street.html`; urutan pohon dan letak dinding samping gedung ada di `street.py`.

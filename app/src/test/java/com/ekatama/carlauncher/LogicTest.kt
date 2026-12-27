@@ -756,6 +756,10 @@ class LogicTest {
         for (p in props.trees.filterNotNull() + props.stopBack + props.stopFront + props.stopRoof + props.station + props.stationEnd + props.bus + props.red + props.green) {
             assertTrue(p.u >= 0 && p.v >= 0 && p.u + p.uw <= 1.001f && p.v + p.vh <= 1.001f && p.w > 0)
         }
+        assertEquals(SceneRenderer.TRAINS * SceneRenderer.TRAIN_GAP, SceneRenderer.TRAIN_PACE * SceneRenderer.SLOTS * 12, 1e-6)
+        val towns = Cities(JSONObject(File("src/main/assets/cities.json").readText()))
+        assertEquals(3, towns["jakarta"].rail.map(props::train).size)
+        for (c in towns.all) c.rail.forEach(props::train)
         for (e in listOf("metro", "town").flatMap(props.ends::getValue)) assertTrue(e.x in 0f..256f && e.height <= 24f)
         for (n in listOf("hedge", "metro", "metro_lights", "town", "town_lights", "things", "things_lights")) {
             assertTrue(n, File("src/main/assets/tex/street_$n.webp").exists())

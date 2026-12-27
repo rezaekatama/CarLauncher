@@ -13,14 +13,15 @@ FAR_W, NEAR_W, SIDE = 2048, 4096, 256
 # mid:   buildings of 5 to 20 floors among the houses near the road
 # glow:  how bright the lights are at night
 # busway: the bus stops are the big ones in the middle of the road
+# rail:  the trains on a viaduct behind the buildings, one after the other
 # hills: direction to look for the mountains, how much higher than in reality they are shown, and, if one of them should
 #        be in view at the start, the direction of that one
 # green: big trees among the houses (0..1)
 # marks: landmarks near the road, in this order
 CITIES = {
     #            latitude, longitude, km around it
-    'jakarta':     dict(at=(-6.200, 106.820, 14), name='Jakarta', tall=1.00, high=1.00, mid=.95, glow=1.35, busway=True, marks=['monas', 'gbk', 'selamat', 'dpr', 'pancoran', 'istiqlal']),
-    'bodetabek':   dict(at=(-6.260, 106.830, 42), name='Bodetabek', tall=.50, high=.70, mid=.60, glow=1.05),
+    'jakarta':     dict(at=(-6.200, 106.820, 14), name='Jakarta', tall=1.00, high=1.00, mid=.95, glow=1.35, busway=True, rail=['mrt', 'lrt', 'krl'], marks=['monas', 'gbk', 'selamat', 'dpr', 'pancoran', 'istiqlal']),
+    'bodetabek':   dict(at=(-6.260, 106.830, 42), name='Bodetabek', tall=.50, high=.70, mid=.60, glow=1.05, rail=['lrt', 'krl']),
     'bandung':     dict(at=(-6.915, 107.620, 17), name='Bandung', tall=.24, high=.52, mid=.40, glow=.95, hills=(18, 1.75), marks=['sate', 'pasupati']),
     'surabaya':    dict(at=(-7.270, 112.740, 18), name='Surabaya', tall=.68, high=.80, mid=.70, glow=1.15, hills=(204, 1.0), marks=['pahlawan', 'suramadu']),
     'yogya':       dict(at=(-7.790, 110.370, 13), name='Yogyakarta', tall=.12, high=.42, mid=.28, glow=.85, hills=(5, 1.5), marks=['tugu', 'prambanan']),
@@ -37,7 +38,7 @@ CITIES = {
     'padang':      dict(at=(-0.930, 100.370, 11), name='Padang', tall=.12, high=.42, mid=.28, glow=.85, hills=(75, 1.5), marks=['rumahgadang'], palms=.4),
     'bukittinggi': dict(at=(-0.305, 100.370, 6), name='Bukittinggi', tall=.05, high=.34, mid=.20, glow=.80, hills=(195, .85), marks=['gadang', 'rumahgadang']),
     'pekanbaru':   dict(at=(0.510, 101.450, 12), name='Pekanbaru', tall=.30, high=.58, mid=.42, glow=.95, palms=.4),
-    'palembang':   dict(at=(-2.980, 104.760, 12), name='Palembang', tall=.30, high=.56, mid=.42, glow=.95, marks=['ampera'], palms=.4),
+    'palembang':   dict(at=(-2.980, 104.760, 12), name='Palembang', tall=.30, high=.56, mid=.42, glow=.95, rail=['lrt'], marks=['ampera'], palms=.4),
     'lampung':     dict(at=(-5.410, 105.260, 10), name='Bandar Lampung', tall=.16, high=.48, mid=.32, glow=.85, hills=(255, 1.4), palms=.4),
     'pontianak':   dict(at=(-0.030, 109.335, 9), name='Pontianak', tall=.16, high=.46, mid=.32, glow=.85, palms=.4),
     'banjarmasin': dict(at=(-3.320, 114.590, 9), name='Banjarmasin', tall=.18, high=.46, mid=.32, glow=.85, palms=.4),
@@ -115,6 +116,7 @@ def main(work):
     for k, c in CITIES.items():
         o = {'name': c['name'], 'glow': c['glow']}
         if c.get('busway'): o['busway'] = True
+        if 'rail' in c: o['rail'] = c['rail']
         if c['at']: o['at'] = c['at']
         with open(ASSETS + f'cities/{k}.json', 'w') as f: json.dump(compose(k, c, at, order), f, separators=(',', ':'))
         if 'hills' in c:

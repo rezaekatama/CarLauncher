@@ -2,12 +2,14 @@
 
 Writes to assets: street.json (where everything is in the picture of things, and its size in metres) and, in tex/,
 street_hedge.webp (24 m of planter), street_metro.webp and street_town.webp (256 m of buildings across the street) and
-street_things.webp (trees, bus stops, a bus, traffic lights), the last three with _lights."""
+street_things.webp (trees, bus stops, a bus, traffic lights, a railway), the last three with _lights."""
 import json, sys, cv2, numpy as np
 from slope import TEX, pre, read, save, to
 
 AT = {'tree1': (0, 0, 480, 512, 7.5, 8), 'tree2': (480, 0, 448, 512, 7, 8), 'palm1': (928, 0, 288, 512, 4.5, 8), 'halte1': (1216, 0, 640, 168, 10, 2.625), 'halte2': (1216, 176, 640, 192, 10, 3),
-      'stop': (1862, 4, 88, 476, .65, 3.5), 'go': (1956, 4, 88, 476, .65, 3.5), 'station': (0, 520, 1844, 282, 36, 5.5), 'stationend': (1856, 520, 174, 282, 3.4, 5.5), 'bus': (4, 816, 720, 192, 12, 3.2)}
+      'stop': (1862, 4, 88, 476, .65, 3.5), 'go': (1956, 4, 88, 476, .65, 3.5), 'station': (0, 520, 1844, 282, 36, 5.5), 'stationend': (1856, 520, 174, 282, 3.4, 5.5), 'bus': (4, 816, 720, 192, 12, 3.2),
+      'pillar': (1360, 380, 80, 122, 5, 7.6), 'deck': (1456, 380, 16, 40, 1, 2.5), 'railstation': (1392, 816, 640, 136, 40, 8.5)}
+for i, n in enumerate(('mrt', 'lrt', 'krl')): AT[n + '1'], AT[n + '2'] = (732, 816 + i * 64, 320, 60, 20, 3.9), (1060, 816 + i * 64, 320, 60, 20, 3.9)
 W, H = 2048, 1024
 ROOF = (1216, 384, 128, 64)                   # the ceiling of the bus stop: one plain colour
 # what grows along the road, one every 12 m; as many as go into the 192 places of a street

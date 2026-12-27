@@ -127,6 +127,7 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         val street = side?.let { listOf("street_hedge", "street_$it", "street_${it}_lights", "street_things", "street_things_lights") }.orEmpty()
         val ends = side?.let(props.ends::getValue).orEmpty()
         val busway = town?.busway == true
+        val trains = town?.rail.orEmpty().map(props::train)
         val streetTex = IntArray(street.size)
         val strips = listOfNotNull(hills, far, near)
         val textures get() = (strips.flatMap { listOf(it.tex, it.lights) } + rowTex + streetTex.toList()).filter { it != 0 }
@@ -889,9 +890,9 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
     }
 
     /** Where place [id] of every 64 is now, in metres along the road, or [NOWHERE]. */
-    private fun place(id: Int): Float {
+    private fun place(id: Int, last: Int = 12): Float {
         val first = (block / 12).toInt()
-        for (k in 12 downTo -4) if ((k - first).mod(64) == id) return 12 * k + (block % 12).toFloat()
+        for (k in last downTo -4) if ((k - first).mod(64) == id) return 12 * k + (block % 12).toFloat()
         return NOWHERE
     }
 
@@ -918,17 +919,22 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         use(pStand)
         f("uDist", dist.toFloat())
         rgb("uHaze", HAZE)
-        tex("uTex", 0, side)
-        tex("uGlow", 1, sideGlow)
         far(0.0018f, 0.24f)
         f("uLamp", 0f)
+        if (land.trains.isNotEmpty()) {
+            tex("uTex", 0, things)
+            tex("uGlow", 1, thingsGlow)
+            railway(lights)
+        }
+        tex("uTex", 0, side)
+        tex("uGlow", 1, sideGlow)
         // the end walls first: they are behind what grows in front of them
         rgb("uTint", CITY, 0.80f)
         f("uLights", lights * 0.55f)
-        for (n in 0 downTo -1) for (i in land.ends.indices.reversed()) {
+        for (n in 1 downTo -1) for (i in land.ends.indices.reversed()) {
             val e = land.ends[i]
             val s = e.x + (block % SIDE_L).toFloat() + n * SIDE_L.toFloat()
-            if (s < 2f || s > 170f) continue
+            if (s < 2f || s > 400f) continue
             f("uUv", e.x / SIDE_L.toFloat(), 1f, e.depth / SIDE_L.toFloat(), -e.height / SIDE_H)
             f("uOrg", s, SIDE_T, 0f)
             f("uAxA", 0f, e.depth, 0f)
@@ -983,6 +989,35 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         if (!shown) busStop(stop)
         // green for a moving car
         if (crossing > -20f) facing(if (speed > 1f) props.green else props.red, crossing - 0.29f, 9.65f, 1f, 0.18f)
+    }
+
+    /**
+     * The viaduct behind the buildings. Its trains go the way of the car and faster, but only while the car moves,
+     * so nothing has to be drawn for them when it stands still.
+     */
+    private fun railway(lights: Float) {
+        rgb("uTint", CITY, 1.15f)
+        f("uLights", lights)
+        uv(props.pillar)
+        for (i in 7 downTo 0) stand(i * 32 + (block % 32).toFloat(), 89f, 0f, props.pillar.w, props.pillar.h)
+        for (i in 0 until TRAINS) {
+            val s = ((360 + i * TRAIN_GAP - TRAIN_PACE * block).mod(TRAINS * TRAIN_GAP) - 300).toFloat()
+            if (s < -80f || s > 400f) continue
+            val (first, next) = land.trains[i % land.trains.size]
+            for (c in 3 downTo 0) {
+                val p = if (c % 3 == 0) first else next
+                // the last one is the first one, turned around
+                if (c == 3) f("uUv", p.u + p.uw, p.v + p.vh, -p.uw, -p.vh) else uv(p)
+                stand(s + c * p.w, 91f, 9.1f, p.w, p.h)
+            }
+        }
+        val deck = props.deck
+        f("uUv", deck.u + deck.uw / 2, deck.v + deck.vh, 0f, -deck.vh)
+        stand(-12f, 88f, 7.5f, 1400f, deck.h)
+        val s = place(0, last = 30)
+        if (s == NOWHERE) return
+        uv(props.railStation)
+        stand(s, 87.5f, 8f, props.railStation.w, props.railStation.h)
     }
 
     /** The big bus stop in the middle of the road: its end, its long side, and a bus in front of it. */
@@ -1280,6 +1315,10 @@ class SceneRenderer(private val context: Context, private val onNeedsFrames: (Bo
         private const val SIDE_H = 24f
         private const val SIDE_L = 256.0
         private const val NOWHERE = -1000f
+        /** How many trains, the metres between them, and how fast they overtake: TRAIN_PACE * SLOTS * 12 = TRAINS * TRAIN_GAP. */
+        const val TRAINS = 3
+        const val TRAIN_GAP = 691.2
+        const val TRAIN_PACE = 0.9
         /** Headlights that are on in daylight. */
         private const val DAY_BEAM = 0.8f
         private const val WHEEL_RADIUS = 0.2915   // 175/65 R14

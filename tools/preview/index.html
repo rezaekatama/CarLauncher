@@ -74,8 +74,14 @@ function standing(m){const b=m.block,light=L[7]*L[7],s0=-12,busway=CITY.busway,f
  const at=(id,from,to)=>{for(let k=to;k>=from;k--)if(mod(k-first,64)==id)return 12*k+into;return null},cross=at(46,-2,12);
  if(cross!==null){f('uKind',2);f('uDist2',cross+1.8);f('uShadow',lite?0:L[18]);f('uHead',lite?0:beam);f('uOrg',cross-1,-1.2,.004);f('uAxA',7,0,0);f('uAxB',0,9.7,0);draw();f('uAxA',214,0,0)}
  use(stand);f('uDist',m.d);f('uHaze',...haze);
- samp('uTex',0,T.side);samp('uGlow',1,T.sideGlow);far(.0018,.24,0);f('uLamp',0);const tint=k=>f('uTint',...L.slice(3,6).map(x=>x*k));
- tint(.80);f('uLights',light*.55);const ends=AT.ends[side.slice(7)];for(let n=0;n>=-1;n--)for(let i=ends.length-1;i>=0;i--){const[x,d,h]=ends[i],s=x+b%256+n*256;if(s>2&&s<170)quad([s,60,0],[0,d,0],[0,0,h],[x/256,1,d/256,-h/24])}
+ far(.0018,.24,0);f('uLamp',0);const tint=k=>f('uTint',...L.slice(3,6).map(x=>x*k));
+ // the railway: it runs behind the buildings, and the trains overtake the car
+ if(CITY.rail){samp('uTex',0,T.things);samp('uGlow',1,T.thingsGlow);tint(1.15);f('uLights',light);
+  for(let s=224+b%32;s>0;s-=32)quad([s,89,0],[5,0,0],[0,0,7.6],uv('pillar'));
+  for(let i=0;i<3;i++){const s=mod(360+i*691.2-.9*b,2073.6)-300;if(s<-80||s>400)continue;const n=CITY.rail[i%CITY.rail.length];for(let c=3;c>=0;c--){const u=uv(n+(c%3?2:1));quad([s+20*c,91,9.1],[20,0,0],[0,0,3.9],c==3?[u[0]+u[2],u[1],-u[2],u[3]]:u)}}
+  const u=uv('deck');quad([s0,88,7.5],[1400,0,0],[0,0,2.5],[u[0]+u[2]/2,u[1],0,u[3]]);const s=at(0,-4,30);if(s!==null)quad([s,87.5,8],[40,0,0],[0,0,8.5],uv('railstation'))}
+ samp('uTex',0,T.side);samp('uGlow',1,T.sideGlow);
+ tint(.80);f('uLights',light*.55);const ends=AT.ends[side.slice(7)];for(let n=1;n>=-1;n--)for(let i=ends.length-1;i>=0;i--){const[x,d,h]=ends[i],s=x+b%256+n*256;if(s>2&&s<400)quad([s,60,0],[0,d,0],[0,0,h],[x/256,1,d/256,-h/24])}
  tint(1.25);f('uLights',light);quad([s0,60,0],[1400,0,0],[0,0,24],[(s0-b)/256,1,1400/256,-1]);
  samp('uTex',0,T.things);samp('uGlow',1,T.thingsGlow);far(.0045,.5,0);
  if(busway){const s=at(20,-4,11);if(s!==null){f('uLamp',lamp*.3);f('uLights',light);f('uTint',...L.slice(8,11).map(x=>x*.8));quad([s,23.4,0],[0,-3.4,0],[0,0,5.5],uv('stationend'));f('uTint',...L.slice(8,11));quad([s,20,0],[36,0,0],[0,0,5.5],uv('station'));quad([s+19,17,0],[12,0,0],[0,0,3.2],uv('bus'))}}

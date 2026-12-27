@@ -9,10 +9,10 @@ private fun kmBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double) =
     hypot((lat1 - lat2) * 111.195, (lon1 - lon2) * 111.195 * cos(Math.toRadians(lat1)))
 
 /** A city with a skyline of its own. [km] around its centre it is shown; [hills] is how high its mountains stand, 0 = none.
- * [busway]: its bus stops are the big ones in the middle of the road. */
-class City(val key: String, val name: String, val lat: Double, val lon: Double, val km: Double, val glow: Float, val hills: Float, val busway: Boolean)
+ * [busway]: its bus stops are the big ones in the middle of the road. [rail]: the trains that pass on a viaduct, by their names in [Props]. */
+class City(val key: String, val name: String, val lat: Double, val lon: Double, val km: Double, val glow: Float, val hills: Float, val busway: Boolean, val rail: List<String>)
 
-/** Trees, bus stops and traffic lights for the streets of a city: assets/street.json, made by tools/cities. */
+/** Trees, bus stops, traffic lights and a railway for the streets of a city: assets/street.json, made by tools/cities. */
 class Props(json: JSONObject) {
     /** Where it is in the picture, 0..1, and its size in metres. */
     class Prop(val u: Float, val v: Float, val uw: Float, val vh: Float, val w: Float, val h: Float)
@@ -31,6 +31,12 @@ class Props(json: JSONObject) {
     val bus = all.getValue("bus")
     val red = all.getValue("stop")
     val green = all.getValue("go")
+    val pillar = all.getValue("pillar")
+    val deck = all.getValue("deck")
+    val railStation = all.getValue("railstation")
+
+    /** The first carriage of a train and those behind it. */
+    fun train(name: String) = all.getValue(name + "1") to all.getValue(name + "2")
 
     /** The end wall of a building: where it begins in the picture of the street, how deep and how high it is, in metres. */
     class End(val x: Float, val depth: Float, val height: Float)
@@ -52,6 +58,7 @@ class Cities(json: JSONObject) {
             City(
                 k, c.getString("name"), at?.getDouble(0) ?: 0.0, at?.getDouble(1) ?: 0.0, at?.getDouble(2) ?: 0.0,
                 c.getDouble("glow").toFloat(), c.optDouble("hills", 0.0).toFloat(), c.optBoolean("busway"),
+                c.optJSONArray("rail")?.let { a -> List(a.length(), a::getString) }.orEmpty(),
             )
         }.toList()
     }
