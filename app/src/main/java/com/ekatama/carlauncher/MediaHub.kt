@@ -21,19 +21,23 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
 import android.view.KeyEvent
 import java.net.URL
 import java.util.concurrent.Executors
 
-/** Only the key to the active media sessions; notifications themselves are ignored. Android keeps it alive behind other apps. */
+/** The key to the active media sessions. Of the notifications only those of Google Maps are read. Android keeps it alive behind other apps. */
 class MediaAccessService : NotificationListenerService() {
     private var connected = false
     private var resume: AutoResume? = null
+    private var mapsOn = false
 
     override fun onListenerConnected() {
-        connected = true
-        running = this
-        apply()
+        onMain {
+            connected = true
+            running = this
+            apply()
+        }
     }
 
     override fun onListenerDisconnected() = end()
@@ -43,6 +47,19 @@ class MediaAccessService : NotificationListenerService() {
         super.onDestroy()
     }
 
+    override fun onNotificationPosted(n: StatusBarNotification?) {
+        if (n != null) onMain { if (mapsOn) MapsNav.posted(this, n) }
+    }
+
+    override fun onNotificationRemoved(n: StatusBarNotification?) {
+        if (n != null) onMain { MapsNav.removed(n) }
+    }
+
+    /** Android 6 calls from another thread. */
+    private fun onMain(run: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) run() else Handler(Looper.getMainLooper()).post(run)
+    }
+
     private fun end() {
         connected = false
         if (running === this) running = null
@@ -50,6 +67,9 @@ class MediaAccessService : NotificationListenerService() {
     }
 
     private fun apply() {
+        mapsOn = connected && getSharedPreferences("launcher", MODE_PRIVATE).getBoolean(MapsNav.ON, true)
+        // looked at anew each time, in case Android has missed to tell of one
+        if (mapsOn) runCatching { MapsNav.start(this, activeNotifications.orEmpty().toList()) } else MapsNav.stop()
         val on = connected && Build.VERSION.SDK_INT >= 26 && getSharedPreferences("launcher", MODE_PRIVATE).getBoolean(RESUME, false)
         if (on == (resume != null)) return
         resume?.stop()

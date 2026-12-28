@@ -15,7 +15,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.View
-import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.RemoteViews
 import android.widget.TextView
@@ -442,13 +441,7 @@ class NavHub(
         fun clickTarget() = parts()["widget_root"]?.takeIf { it.hasOnClickListeners() }
 
         /** The widget's views by their name in CarLink's layout. */
-        private fun parts(): Map<String, View> = HashMap<String, View>().also { found ->
-            fun visit(v: View) {
-                if (v.id != View.NO_ID) runCatching { v.resources.getResourceEntryName(v.id) }.getOrNull()?.let { found[it] = v }
-                if (v is ViewGroup) for (i in 0 until v.childCount) visit(v.getChildAt(i))
-            }
-            for (i in 0 until childCount) visit(getChildAt(i))
-        }
+        private fun parts(): Map<String, View> = namedViews(this)
     }
 
     companion object {

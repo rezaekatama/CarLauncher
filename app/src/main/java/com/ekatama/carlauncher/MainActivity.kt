@@ -89,6 +89,9 @@ class MainActivity : Activity() {
     private var gpsSpeed = 0f
     private var playing: NowPlaying? = null
     private var route: NavInfo? = null
+    private var carPlayRoute: NavInfo? = null
+    /** [route] comes from Google Maps on the head unit. */
+    private var fromMaps = false
     private var askingLocation = false
     private var status = Status()
     private var sheetOpen = false
@@ -154,10 +157,8 @@ class MainActivity : Activity() {
             showMedia()
         }
         nav = NavHub(this, prefs, { gpsSpeed }, { media.carPlay = it }) {
-            if (it != route) {
-                route = it
-                showRoute()
-            }
+            carPlayRoute = it
+            pickRoute()
         }
         statusMonitor = StatusMonitor(this) {
             status = it
@@ -230,8 +231,10 @@ class MainActivity : Activity() {
         weatherRepo.start()
         tracker.start()
         media.start()
+        MapsNav.onChange = ::pickRoute
         MediaAccessService.refresh(this)
         nav.start()
+        pickRoute()
         applyMotion()
         applyLights()
         if (built) showTime()
@@ -271,6 +274,7 @@ class MainActivity : Activity() {
         weatherRepo.stop()
         tracker.stop()
         media.stop()
+        MapsNav.onChange = null
         nav.stop()
         super.onStop()
     }
@@ -428,7 +432,7 @@ class MainActivity : Activity() {
         ui.addView(playButton, box(395f, my + 143f, 100f, 100f))
         ui.addView(button(R.drawable.ic_next, R.string.next, 20f, media::next), box(534f, my + 148f, 90f, 90f))
 
-        // next turn from CarPlay; takes the place of the big clock while there is a route
+        // next turn from CarPlay or Google Maps; takes the place of the big clock while there is a route
         val ny = my - 20f - 210f
         navPanel = GlassPanel(170f - vp.offX, ny - vp.offY, 510f, 210f, 40f)
         navCard = FrameLayout(this)
@@ -584,7 +588,8 @@ class MainActivity : Activity() {
     }
 
     private fun openNavigation() {
-        if (!nav.open()) toast(R.string.cannot_open)
+        val open = if (fromMaps) packageManager.getLaunchIntentForPackage(MapsNav.PACKAGE)?.let(catalog::start) == true else nav.open()
+        if (!open) toast(R.string.cannot_open)
     }
 
     private fun openMediaAccess() {
@@ -795,6 +800,15 @@ class MainActivity : Activity() {
         playButton.setImageResource(if (p?.playing == true) R.drawable.ic_pause else R.drawable.ic_play)
     }
 
+    private fun pickRoute() {
+        val maps = MapsNav.turn
+        val next = chooseRoute(carPlayRoute, maps)
+        fromMaps = next != null && next === maps
+        if (next == route) return
+        route = next
+        showRoute()
+    }
+
     private fun showRoute() {
         if (!built) return
         val r = route
@@ -805,8 +819,10 @@ class MainActivity : Activity() {
         clock.visibility = if (r == null) View.VISIBLE else View.INVISIBLE
         dateRow.translationY = if (r == null) 0f else dateUp * vp.scale
         if (r == null) return
-        navArrow.setImageDrawable(r.arrow?.newDrawable(resources))
+        navArrow.setImageDrawable(r.arrow?.newDrawable(resources) ?: getDrawable(R.drawable.ic_nav))
         navDistance.text = r.distance
+        navDistance.visibility = if (r.distance.isEmpty()) View.GONE else View.VISIBLE
+        navRoad.maxLines = if (r.distance.isEmpty()) 4 else 2
         navRoad.text = r.road
         navEta.text = r.eta
         navEta.visibility = if (r.eta.isEmpty()) View.GONE else View.VISIBLE
@@ -1133,6 +1149,17 @@ class MainActivity : Activity() {
             body.addView(label(22f, alpha = 0.55f).apply { setText(R.string.nav_check_hint) }, LinearLayout.LayoutParams(-2, px(48f)).apply { leftMargin = px(286f) })
             access(R.string.nav_history, null, ::showNavHistory)
         }
+        if (packageManager.getLaunchIntentForPackage(MapsNav.PACKAGE) != null) {
+            val on = prefs.getBoolean(MapsNav.ON, true)
+            access(R.string.a_maps, on && media.allowed) {
+                if (on && !media.allowed) return@access openMediaAccess()
+                prefs.edit().putBoolean(MapsNav.ON, !on).apply()
+                MediaAccessService.refresh(this)
+                refresh()
+            }
+            body.addView(label(22f, alpha = 0.55f).apply { text = mapsInfo(on) }, LinearLayout.LayoutParams(-2, px(48f)).apply { leftMargin = px(286f) })
+            if (on && media.allowed) access(R.string.maps_history, null, ::showMapsHistory)
+        }
         access(R.string.a_location, tracker.allowed) {
             if (!tracker.allowed && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) && prefs.getBoolean("asked_twice", false)) {
                 catalog.start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
@@ -1247,6 +1274,27 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle(R.string.nav_history)
             .setMessage(lines.ifEmpty { getString(R.string.nav_history_none) })
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    private fun mapsInfo(on: Boolean): String = when {
+        !on -> getString(R.string.maps_off)
+        !media.allowed -> getString(R.string.maps_no_access)
+        MapsNav.turn != null -> getString(R.string.maps_route)
+        MapsNav.lastTurn != 0L -> getString(R.string.maps_waiting) + getString(R.string.nav_last, DateFormat.format("HH:mm", MapsNav.lastTurn))
+        MapsNav.notices.isNotEmpty() -> getString(R.string.maps_unreadable)
+        else -> getString(R.string.maps_waiting)
+    }
+
+    /** What Maps really wrote, for a photo when the card is wrong. */
+    private fun showMapsHistory() {
+        val lines = MapsNav.notices.asReversed().joinToString("\n\n") {
+            "${DateFormat.format("HH:mm:ss", it.at)}  ${getString(if (it.read) R.string.maps_read else R.string.maps_not_read)}\n${it.said}"
+        }
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(R.string.maps_history)
+            .setMessage(lines.ifEmpty { getString(R.string.maps_history_none) })
             .setPositiveButton(android.R.string.ok, null)
             .show()
     }

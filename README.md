@@ -20,6 +20,7 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
   hutan, punggung gunung, atau laut terbuka.
 - **Kartu musik** menampilkan apa pun yang sedang diputar: Bluetooth, YouTube, YouTube Music, Spotify, dan lainnya.
 - **Kartu navigasi CarPlay**: arah belok, jarak, nama jalan, dan waktu tiba dari CarLink, tampil selama ada rute.
+- **Kartu navigasi Google Maps**: kartu yang sama, untuk Maps yang jalan di head unit itu sendiri.
 - **Lanjut otomatis**: musik yang berhenti karena suara arahan navigasi diputar lagi setelah suaranya selesai.
 - **Musik Bluetooth**: membuka aplikasi musik Bluetooth sebentar setiap head unit menyala, supaya suaranya keluar.
 - **Kembali otomatis**: launcher ini tampil lagi kalau launcher bawaan head unit muncul sendiri.
@@ -192,6 +193,15 @@ bisa kalau izinnya diberikan dengan centang "selalu izinkan".
 
 Baris kecil di bawah **Pengaturan › Kartu navigasi CarPlay** menjelaskan kenapa kartunya tidak tampil, dan **Catatan navigasi**
 memuat 12 perubahan terakhir beserta jamnya.
+
+### Google Maps di head unit
+
+Arah belok, jarak, nama jalan, dan waktu tiba dibaca dari notifikasi yang dipasang Google Maps selama memandu. Izinnya sama dengan
+kartu musik (**Kontrol musik Ayla Launcher**). Notifikasi aplikasi lain tidak dibaca. Kalau CarPlay dan Maps memandu bersamaan,
+CarPlay yang tampil, kecuali CarPlay sedang tidak memberi kabar. Ketuk kartu untuk membuka aplikasi yang sedang memandu.
+
+Isi notifikasi itu bukan jalur resmi, jadi bisa berubah saat Maps diperbarui. **Pengaturan › Catatan Google Maps** menampilkan
+tulisan aslinya. Catatan itu hanya disimpan di memori dan hilang saat launcher ditutup.
 
 ## Pemandangan otomatis
 

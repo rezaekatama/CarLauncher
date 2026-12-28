@@ -3,6 +3,7 @@ package com.ekatama.carlauncher
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -780,6 +781,31 @@ class LogicTest {
             assertEquals(car.key, car.colours.size, car.colours.map { it.key }.toSet().size)
         }
         assertEquals(cars.all.size, cars.all.map { it.key }.toSet().size)
+    }
+
+    @Test
+    fun readsTheNotificationOfMaps() {
+        assertEquals(MapsTurn("350 m", "Jl. Jend. Sudirman", "11:55 · 4.6 km · 13 min"), mapsTurn("350\u00a0m", "Jl. Jend. Sudirman", "13 min · 4.6\u00a0km · 11:55 ETA"))
+        assertEquals(MapsTurn("1,2 km", "Tol Dalam Kota", "11.55 · 4,65 km · 1 jam 3 mnt"), mapsTurn("1,2 km", "Tol Dalam Kota", "1 jam 3 mnt · 4,65 km · 11.55"))
+        assertEquals(MapsTurn("100 yd", "High St", "1:05 PM · 4.6 mi · 13 min"), mapsTurn("100 yd", "High St", "13 min · 4.6 mi · 1:05 PM ETA"))
+        // the older one-line form
+        assertEquals(MapsTurn("350 m", "Jl. Thamrin - arah Monas", "11:55 · Monas"), mapsTurn("350 m - Jl. Thamrin - arah Monas", "Monas - 11:55 ETA", null))
+        // no distance to the turn yet
+        assertEquals(MapsTurn("", "Ke arah utara · Jl. Braga", "11:55 · 4.6 km · 13 min"), mapsTurn("Ke arah utara", "Jl. Braga", "13 min · 4.6 km · 11:55 ETA"))
+        for ((title, text) in listOf(null to null, "Rerouting..." to null, "Mengunduh peta offline" to "12% · 40 MB", "Lokasi dibagikan" to "Sampai 11:55", "5 menit" to "")) {
+            assertNull(mapsTurn(title, text, null))
+        }
+    }
+
+    @Test
+    fun carPlayGoesBeforeMapsWhileItSpeaks() {
+        val carPlay = NavInfo(null, "1 km", "A", "")
+        val maps = NavInfo(null, "2 km", "B", "")
+        assertEquals(carPlay, chooseRoute(carPlay, maps))
+        assertEquals(maps, chooseRoute(null, maps))
+        assertEquals(maps, chooseRoute(carPlay.copy(heldSince = 5), maps))
+        assertEquals(carPlay.copy(heldSince = 5), chooseRoute(carPlay.copy(heldSince = 5), null))
+        assertNull(chooseRoute(null, null))
     }
 
     @Test

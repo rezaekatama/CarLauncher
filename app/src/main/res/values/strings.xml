@@ -178,6 +178,16 @@
     <string name="seconds">%1$d detik</string>
     <string name="nav_history">Catatan navigasi</string>
     <string name="nav_history_none">Belum ada kejadian sejak launcher dijalankan</string>
+    <string name="a_maps">Kartu navigasi Google Maps</string>
+    <string name="maps_off">Mati. Arah belok dari Maps di head unit ini tidak ditampilkan</string>
+    <string name="maps_no_access">Perlu Izin kontrol musik di atas. Ketuk untuk mengaktifkan</string>
+    <string name="maps_route">Arah belok dari Maps sedang diterima</string>
+    <string name="maps_waiting">Tampil saat Maps di head unit ini memandu rute</string>
+    <string name="maps_unreadable">Ada notifikasi Maps, tapi tidak terbaca sebagai rute. Lihat catatannya</string>
+    <string name="maps_history">Catatan Google Maps</string>
+    <string name="maps_history_none">Belum ada notifikasi dari Maps sejak launcher dijalankan. Mulai rute dulu, lalu buka lagi</string>
+    <string name="maps_read">Terbaca</string>
+    <string name="maps_not_read">Bukan rute</string>
     <string name="nav_ask">Izinkan supaya arah belok dari CarPlay tampil di beranda</string>
     <string name="nav_adb">Head unit ini tidak punya layar izinnya. Jalankan perintah ini sekali lewat ADB, lalu aktifkan lagi dari Pengaturan:\n\nadb shell appwidget grantbind --package %1$s --user 0</string>
     <string name="a_location">Izin lokasi (GPS)</string>
