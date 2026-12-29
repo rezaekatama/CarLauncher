@@ -16,6 +16,7 @@ uniform float uFog;
 uniform float uLamp;
 uniform float uStep;
 uniform float uShadow;   // of the car, on the crossing; 0 in light mode, where a later layer has both
+uniform vec3 uUnder;   // as in road.frag
 uniform float uHead;     // headlights, likewise
 void main() {
     float s = vMisc.x;
@@ -45,8 +46,8 @@ void main() {
         float halt = smoothstep(0.17 + edge, 0.17 - edge, abs(s0 - 3.2)) * 0.34 / (0.34 + uStep);
         float side = smoothstep(-1.15, -1.05, vRoad.y) * smoothstep(8.45, 8.35, vRoad.y);
         cover = max(bars, halt) * side * (0.72 + 0.5 * (grain - 0.5));
-        float sh = smoothstep(-1.15, -0.35, vRoad.x) * smoothstep(3.45, 2.65, vRoad.x)
-            * smoothstep(-0.38, 0.18, vRoad.y) * smoothstep(1.95, 1.2, vRoad.y);
+        float sh = smoothstep(uUnder.x - 0.20, uUnder.x + 0.60, vRoad.x) * smoothstep(uUnder.y, uUnder.y - 0.80, vRoad.x)
+            * smoothstep(-0.38, 0.18, vRoad.y) * smoothstep(uUnder.z + 0.15, uUnder.z - 0.60, vRoad.y);
         v = 0.94 * (1.0 - uShadow * sh);
         float a = max(-(vRoad.x + 0.75), 0.0);
         v += uHead * 1.2 * smoothstep(1.3 + a * 0.45, 0.2, abs(vRoad.y - 0.75)) * smoothstep(0.0, 0.7, a) * exp(-a * 0.20);

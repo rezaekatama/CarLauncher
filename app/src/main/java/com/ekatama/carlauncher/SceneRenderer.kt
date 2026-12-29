@@ -234,7 +234,8 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
     private var veil = 0f                               // haze that hides the change to another scenery
     private val fog get() = max(mist, veil)
     private var thunder = false
-    private val shapes = Wheel.entries.map(TyreShape::of)
+    private var shapes = emptyList<TyreShape>()
+    private val stance get() = shownDress.car.stance
     private var flash = 0f
     private var nextFlash = 4.0
     private var glass = 1f
@@ -464,6 +465,8 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
     private fun body(moves: Boolean) {
         if (moves && (liftFront != 0f || liftRear != 0f)) {
             f("uMove", liftFront, liftRear)
+            glUniform4fv(cur.loc("uTyres"), 4, stance.tyres, 0)
+            stance.outline.let { f("uOutline", it[0], it[1], it[2]) }
             glDrawArrays(GL_TRIANGLE_STRIP, 4, MESH_POINTS)
         } else {
             f("uMove", 0f, 0f)
@@ -533,7 +536,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         dist = (dist + step) % 24.0
         field = (field + step) % 96.0
         block = (block + step) % (SLOTS * 12.0)
-        angle = (angle + step / WHEEL_RADIUS) % (2 * PI)
+        angle = (angle + step / stance.rolls) % (2 * PI)
         clock += dt
         panSky = (panSky + step * 2e-5) % 1.0
         for (l in land.strips) l.pan = (l.pan + step * l.pace / l.w) % 1.0
@@ -866,6 +869,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         f("uFog", fog)
         f("uWet", min(1f, rain * 1.2f))
         f("uShadow", look[SHADOW])
+        stance.shadow.let { f("uUnder", it[0], it[1], it[2]) }
         f("uLamp", beam)
     }
 
@@ -912,6 +916,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
             f("uKind", 2f)
             f("uDist2", crossing + 1.8f)
             f("uShadow", if (lite) 0f else look[SHADOW])
+            stance.shadow.let { f("uUnder", it[0], it[1], it[2]) }
             f("uHead", if (lite) 0f else beam)
             f("uOrg", crossing - 1f, -1.2f, 0.004f)
             f("uAxA", 7f, 0f, 0f)
@@ -1113,14 +1118,13 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
     private fun rims() {
         use(pRim)
         tex("uTex", 0, tRim)
-        val g = min(45f, step / WHEEL_RADIUS.toFloat() * 57.3f * 0.75f)
+        val g = min(45f, step / stance.rolls * 57.3f * 0.75f)
         val i = if (g > BLUR[2]) 2 else if (g > BLUR[1]) 1 else 0
         f("uCellA", i.toFloat())
         f("uCellB", i + 1f)
         f("uMix", (g - BLUR[i]) / (BLUR[i + 1] - BLUR[i]))
         f("uRot", cos(angle).toFloat(), sin(angle).toFloat())
-        rim(1050f, 848f, 77.4f, 144.9f, 0f, 1f)
-        rim(1671.5f, 696f, 35.5f, 102.5f, 0.03f, 0.86f)
+        stance.rims.forEachIndexed { n, r -> rim(r[0], r[1], r[2], r[3], r[4], if (n == 0) 1f else 0.86f) }
     }
 
     private val warning get() = alerts.any { it != Alert.NONE }
@@ -1150,7 +1154,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         glBlendFunc(GL_ONE, GL_ONE)
         use(pGlow)
         for (l in shownDress.car.headlights) glow(l[0], l[1], lift, l[2], 1f, 0.95f, 0.84f, beam * l[3])
-        for (l in shownDress.car.daylights) glow(l[0], l[1], lift, l[2], 0.9f, 0.96f, 1f, 0.25f + 0.5f * beam)
+        for (l in shownDress.car.daylights) glow(l[0], l[1], lift, l[2], 0.9f, 0.96f, 1f, (0.25f + 0.5f * beam) * l.getOrElse(3) { 1f })
     }
 
     private fun rain() {
@@ -1245,6 +1249,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
 
     private fun showCar(pictures: CarPictures) {
         shownDress = pictures.dress
+        shapes = Wheel.entries.map { TyreShape.of(it, stance) }
         tCar = upload(pictures.car, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
         tGloss = upload(pictures.gloss, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE, mip = false)
         tRim = upload(pictures.rim, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
@@ -1342,7 +1347,6 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         const val TRAIN_PACE = 0.9
         /** Headlights that are on in daylight. */
         private const val DAY_BEAM = 0.8f
-        private const val WHEEL_RADIUS = 0.2915   // 175/65 R14
         /** The landscape photos are darker than the skyline drawings. */
         private const val LAND = 1.7f
         private const val CAR_X = 722f

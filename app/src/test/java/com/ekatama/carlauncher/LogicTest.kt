@@ -784,6 +784,24 @@ class LogicTest {
     }
 
     @Test
+    fun everyCarStandsOnItsOwnWheels() {
+        val cars = Cars(JSONArray(File("src/main/assets/cars.json").readText()))
+        for (car in cars.all) {
+            val s = car.stance
+            assertEquals(car.key, listOf(2, 5, 5), listOf(s.rims.size, s.rims[0].size, s.rims[1].size))
+            assertEquals(car.key, listOf(3, 3, 16), listOf(s.shadow.size, s.outline.size, s.tyres.size))
+            // the marks of the tyres lie around the rims of the picture
+            for ((w, rim) in listOf(Wheel.FRONT_LEFT, Wheel.REAR_LEFT).zip(s.rims)) {
+                val t = TyreShape.of(w, s)
+                assertEquals("${car.key} $w x", 722 + rim[0] / 2, t.x, 8f)
+                assertEquals("${car.key} $w y", 128 + rim[1] / 2, t.y, 8f)
+            }
+        }
+        assertEquals(1.98f, cars["air_ev"].stance.wheelbase, 0f)
+        assertEquals(2.455f, cars["agya_2020"].stance.wheelbase, 0f)
+    }
+
+    @Test
     fun readsTheNotificationOfMaps() {
         assertEquals(MapsTurn("350 m", "Jl. Jend. Sudirman", "11:55 · 4.6 km · 13 min"), mapsTurn("350\u00a0m", "Jl. Jend. Sudirman", "13 min · 4.6\u00a0km · 11:55 ETA"))
         assertEquals(MapsTurn("1,2 km", "Tol Dalam Kota", "11.55 · 4,65 km · 1 jam 3 mnt"), mapsTurn("1,2 km", "Tol Dalam Kota", "1 jam 3 mnt · 4,65 km · 11.55"))

@@ -17,6 +17,7 @@ uniform vec3 uTint;
 uniform float uFog;
 uniform float uWet;
 uniform float uShadow;
+uniform vec3 uUnder;   // where the shadow of the car begins and ends, and how wide it is
 uniform float uLamp;     // headlights
 uniform float uPool;     // street lights, 0 = none
 uniform float uSmear;    // 0 standing still .. 1 fully motion-blurred
@@ -47,8 +48,8 @@ void main() {
     c = mix(c, uTint * 0.98, clamp(paint, 0.0, 1.0) * (0.80 + 0.5 * (grain - 0.5)));
 
     // contact shadow
-    float sh = smoothstep(-0.95, -0.25, s) * smoothstep(3.45, 2.65, s)
-        * smoothstep(-0.38, 0.18, t) * smoothstep(1.80, 1.1, t);
+    float sh = smoothstep(uUnder.x, uUnder.x + 0.70, s) * smoothstep(uUnder.y, uUnder.y - 0.80, s)
+        * smoothstep(-0.38, 0.18, t) * smoothstep(uUnder.z, uUnder.z - 0.70, t);
     c *= 1.0 - uShadow * (1.0 - 0.45 * uLamp) * sh;   // fainter where lamps light the road
 
     // sky mirrored in the asphalt, strong when wet

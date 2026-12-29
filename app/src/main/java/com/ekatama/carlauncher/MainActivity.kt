@@ -493,6 +493,8 @@ class MainActivity : Activity() {
             }
         }
 
+        placeTyres()
+
         // dock
         val dy = top + 664f
         val dw = vp.dw - 180f - 90f
@@ -1194,6 +1196,20 @@ class MainActivity : Activity() {
     private fun applyDress() {
         val d = dress()
         scene.update { dress = d }
+        placeTyres()
+    }
+
+    /** They were put where an Ayla has its tyres; other cars have them elsewhere. */
+    private fun placeTyres() {
+        val car = dress().car.stance
+        Wheel.entries.forEachIndexed { i, w ->
+            val ayla = TyreShape.of(w)
+            val here = TyreShape.of(w, car)
+            for (v in listOfNotNull(tyreTags.getOrNull(i), tyreButtons.getOrNull(i))) {
+                v.translationX = (here.x - ayla.x) * vp.scale
+                v.translationY = (here.y - ayla.y) * vp.scale
+            }
+        }
     }
 
     private fun askPlate(done: () -> Unit) {

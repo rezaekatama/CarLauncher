@@ -74,7 +74,7 @@ class DemoTyres(saved: String?) {
  * Where a tyre is in the picture, worked out with the camera of world.vert, so the hidden ones are in their true place.
  * A design pixel p is on the side facing the camera where |inverse * (p - centre)| < 1; the tread goes on along [sweep].
  */
-class TyreShape(s: Float, t: Float, width: Float) {
+class TyreShape(s: Float, t: Float, width: Float, radius: Float) {
     val x: Float
     val y: Float
     val inverse: FloatArray
@@ -84,12 +84,12 @@ class TyreShape(s: Float, t: Float, width: Float) {
     val area: FloatArray
 
     init {
-        val c = project(s, t, RADIUS)
+        val c = project(s, t, radius)
         x = c[0]
         y = c[1]
-        val a = project(s + RADIUS / 2, t, RADIUS)
-        val b = project(s - RADIUS / 2, t, RADIUS)
-        val up = project(s, t, 2 * RADIUS)
+        val a = project(s + radius / 2, t, radius)
+        val b = project(s - radius / 2, t, radius)
+        val up = project(s, t, 2 * radius)
         val down = project(s, t, 0f)
         val ax = a[0] - b[0]
         val ay = a[1] - b[1]
@@ -97,7 +97,7 @@ class TyreShape(s: Float, t: Float, width: Float) {
         val by = (down[1] - up[1]) / 2
         val det = ax * by - ay * bx
         inverse = floatArrayOf(by / det, -bx / det, -ay / det, ax / det)
-        val inner = project(s, t + width, RADIUS)
+        val inner = project(s, t + width, radius)
         val dx = inner[0] - x
         val dy = inner[1] - y
         sweep = floatArrayOf(inverse[0] * dx + inverse[1] * dy, inverse[2] * dx + inverse[3] * dy)
@@ -107,12 +107,8 @@ class TyreShape(s: Float, t: Float, width: Float) {
     }
 
     companion object {
-        private const val RADIUS = 0.29f
-        private const val WIDTH = 0.16f
         private const val SEEN = 0.06f       // of the tread of a left tyre; the bumper covers the rest
-        private const val WHEELBASE = 2.455f
         private const val LEFT = -0.045f     // the outside of the left tyres
-        private const val RIGHT = 1.375f     // the inside of the right ones
 
         /** Same constants as world.vert: metres along the car, across it and up -> design pixels. */
         fun project(s: Float, t: Float, h: Float): FloatArray {
@@ -121,11 +117,11 @@ class TyreShape(s: Float, t: Float, width: Float) {
             return floatArrayOf(1004f + 1473f * x / z, 297f + 1473f * (1.006f - h) / z)
         }
 
-        fun of(w: Wheel) = when (w) {
-            Wheel.FRONT_LEFT -> TyreShape(0f, LEFT, SEEN)
-            Wheel.FRONT_RIGHT -> TyreShape(0f, RIGHT, WIDTH)
-            Wheel.REAR_LEFT -> TyreShape(WHEELBASE, LEFT, SEEN)
-            Wheel.REAR_RIGHT -> TyreShape(WHEELBASE, RIGHT, WIDTH)
+        fun of(w: Wheel, car: Stance = Stance()) = when (w) {
+            Wheel.FRONT_LEFT -> TyreShape(0f, LEFT, SEEN, car.radius)
+            Wheel.FRONT_RIGHT -> TyreShape(0f, car.inside, car.tread, car.radius)
+            Wheel.REAR_LEFT -> TyreShape(car.wheelbase, LEFT, SEEN, car.radius)
+            Wheel.REAR_RIGHT -> TyreShape(car.wheelbase, car.inside, car.tread, car.radius)
         }
     }
 }

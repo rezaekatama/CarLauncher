@@ -16,6 +16,7 @@ uniform vec3 uTint;
 uniform float uFog;
 uniform float uWet;
 uniform float uShadow;
+uniform vec3 uUnder;   // where the shadow of the car begins and ends, and how wide it is
 uniform float uLamp;
 
 vec4 over(vec4 below, vec3 c, float a) {
@@ -32,8 +33,8 @@ void main() {
     o = over(o, vec3(0.0), 0.07 * smoothstep(0.55, 0.0, abs(abs(t - 0.75) - 0.72)));
     float aa = 0.006 + z * z * 0.0005;
     o = over(o, uTint * 0.98, 0.80 * clamp(line(t, -1.25, 0.07, aa) + line(t, 8.55, 0.07, aa), 0.0, 1.0));
-    float sh = smoothstep(-0.95, -0.25, s) * smoothstep(3.45, 2.65, s)
-        * smoothstep(-0.38, 0.18, t) * smoothstep(1.80, 1.1, t);
+    float sh = smoothstep(uUnder.x, uUnder.x + 0.70, s) * smoothstep(uUnder.y, uUnder.y - 0.80, s)
+        * smoothstep(-0.38, 0.18, t) * smoothstep(uUnder.z, uUnder.z - 0.70, t);
     o = over(o, vec3(0.0), uShadow * (1.0 - 0.45 * uLamp) * sh);   // fainter where lamps light the road
 
     vec2 ruv = vec2(vScrX / z / 1827.0 - uPan, 0.93 - min(1.0 / z, 0.4) * 1.1);

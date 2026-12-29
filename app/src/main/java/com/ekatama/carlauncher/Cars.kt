@@ -148,6 +148,35 @@ class Colour(
     }
 }
 
+/**
+ * How a car stands on the road; without [json] like an Ayla. In metres as in world.vert: [wheelbase], [radius] of the tyres,
+ * [inside] of the far tyres and the width of their [tread]. The Air ev is drawn a tenth smaller than it is, so only [rolls]
+ * tells how far a turn of the wheel takes it.
+ */
+class Stance(json: JSONObject? = null) {
+    private fun JSONObject?.metres(name: String, ayla: Float) = if (this == null) ayla else getDouble(name).toFloat()
+    private fun JSONObject?.list(name: String, vararg ayla: Float) = this?.getJSONArray(name)?.floats() ?: ayla
+
+    val wheelbase = json.metres("wheelbase", 2.455f)
+    val radius = json.metres("radius", 0.29f)
+    val rolls = json.metres("rolls", 0.2915f)   // 175/65 R14
+    val inside = json.metres("inside", 1.375f)
+    val tread = json.metres("tread", 0.16f)
+
+    /** The front and the rear wheel in the picture of 1800x1119: centre, half width and height, tilt. */
+    val rims = json?.getJSONArray("rims")?.let { a -> List(a.length()) { a.getJSONArray(it).floats() } }
+        ?: listOf(floatArrayOf(1050f, 848f, 77.4f, 144.9f, 0f), floatArrayOf(1671.5f, 696f, 35.5f, 102.5f, 0.03f))
+
+    /** Where the shadow under it begins and ends along the road, and across it. */
+    val shadow = json.list("shadow", -0.95f, 3.45f, 1.80f)
+
+    /** For body.vert, in design pixels: face and tread of the front and the rear tyre, each as centre and half size. */
+    val tyres = json.list("tyres", 1242f, 550.5f, 59f, 102f, 1202f, 620.5f, 47f, 30f, 1556f, 475.5f, 30f, 71f, 1534.5f, 523f, 37f, 25f)
+
+    /** For body.vert: the edge of the car at the height of the horizon, on the left above and below it, and on the right. */
+    val outline = json.list("outline", 905f, 795f, 1584f)
+}
+
 /** A car that can stand on the road. Places are in an 1800x1119 picture of it. */
 class Car(json: JSONObject) {
     val key: String = json.getString("key")
@@ -157,13 +186,15 @@ class Car(json: JSONObject) {
     val gloss: String = json.getString("gloss")
     val rim: String = json.getString("rim")
 
+    val stance = Stance(json.optJSONObject("stance"))
+
     /** The corners of its number plate, from the top left around. */
     val plate = json.getJSONArray("plate").floats()
 
     /** Where its lamps shine: x, y, how far, how brightly. */
     val headlights = json.getJSONArray("headlights").let { a -> List(a.length()) { a.getJSONArray(it).floats() } }
 
-    /** The small ones that are always on: x, y, how far. None on many cars. */
+    /** The small ones that are always on: x, y, how far, and how brightly if not fully. A bar is a row of them. None on many cars. */
     val daylights = json.getJSONArray("daylights").let { a -> List(a.length()) { a.getJSONArray(it).floats() } }
 
     /** The colours it was sold in; the first is the one it starts with. */

@@ -9,7 +9,7 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 - **29 kota punya suasana sendiri**: Jakarta padat dan gemerlap dengan Monas dan GBK, Bandung lebih lapang dengan Gedung
   Sate dan Tangkuban Perahu. Lihat [Suasana kota](#suasana-kota).
 - **Pemandangan bisa mengikuti lokasi GPS** (Pengaturan › Pemandangan › Otomatis). Lihat [Pemandangan otomatis](#pemandangan-otomatis).
-- **Mobil dan warnanya bisa diganti**: Ayla 1.2 R Deluxe 2017, Ayla 1.2 R 2020, Agya 1.2 TRD S 2017, atau Agya 1.2 G 2020, dalam warna yang memang dijual.
+- **Mobil dan warnanya bisa diganti**: Ayla 1.2 R Deluxe 2017, Ayla 1.2 R 2020, Agya 1.2 TRD S 2017, Agya 1.2 G 2020, atau Wuling Air ev Long Range, dalam warna yang memang dijual.
 - **Nomor plat bisa diganti**, papan putih dengan huruf hitam.
 - **Langit mengikuti cuaca** di sekitar mobil, dari pengamatan bandara terdekat: cerah, berawan, mendung, kabut, hujan, badai.
 - **Roda berputar dan jalan bergerak** sesuai kecepatan GPS, dan berhenti saat mobil berhenti.
@@ -281,6 +281,7 @@ Setelah angkanya diubah, jalankan `tools/cities/make.sh <folder kerja>` untuk me
 | Ayla 1.2 R 2020 (facelift Maret 2020) | Orange Metallic, Yellow Metallic, Glittering Silver Metallic, Icy White, Dark Grey Metallic, Ultra Black, Red Solid |
 | Agya 1.2 TRD S 2017 | Yellow, White, Silver Metallic, Grey Metallic, Black, Red |
 | Agya 1.2 G 2020 (facelift Maret 2020) | Red, Orange Metallic, White, Silver Metallic, Grey Metallic, Black |
+| Wuling Air ev Long Range | Pristine White, Lemon Yellow, Avocado Green, Peach Pink, Galaxy Blue (atap selalu hitam) |
 
 Warna diingat untuk tiap mobil. Mobil dicat sekali saat dimuat, jadi warna lain tidak menambah kerja GPU.
 Warna Ayla dari [Mobil123](https://www.mobil123.com/berita/ini-daftar-harga-varian-new-daihatsu-ayla/45006); warna Agya dari
@@ -289,18 +290,20 @@ Warna Ayla dari [Mobil123](https://www.mobil123.com/berita/ini-daftar-harga-vari
 Warna 2020 dari Kumparan: [Ayla](https://kumparan.com/kumparanoto/new-ayla-facelift-2020-resmi-meluncur-simak-ini-detailnya-1t3TRfEl4Fs) dan
 [Agya](https://kumparan.com/kumparanoto/12-ubahan-toyota-agya-facelift-2020-1t3o5eJAkrB). Keduanya tidak merinci warna per tipe, dan Agya hanya disebut warnanya tanpa nama resmi.
 Kuning tidak ada untuk Agya 1.2 G 2020 karena menurut [TopGear](https://www.topgear.com.ph/news/car-news/2020-toyota-wigo-facelift-indonesia-a4354-20200320) hanya untuk TRD S.
+Warna Air ev dari [Carmudi](https://www.carmudi.co.id/journal/tiga-varian-wuling-air-ev-dukung-mobilitas-berkelanjutan-dengan-beragam-kemudahan/). Nada warnanya diperkirakan dari foto.
 
-Menambah mobil lain (jenis atau tahun lain) tidak perlu mengubah kode Kotlin selama sudut pandang dan letak rodanya sama:
+Menambah mobil lain (jenis atau tahun lain) tidak perlu mengubah kode Kotlin selama sudut pandangnya sama:
 
 1. Buat gambarnya 2048x1024 dan topeng catnya: `tools/cars/paint.py` untuk yang berangkat dari foto, `tools/cars/nose.py` untuk memasang muka dari foto mobil lain yang badannya sama (titik-titiknya di `CARS`).
    Hasilnya `car_<kunci>.webp`, `paint_<kunci>.png` (putih = cat), dan bila beda `gloss_<kunci>.png` (bagian yang memantul) dan `rim_<kunci>.png` (pelek).
-2. Tambahkan satu entri di `app/src/main/assets/cars.json`: nama, pelek, sudut pelat, letak lampu, dan warnanya. Warna tanpa `rgb` adalah warna asli gambarnya.
+2. Tambahkan satu entri di `app/src/main/assets/cars.json`: nama, pelek, sudut pelat, letak lampu, dan warnanya. Mobil yang ukurannya bukan ukuran Ayla juga butuh `stance` (letak roda, ban, dan bayangannya; lihat `Stance` di `Cars.kt`; `air_ev.py` mencetak angkanya). Warna tanpa `rgb` adalah warna asli gambarnya.
 
 Perintah untuk membuat ulang mobil yang ada:
 
 ```
 python3 tools/cars/paint.py tools/cars app/src/main/assets/tex
 python3 tools/cars/nose.py tools/cars app/src/main/assets/tex <folder kerja>
+python3 tools/cars/air_ev.py tools/cars app/src/main/assets/tex <folder kerja>
 ```
 
 ## Bangun sendiri
@@ -332,6 +335,9 @@ mengunduh sampul album bila pemutar memberikannya sebagai tautan. **Kembali otom
   - Agya 2017: foto [Agya 1.2 G TRD S 2017](https://commons.wikimedia.org/wiki/File:2017_Toyota_Agya_1.2_G_TRD_S_B101RA_%2820211006%29.jpg), emblem kedua Agya dari [Agya 1.2 G 2017](https://commons.wikimedia.org/wiki/File:2017_Toyota_Agya_1.2_G_B101RA_%2820190515%29.jpg), keduanya oleh オーバードライブ83.
   - Agya 2020 (juga spion Ayla 2020): foto [Agya 1.2 G 2021](https://commons.wikimedia.org/wiki/File:2021_Toyota_Agya_1.2_G_%28Indonesia%29_front_view.jpg) oleh Andra Febrian, pelek dari [Agya 1.2 TRD S 2020](https://commons.wikimedia.org/wiki/File:2020_Toyota_Agya_1.2_TRD_S_%28front%29.jpg) oleh Alex Neman.
   - Ayla 2020: foto [Ayla 1.2 R 2021](https://commons.wikimedia.org/wiki/File:2021_Daihatsu_Ayla_1.2_R_%28Indonesia%29_front_view.jpg) oleh Andra Febrian; ukuran celah gril dilihat dari [Ayla 1.2 R 2021](https://commons.wikimedia.org/wiki/File:2021_Daihatsu_Ayla_1.2_R_B101RS_%2820211020%29.jpg).
+- Wuling Air ev: foto [2022 Wuling EV](https://commons.wikimedia.org/wiki/File:2022_Wuling_EV_%28Indonesia%29_front_view_02.jpg) oleh Andra Febrian, wipernya dari
+  [2023 Wuling Air EV Long Range](https://commons.wikimedia.org/wiki/File:2023_Wuling_Air_EV_Long_Range.jpg) oleh Chanokchon, keduanya [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/);
+  dicerminkan, dipotong, diputar ke sudut gambar kita, dan dicat ulang (`tools/cars/air_ev.py`).
 - Nama dan lambang mobil milik pemiliknya masing-masing.
 - Langit, aspal, dan pemandangan: [Poly Haven](https://polyhaven.com) (CC0). Pemandangan dibuat dari panorama Champagne
   Castle 1, Steinbach Field, Whipple Creek Regional Park 04, Immenstädter Horn, Radkow Lake, dan Dalkey View.

@@ -35,5 +35,17 @@
   {"key": "white", "name": "White", "rgb": [0.86, 0.87, 0.88], "curve": 0.7, "shine": 0.55, "mirror": 0.35},
   {"key": "silver", "name": "Silver Metallic", "rgb": [0.66, 0.68, 0.7], "curve": 1.15, "shine": 0.75, "mirror": 0.6},
   {"key": "grey", "name": "Grey Metallic", "rgb": [0.25, 0.265, 0.28], "curve": 1.1, "shine": 0.75},
-  {"key": "black", "name": "Black", "rgb": [0.035, 0.036, 0.04], "curve": 1, "shine": 0.8}]}
+  {"key": "black", "name": "Black", "rgb": [0.035, 0.036, 0.04], "curve": 1, "shine": 0.8}]},
+{"key": "air_ev", "name": "Wuling Air ev Long Range", "gloss": "gloss_air_ev.png", "rim": "rim_air_ev.png", "plate": [307, 686, 517, 705, 516, 799, 308, 772],
+ "headlights": [[802, 624, 140, 1], [250, 605, 85, 0.8]], "daylights": [[318, 428, 36, 0.27], [348, 430, 36, 0.27], [379, 431, 36, 0.27], [410, 433, 36, 0.27], [440, 434, 36, 0.27], [470, 435, 36, 0.27], [501, 436, 36, 0.27], [532, 436, 36, 0.27], [562, 437, 36, 0.27], [592, 437, 36, 0.27], [623, 436, 36, 0.27], [654, 435, 36, 0.27], [684, 434, 36, 0.27], [714, 433, 36, 0.27], [745, 431, 36, 0.27]],
+ "stance": {"wheelbase": 1.98, "radius": 0.2235, "rolls": 0.254, "inside": 1.225, "tread": 0.14,
+  "rims": [[1034.4, 897.7, 65.3, 116.1, 0.111], [1589.8, 750.8, 34.5, 82.3, 0.001]],
+  "shadow": [-0.6, 2.91, 1.68], "outline": [975, 880, 1505],
+  "tyres": [1239, 577, 47, 78, 1198.5, 636.5, 38, 22, 1517, 503.4, 25, 57, 1484.5, 537, 27, 19]},
+ "colours": [
+  {"key": "white", "name": "Pristine White", "rgb": [0.86, 0.87, 0.87], "curve": 0.7, "shine": 0.55, "mirror": 0.22},
+  {"key": "yellow", "name": "Lemon Yellow", "rgb": [0.93, 0.68, 0.10], "curve": 0.75, "shine": 0.6, "mirror": 0.22},
+  {"key": "green", "name": "Avocado Green", "rgb": [0.62, 0.74, 0.67], "curve": 0.75, "shine": 0.6, "mirror": 0.26},
+  {"key": "pink", "name": "Peach Pink", "rgb": [0.86, 0.72, 0.67], "curve": 0.75, "shine": 0.6, "mirror": 0.26},
+  {"key": "blue", "name": "Galaxy Blue", "rgb": [0.55, 0.64, 0.76], "curve": 0.75, "shine": 0.6, "mirror": 0.28}]}
 ]
