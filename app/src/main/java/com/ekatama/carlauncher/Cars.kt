@@ -184,6 +184,7 @@ class Car(json: JSONObject) {
     val name: String = json.getString("name")
     val picture = "car_$key.webp"
     val mask = "paint_$key.png"
+    val tyres = "tread_$key.png"
     val gloss: String = json.getString("gloss")
     val rim: String = json.getString("rim")
 

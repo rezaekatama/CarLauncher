@@ -9,15 +9,16 @@ v/bin/python air_ev_render.py <workdir> <environment.hdr> <workdir>/paint.png vi
 v/bin/python air_ev_render.py <workdir> <environment.hdr> <workdir>/gloss.png view=launcher look=gloss samples=6
 v/bin/python air_ev_view.py <workdir>
 python3 air_ev.py <workdir> ../../app/src/main/assets
+python3 tread.py ../../app/src/main/assets
 
-Any environment will do, it only lights the model. Writes the four textures and the places in cars.json.
+Any environment will do, it only lights the model. Writes the four textures, the pattern of the turning tyres (tread.png) and the places in cars.json.
 """
 import json
 import os
 import sys
 import cv2
 import numpy as np
-from scipy.ndimage import median_filter
+from scipy.ndimage import median_filter,gaussian_filter1d
 
 W,H=2048,1273
 VIEW=(722,128,900,559.5)      # the picture in design pixels
@@ -166,8 +167,22 @@ def unroll(k,seen,real):
         d_=(at-run[0]+NT//2+n//2)%NT-NT//2-n//2+0; d_=np.where(d_<-(NT-n)//2,d_+NT,d_); f_=np.abs((d_+n-1)%(2*n-2)-(n-1)) if n>1 else 0*d_
         out[:,j]=np.where(ok[:,j,None],t[:,j],t[run[0]+f_,jj])
     g_=out.mean(2,keepdims=True); return g_*np.array([1.02,1.,.98]),ok
+def turning(skin,ok):
+    """The pattern of the tread, 1/16 of a turn without a seam: red as in the photograph, green what is left of it at speed."""
+    s_=np.log(np.maximum(skin.mean(2),.01)); w=ok.astype(np.float32)
+    d=s_-gaussian_filter1d(s_*w,36,axis=0,mode='wrap')/np.maximum(gaussian_filter1d(w,36,axis=0,mode='wrap'),1e-3)
+    n,lap,at=130,12,95      # three grooves of the photograph
+    d=np.where(ok,np.clip(d,-1.2,.35),0)[at:at+n+lap]; k=np.linspace(0,1,lap)[:,None]; d[:lap]=d[:lap]*k+d[n:n+lap]*(1-k); d=d[:n]
+    d-=d.mean(0); way_=np.interp(np.linspace(0,1,128),[0,.4,1],[0,(.095-way[0])/(way[1]-way[0]),1])*(NS-1)
+    d=cv2.remap(d.astype(np.float32),np.tile(way_[None],(n,1)).astype(np.float32),np.tile(np.arange(n)[:,None],(1,128)).astype(np.float32),cv2.INTER_LINEAR).T
+    d=cv2.resize(np.hstack([d]*3),(768,128),interpolation=cv2.INTER_AREA)[:,256:512]*np.interp(np.arange(128),[8,30,46,54],[0,.4,.5,1])[:,None]
+    g=np.random.default_rng(5).normal(0,1,(128,256)); g=gaussian_filter1d(gaussian_filter1d(g,17,axis=1,mode='wrap'),26,axis=0,mode='nearest'); g-=g.mean(1,keepdims=True); g=g/g.std()*.22*np.interp(np.arange(128),[0,40,60],[.25,.35,1])[:,None]
+    e=lambda v:np.clip(.502+(np.exp(v)-1)/2,0,1)
+    cv2.imwrite(f'{assets}/tex/tread.png',(np.dstack([np.full_like(d,.502),e(g),e(d*1.4)])*255).round().astype(np.uint8),[cv2.IMWRITE_PNG_COMPRESSION,9])
 for k,real in((0,PF),(1,PR)):
     skin_,ok_=unroll(k,view['rim_seen'][k].astype(np.float32),real)
+    if k: turning(skin_,ok_)
+    skin_=np.exp(gaussian_filter1d(np.log(np.maximum(skin_,.01)),70,axis=0,mode='wrap'))      # the pattern turns in a layer of its own
     if len(sys.argv)>3: cv2.imwrite(sys.argv[3]+f'.skin{k}.png',np.hstack([skin_*255,ok_[...,None]*np.full(3,255.)]))
     mv=np.float32([[1,0,SHIFT[k][0]],[0,1,SHIFT[k][1]]]); mask=(wheel==3+k).astype(np.uint8); mask=cv2.morphologyEx(mask,cv2.MORPH_CLOSE,np.ones((25,25)))
     big_=cv2.GaussianBlur(cv2.resize(mask.astype(np.float32),(W*2,H*2),interpolation=cv2.INTER_LINEAR),(0,0),2.4); soft_=cv2.resize(np.clip((big_-.5)*3.2+.35,0,1),(W,H),interpolation=cv2.INTER_AREA)
@@ -199,6 +214,7 @@ put('car_air_ev.webp',half(np.dstack([c,alpha]),2048,1024))
 put('paint_air_ev.png',half(pm*(al>.02),1024,512))
 gl=cv2.imread(f'{work}/gloss.png',-1)[...,:3].astype(np.float32)/65535
 gl[...,0]=np.where(pm>.5,.79,np.where(np.abs(gl[...,0]-.79)<.03,.24,gl[...,0]))
+for i_ in(1,2): gl[...,i_]=cv2.GaussianBlur(gl[...,i_],(0,0),7)      # no steps where the model has an edge
 put('gloss_air_ev.png',half(gl,512,256))
 turn=lambda p,deg:cv2.warpAffine(p,cv2.getRotationMatrix2D((n/2-.5,n/2-.5),deg,1),(n,n),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
 q4=q4.astype(np.float32)*1.25

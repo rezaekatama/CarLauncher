@@ -6,6 +6,7 @@ orange areas are closed and the holes in them filled, and what is not paint is c
 import sys
 import cv2
 import numpy as np
+from tread import plain
 
 # not painted, in pixels of the 2048x1024 picture
 LAMPS = [
@@ -88,6 +89,7 @@ def write(name, bgra, m, tex, keep=0):
     bgr = bgra[..., :3].astype(np.float32)
     rim = (bgr.mean(2) < 75) | (bgr[..., 2] - bgr[..., 0] > 0.35 * bgr[..., 2])
     m = np.where(rim, cv2.dilate(m, np.ones((5, 5), np.uint8)), m) * (1 - keep)
+    bgra = plain(bgra, m)
     cv2.imwrite(f'{tex}/car_{name}.webp', bgra, [cv2.IMWRITE_WEBP_QUALITY, 93])
     # small and lossless; the edge is soft enough for half the size
     cv2.imwrite(f'{tex}/paint_{name}.png', np.round(cv2.resize(m, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA) * 255).astype(np.uint8), [cv2.IMWRITE_PNG_COMPRESSION, 9])

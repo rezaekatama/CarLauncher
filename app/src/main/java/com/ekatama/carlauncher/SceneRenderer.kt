@@ -162,7 +162,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
     private var loadingLand: Scenery? = null
     private var wantedDress: Dress? = null
     private lateinit var shownDress: Dress
-    private class CarPictures(val dress: Dress, val car: Bitmap, val gloss: Bitmap, val rim: Bitmap)
+    private class CarPictures(val dress: Dress, val car: Bitmap, val gloss: Bitmap, val rim: Bitmap, val tread: Bitmap)
     @Volatile private var pendingCar: CarPictures? = null
     private var loadingCar = false
 
@@ -178,6 +178,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
     private lateinit var pWall: Program
     private lateinit var pCar: Program
     private lateinit var pRim: Program
+    private lateinit var pTread: Program
     private lateinit var pGlow: Program
     private lateinit var pRain: Program
     private lateinit var pScrim: Program
@@ -193,6 +194,8 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
     private var tRoad = 0
     private var tCar = 0
     private var tRim = 0
+    private var tTyres = 0
+    private var tTread = 0
     private var tGloss = 0
     private var tEnv = 0
     private var tRain = 0
@@ -219,6 +222,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
     private var block = 0.0                             // and for the streets of a city
     private var field = 0.0                             // the same for the rice, which repeats less often
     private var angle = 0.0
+    private var turn = 0.0
     private var clock = 0.0
     private var panSky = 0.0
     private var panShine = 0.0
@@ -286,6 +290,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         pWall = program("world", "wall")
         pCar = program("body", "car")
         pRim = program("rim", "rim")
+        pTread = program("flat", "tread")
         pGlow = program("flat", "glow")
         pRain = program("flat", "rain")
         pScrim = program("flat", "scrim")
@@ -305,6 +310,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
             showCar(carIn(it))
         }
         tRain = upload(bitmap("rain.png"), GL_REPEAT, GL_REPEAT)
+        tTread = upload(bitmap("tread.png"), GL_REPEAT, GL_CLAMP_TO_EDGE)
 
         // the GL context is new: every texture and framebuffer name from before is gone
         small = null
@@ -537,6 +543,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         field = (field + step) % 96.0
         block = (block + step) % (SLOTS * 12.0)
         angle = (angle + step / stance.rolls) % (2 * PI)
+        turn = (turn + min(step / stance.rolls * TREADS / (2 * PI), TURN_MAX)) % 1.0
         clock += dt
         panSky = (panSky + step * 2e-5) % 1.0
         for (l in land.strips) l.pan = (l.pan + step * l.pace / l.w) % 1.0
@@ -606,7 +613,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         pendingCar?.let {
             pendingCar = null
             loadingCar = false
-            glDeleteTextures(3, intArrayOf(tCar, tGloss, tRim), 0)
+            glDeleteTextures(4, intArrayOf(tCar, tGloss, tRim, tTyres), 0)
             showCar(it)
             stale = true
         }
@@ -1116,6 +1123,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
      * so blend towards pre-blurred copies the way a camera shutter would.
      */
     private fun rims() {
+        treads()
         use(pRim)
         tex("uTex", 0, tRim)
         val g = min(45f, step / stance.rolls * 57.3f * 0.75f)
@@ -1125,6 +1133,25 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         f("uMix", (g - BLUR[i]) / (BLUR[i + 1] - BLUR[i]))
         f("uRot", cos(angle).toFloat(), sin(angle).toFloat())
         stance.rims.forEachIndexed { n, r -> rim(r[0], r[1], r[2], r[3], r[4], if (n == 0) 1f else 0.86f) }
+    }
+
+    /**
+     * The pattern of the tyres turns too. At speed it would strobe, or seem to stand still or run backwards. The eye sees no
+     * grooves then but light and dark gliding by, so that is shown, never faster than can be followed from frame to frame.
+     */
+    private fun treads() {
+        use(pTread)
+        tex("uMap", 0, tTyres)
+        tex("uTread", 1, tTread)
+        f("uTurn", turn.toFloat())
+        f("uMix", (step / stance.rolls * 57.3f - 1f).coerceIn(0f, 2f) / 2f)
+        glBlendFunc(GL_DST_COLOR, GL_SRC_COLOR)
+        TREAD_AT.forEachIndexed { n, r ->
+            f("uRect", r[0], r[1], r[2], r[3])
+            f("uCell", n * 0.5f)
+            draw()
+        }
+        over()
     }
 
     private val warning get() = alerts.any { it != Alert.NONE }
@@ -1244,7 +1271,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
             mask.recycle()
         }
         Plate.draw(context, car, d.car.plate, d.plate, d.blueStrip)
-        return CarPictures(d, car, bitmap(d.car.gloss), bitmap(d.car.rim))
+        return CarPictures(d, car, bitmap(d.car.gloss), bitmap(d.car.rim), bitmap(d.car.tyres))
     }
 
     private fun showCar(pictures: CarPictures) {
@@ -1253,6 +1280,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         tCar = upload(pictures.car, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
         tGloss = upload(pictures.gloss, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE, mip = false)
         tRim = upload(pictures.rim, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE)
+        tTyres = upload(pictures.tread, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE, mip = false)
     }
 
     private fun makeSky(key: String, bmp: Bitmap) =
@@ -1354,6 +1382,12 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         private const val CAR_K = 0.5f
         private const val CAR_W = 900f
         private const val CAR_H = 559.5f
+
+        /** The front and the rear tyre in view, in design pixels, as in tread.py. */
+        private val TREAD_AT = arrayOf(floatArrayOf(1130f, 440f, 200f, 225f), floatArrayOf(1405f, 395f, 200f, 215f))
+        /** How often tread.png goes round a tyre, and how much of it may go by in a frame. */
+        private const val TREADS = 16
+        private const val TURN_MAX = 0.15
 
         /** Design pixels the body moves up or down at most. */
         private const val LIFT_MAX = 9f

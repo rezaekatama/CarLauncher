@@ -304,6 +304,7 @@ Perintah untuk membuat ulang mobil yang ada:
 ```
 python3 tools/cars/paint.py tools/cars app/src/main/assets/tex
 python3 tools/cars/nose.py tools/cars app/src/main/assets/tex <folder kerja>
+python3 tools/cars/tread.py app/src/main/assets   # letak ban di gambar, supaya alurnya ikut berputar
 ```
 
 Wuling Air ev dari foto mobil asli yang dibawa ke sudut launcher. Model 3D sederhana (`air_ev_body.py`, `air_ev_render.py`) hanya menjadi acuan
