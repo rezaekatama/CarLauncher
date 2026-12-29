@@ -12,7 +12,7 @@ const text=u=>fetch(A+u).then(r=>r.text()),looks=JSON.parse(await text('looks.js
 async function prog(v,f){const p=gl.createProgram();for(const[t,n]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const s=gl.createShader(t);gl.shaderSource(s,await text('shaders/'+n));gl.compileShader(s);
  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(n+': '+gl.getShaderInfoLog(s));gl.attachShader(p,s)}gl.bindAttribLocation(p,0,'aPos');gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
  const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){const n=gl.getActiveUniform(p,i).name;u[n.replace("[0]","")]=gl.getUniformLocation(p,n)}return{p,u}}
-// the number plate as in Plate.kt (?plate=...), without its slight perspective
+// the number plate as in Plate.kt (?plate=...), its far side smaller as there
 const CARS=JSON.parse(await text('cars.json')),CAR=CARS.find(c=>c.key==q('car'))||CARS[0],COLOUR=CAR.colours.find(c=>c.key==q('paint'))||CAR.colours[0];
 const pic=async n=>{const i=new Image;i.src=A+'tex/'+n;await i.decode();return i};
 // the colour as in Cars.kt (?car=agya_2017&paint=white)
@@ -20,13 +20,22 @@ async function painted(x,w,h){if(!COLOUR.rgb)return;const m=document.createEleme
  for(let i=0;i<D.length;i+=4){const a=k[i]/255;if(!a||!D[i+3])continue;const r=D[i]/255,g=D[i+1]/255,b=D[i+2]/255,s=Math.max((b-.13*r)/.87,0),d=Math.max(((r-s)*.62+(g-s)*.9)/.62,0)+.45*s,l=d+(d**C.curve-d)*Math.min(d/.45,1);
   for(let j=0;j<3;j++){let v=l*C.rgb[j]+s*C.shine;if(v>.75)v=.75+.25*(1-Math.exp((.75-v)*4));D[i+j]+=(v*255-D[i+j])*a}}
  x.putImageData(I,0,0)}
-async function plated(i){const c=document.createElement('canvas'),x=c.getContext('2d'),W=1380,H=640;c.width=i.width;c.height=i.height;x.drawImage(i,0,0);await painted(x,c.width,c.height);
+async function plated(i){const c=document.createElement('canvas'),o=c.getContext('2d'),W=1380,H=640;c.width=i.width;c.height=i.height;o.drawImage(i,0,0);await painted(o,c.width,c.height);
+ const x=document.createElement('canvas').getContext('2d',{willReadFrequently:true});x.canvas.width=W;x.canvas.height=H;
  const F=new FontFace('Plat',"url("+A+"font/BarlowCondensed-SemiBold.ttf)");document.fonts.add(await F.load());
- const P=CAR.plate;x.setTransform(...[(P[2]-P[0])/W,(P[3]-P[1])/W,(P[6]-P[0])/H,(P[7]-P[1])/H,P[0],P[1]].map((v,n)=>v*(n%2?c.height/1119:c.width/1800)));
  const box=(d,r)=>{x.beginPath();x.roundRect(d,d,W-2*d,H-2*d,r)},g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#f6f6f3');g.addColorStop(1,'#cecfd0');
  x.fillStyle=g;box(6,44);x.fill();x.strokeStyle=x.fillStyle='#141416';x.lineWidth=11;box(37,30);x.stroke();
  const t=q('plate','B 2708 FMN');x.font='400px Plat';x.textAlign='center';const m=x.measureText(t),sy=370/x.measureText('H').actualBoundingBoxAscent;
- x.translate(W/2,505);x.scale(Math.min(sy*1.15,1190/m.width),sy);x.fillText(t,0,0);return c}
+ x.translate(W/2,505);x.scale(Math.min(sy*1.15,1190/m.width),sy);x.fillText(t,0,0);
+ // laid on its four corners, as setPolyToPoly() does, each pixel from 8x8 points
+ const [x0,y0,x1,y1,x2,y2,x3,y3]=CAR.plate.map((v,n)=>v*(n%2?c.height/1119:c.width/1800)),sx=x0-x1+x2-x3,sY=y0-y1+y2-y3,de=(x1-x2)*(y3-y2)-(x3-x2)*(y1-y2),
+  G=(sx*(y3-y2)-(x3-x2)*sY)/de,h=((x1-x2)*sY-sx*(y1-y2))/de,a=x1-x0+G*x1,b=x3-x0+h*x3,d=y1-y0+G*y1,e=y3-y0+h*y3,
+  I=[e-y0*h,x0*h-b,b*y0-x0*e,y0*G-d,a-x0*G,x0*d-a*y0,d*h-e*G,b*G-a*h,a*e-b*d],S=x.getImageData(0,0,W,H).data,
+  L=Math.floor(Math.min(x0,x3)),T=Math.floor(Math.min(y0,y1)),w=Math.ceil(Math.max(x1,x2))-L,k=Math.ceil(Math.max(y2,y3))-T,O=o.getImageData(L,T,w,k),D=O.data;
+ for(let v=0;v<k;v++)for(let u=0;u<w;u++){const s=[0,0,0,0];for(let n=0;n<64;n++){const X=L+u+(n%8+.5)/8,Y=T+v+((n>>3)+.5)/8,z=I[6]*X+I[7]*Y+I[8],p=Math.floor((I[0]*X+I[1]*Y+I[2])/z*W),r=Math.floor((I[3]*X+I[4]*Y+I[5])/z*H);
+  if(p<0||r<0||p>=W||r>=H)continue;const j=(r*W+p)*4,A=S[j+3]/255;s[3]+=A;for(let m=0;m<3;m++)s[m]+=S[j+m]*A}
+  const j=(v*w+u)*4,A=s[3]/64;for(let m=0;m<3;m++)D[j+m]=D[j+m]*(1-A)+s[m]/64}
+ o.putImageData(O,L,T);return c}
 async function tex(n,rep,mip,premul){let i=n;if(typeof n=='string'){i=new Image;i.src=A+'tex/'+n;await i.decode()}if(n==='car_'+CAR.key+'.webp')i=await plated(i);const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,!!premul);
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,i);const w=rep?gl.REPEAT:gl.CLAMP_TO_EDGE;gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,w);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,rep===2?w:gl.CLAMP_TO_EDGE);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
