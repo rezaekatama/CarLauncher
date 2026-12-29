@@ -86,7 +86,7 @@ PLASTIC = material('plastic', (.018, .018, .019), .38)
 MATT = material('matt', (.012, .012, .013), .75)
 CHROME = material('chrome', (.80, .81, .82), .08, 1.)
 SILVER = material('silver', (.50, .51, .53), .28, 1.)
-COVER = material('cover', (.42, .43, .45), .30, .75, coat=.6)
+COVER = material('cover', (.66, .67, .69), .30, .6, coat=.6)
 CLOTH = material('cloth', (.070, .072, .078), .88, sheen=.3)
 INLAY = material('inlay', (.21, .215, .22), .8, sheen=.3)
 DASH = material('dash', (.028, .029, .032), .55)
@@ -126,13 +126,33 @@ def mix(t, k, a, b):
     return m.outputs[0]
 
 
-def pane(t, tint, ior=1.55):
-    """Thin glass: what is behind it, darkened, and what it mirrors."""
+def pane(t, tint, ior=1.55, sky=0.):
+    """Thin glass: what is behind it, darkened, and what it mirrors. sky: how much of an open sky with clouds shows in it."""
     a, g, f = t.nodes.new('ShaderNodeBsdfTransparent'), t.nodes.new('ShaderNodeBsdfGlossy'), t.nodes.new('ShaderNodeFresnel')
     a.inputs[0].default_value = (*tint, 1)
     g.inputs['Roughness'].default_value = .015
     f.inputs['IOR'].default_value = ior
-    return mix(t, f.outputs[0], a.outputs[0], g.outputs[0])
+    r = mix(t, f.outputs[0], a.outputs[0], g.outputs[0])
+    if not sky:
+        return r
+    L = t.links.new
+    geo, back, v = t.nodes.new('ShaderNodeNewGeometry'), t.nodes.new('ShaderNodeVectorMath'), t.nodes.new('ShaderNodeVectorMath')
+    back.operation, back.inputs['Scale'].default_value, v.operation = 'SCALE', -1, 'REFLECT'
+    L(geo.outputs['Incoming'], back.inputs[0]); L(back.outputs[0], v.inputs[0]); L(geo.outputs['Normal'], v.inputs[1])
+    parts, clouds, ramp = t.nodes.new('ShaderNodeSeparateXYZ'), t.nodes.new('ShaderNodeTexNoise'), t.nodes.new('ShaderNodeValToRGB')
+    L(v.outputs[0], parts.inputs[0])
+    long = t.nodes.new('ShaderNodeMapping')   # drawn out along the street
+    long.inputs['Scale'].default_value, long.inputs['Rotation'].default_value = (1.1, 3.4, 1.6), (0, 0, .5)
+    L(v.outputs[0], long.inputs[0]); L(long.outputs[0], clouds.inputs['Vector'])
+    clouds.inputs['Scale'].default_value, clouds.inputs['Detail'].default_value, clouds.inputs['Roughness'].default_value = 1.9, 5, .52
+    e = ramp.color_ramp.elements
+    e[0].position, e[0].color, e[1].position, e[1].color = .40, (.13, .27, .52, 1), .68, (.80, .86, .92, 1)
+    L(clouds.outputs[0], ramp.inputs[0])
+    light, both_ = t.nodes.new('ShaderNodeEmission'), t.nodes.new('ShaderNodeAddShader')
+    L(ramp.outputs[0], light.inputs[0])
+    L(math_(t, 'MULTIPLY', math_(t, 'MULTIPLY', math_(t, 'MAXIMUM', parts.outputs[2], 0.), f.outputs[0]), sky), light.inputs[1])
+    L(r, both_.inputs[0]); L(light.outputs[0], both_.inputs[1])
+    return both_.outputs[0]
 
 
 # ---------------------------------------------------------------- the body
@@ -283,9 +303,9 @@ def body():
         L(now[n], p.inputs[i])
     L(B, p.inputs['Normal']); L(B, p.inputs['Coat Normal'])
     r = p.outputs[0]
-    r = mix(t, clear, r, pane(t, (.70, .75, .74)))
+    r = mix(t, clear, r, pane(t, (.66, .71, .71), sky=4.6))
     r = mix(t, either(f['lamp'], both(f['drl'], face)), r, pane(t, (.90, .92, .93), 1.30))
-    r = mix(t, tinted, r, pane(t, (.30, .32, .32)))
+    r = mix(t, tinted, r, pane(t, (.30, .32, .32), sky=2.4))
     # the inner faces: trim, but the glass stays glass
     inner = mix(t, either(s['glass'], clear), principled(t, (.10, .10, .10), .8), pane(t, (.55, .58, .58), 1.2))
     r = mix(t, geo.outputs['Backfacing'], r, inner)
@@ -378,7 +398,7 @@ def wheel(x, side, turn=0.):
     for i in range(4):
         c, s = math.cos(turn + i * math.pi / 2), math.sin(turn + i * math.pi / 2)
         # a petal: broad and square outside, rounded towards the hub, with a slot along the rim
-        p = [(.044, 0), (.047, .016), (.056, .030), (.072, .040), (.095, .0445), (.122, .047), (.1465, .0475), (.150, .040), (.1545, .015), (.155, 0)]
+        p = [(.042, 0), (.044, .016), (.051, .031), (.066, .043), (.090, .050), (.120, .0535), (.1455, .0545), (.150, .048), (.1555, .020), (.1565, 0)]
         p = p + [(a, -b) for a, b in p[-2:0:-1]]
         p = car.curve(p + p[:1], 5)[:-1]
         parts.append(plate('petal', [tuple(q) for q in p], .003, COVER, lambda a, b, h, c=c, s=s: (a * c - b * s, bow(a, b, h), a * s + b * c)))
@@ -496,9 +516,9 @@ def details():
     rod('tail light', [T(a, 1.028, .004) for a in np.linspace(-.55, .55, 21)], .005, CHROME)
     for s in (1, -1):
         q = [(.45, .84), (.60, .86), (.61, .74), (.605, .665), (.49, .665), (.46, .74)]
-        plate('tail lamp', [tuple(v) for v in car.curve(q + q[:1], 6)[:-1]], .012, LACQUER, lambda a, b, h: (T(a, b)[0] + h + .003, s * a, b))
+        plate('tail lamp', [tuple(v) for v in car.curve(q + q[:1], 6)[:-1]], .012, LACQUER, lambda a, b, h: (T(a, b)[0] + h - .012, s * a, b))
         for z in (.70, .745, .79):
-            rod('tail lamp', [(T(a, z)[0] + .013, s * a, z) for a in (.49, .54, .585)], .006, RED)
+            rod('tail lamp', [(T(a, z)[0] - .004, s * a, z) for a in (.49, .54, .585)], .006, RED)
 
 
 def cabin():

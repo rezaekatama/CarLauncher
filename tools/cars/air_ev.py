@@ -2,7 +2,7 @@
 
 python3 -m venv v && v/bin/pip install bpy opencv-python-headless scikit-image     (Python 3.13)
 v/bin/python air_ev_body.py <workdir> 5
-v/bin/python air_ev_render.py <workdir> <environment.hdr> <workdir>/car.png view=launcher turn=290 power=.95 samples=72 paint=orange places=<workdir>/places.json
+v/bin/python air_ev_render.py <workdir> <environment.hdr> <workdir>/car.png view=launcher turn=290 power=.95 samples=48 paint=orange places=<workdir>/places.json
 v/bin/python air_ev_render.py <workdir> <environment.hdr> <workdir>/paint.png view=launcher look=paint samples=12
 v/bin/python air_ev_render.py <workdir> <environment.hdr> <workdir>/gloss.png view=launcher look=gloss samples=6
 v/bin/python air_ev_render.py <workdir> <environment.hdr> <workdir>/wheel.png view=face only=wheel size=640 turn=290 power=.95
@@ -72,15 +72,21 @@ if __name__ == '__main__':
     c = screen(linear(car[..., :3]) * car[..., 3:] + behind * np.maximum(alpha - car[..., 3], 0)[..., None])
     c = np.where(alpha[..., None] > 1e-3, c / np.maximum(alpha, 1e-3)[..., None], 0)
     # the flank is in the shade of the street the light comes from: the launcher counts on full light in the middle of the door
-    lit = linear(np.clip(c, 0, 1)) * 1.45
+    lit = linear(np.clip(c, 0, 1)) * .95
     lit = np.where(lit > .6, .6 + .4 * (1 - np.exp(-(lit - .6) / .4)), lit)
     c = c * (1 - m[..., None]) + screen(lit) * m[..., None]
+    # what is not painted throws back some of the orange beside it; it is to be grey under any other colour
+    grey = c @ np.array([.11, .59, .30])
+    tinted = np.clip((c[..., 2] - c[..., 0]) / .02, 0, 1)[..., None] * (1 - m[..., None])
+    c = c * (1 - tinted) + np.minimum(grey, c[..., 1] * 1.1)[..., None] * tinted
     # colour runs on under the soft edge
     known = (alpha > .98).astype(np.float32)
     near = cv2.GaussianBlur(c * known[..., None], (0, 0), 2.) / np.maximum(cv2.GaussianBlur(known, (0, 0), 2.), 1e-4)[..., None]
     c = np.where((alpha > .98)[..., None], c, near)
     bgra = here(np.dstack([c, alpha]).astype(np.float32))
     cv2.imwrite(f'{tex}/car_air_ev.webp', (np.clip(bgra, 0, 1) * 255).round().astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 94])
+    # half as large as the picture, so it reaches a little over the edge; black stays black in any colour
+    m = cv2.dilate(m.astype(np.float32), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)))
     m = np.where(alpha > .98, m, cv2.dilate(m.astype(np.float32), np.ones((9, 9), np.uint8)))
     cv2.imwrite(f'{tex}/paint_air_ev.png', (cv2.resize(m.astype(np.float32), (W // 2, H // 2), interpolation=cv2.INTER_AREA) * 255).round().astype(np.uint8), [cv2.IMWRITE_PNG_COMPRESSION, 9])
     cv2.imwrite(f'{tex}/gloss_air_ev.png', (np.clip(cv2.resize(gloss[..., :3], (512, 256), interpolation=cv2.INTER_AREA), 0, 1) * 255).round().astype(np.uint8), [cv2.IMWRITE_PNG_COMPRESSION, 9])
