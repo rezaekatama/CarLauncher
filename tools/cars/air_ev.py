@@ -27,6 +27,9 @@ places=json.load(open(f'{work}/places.json')); view=np.load(f'{work}/view.npz')
 big=cv2.imread(os.path.join(os.path.dirname(os.path.abspath(__file__)),'air_ev.webp'))
 Y,X=np.mgrid[0:H,0:W].astype(np.float32)
 sheet=view['sheet']; uv=(cv2.resize(sheet,(W,H),interpolation=cv2.INTER_CUBIC)+np.stack([X/1000,Y/1000,np.ones_like(X)],2)@view['flat']).astype(np.float32)
+# where black meets colour behind the side window: in line with the belt before it, as on the car
+smooth=lambda t:np.clip(t,0,1)**2*(3-2*np.clip(t,0,1))
+lift=(11.+(np.clip(X,1660,1760)-1682)*.155)*smooth((X-1632)/50)*np.where(Y<356,smooth((Y-255)/85),smooth((520-Y)/140)); uv=cv2.remap(uv,X,Y+lift,cv2.INTER_LINEAR)
 def there(p):
     """Points of the photograph, in our picture."""
     out=[]
@@ -55,7 +58,7 @@ work_=o.astype(np.float32); below=Y>belt
 skin,pane=work_.copy(),work_.copy(); more=cv2.dilate(was.astype(np.uint8),np.ones((5,5)))>0
 close(skin,more&(Y>belt-3),Y>belt+3); close(pane,more&(Y<belt+3),Y<belt-3); edge=np.clip(Y-belt+.5,0,1)[...,None]
 work_=np.where(was[...,None],skin*edge+pane*(1-edge),work_)
-strip=np.clip((Y-(belt-13))/2,0,1)*np.clip((belt-Y)/1.5,0,1)*was; work_*=(1-strip*.45)[...,None]      # the black strip under the window
+strip=np.clip((Y-(belt-13))/2,0,1)*np.clip((belt-Y)/1.5,0,1)*was; work_*=(1-strip*.2)[...,None]      # the black strip under the window
 work_[was]+=np.random.default_rng(1).normal(0,1.2,(was.sum(),1))
 A=view['mirror'].copy(); at=np.array([1292.,447.]); A[:,2]+=uv[447,1292]-(A[:,:2]@at+A[:,2])
 mu=np.stack([X,Y,np.ones_like(X)],2)@A.T.astype(np.float32); mm=cv2.remap(cv2.GaussianBlur(flag,(0,0),1.6),mu[...,0],mu[...,1],cv2.INTER_LINEAR).astype(np.float32)/255; mm=np.clip((mm-.35)/.55,0,1)
@@ -151,7 +154,7 @@ q4=sum(np.rot90(g,k)*wt(k) for k in range(4))/np.maximum(sum(wt(k) for k in rang
 
 # ---- the near tyres: drums behind the body, their skin unrolled from the photograph; what the car hides of it is carried on from what shows
 turned,wheel,drum,way=(view[k] for k in('turned','wheel','drum','way')); NT,NS=2160,240
-tyre=np.zeros((H,W,3),np.float32); tm=np.zeros((H,W),np.float32); SHIFT=[(0,0),(-20,-6)]      # the rear one stands a little further forward in the photograph
+tyre=np.zeros((H,W,3),np.float32); TM=[]; SHIFT=[(0,0),(-20,-6)]      # the rear one stands a little further forward in the photograph
 def unroll(k,seen,real):
     u=cv2.resize(drum[k],(NS,NT),interpolation=cv2.INTER_LINEAR); E,Q=ell(seen),ell(real); u2=(u[...,:2]-E[:2])@(root(Q)@np.linalg.inv(root(E))).T+np.array(Q[:2])
     t=cv2.remap(cv2.GaussianBlur(big,(0,0),.7),u2[...,0].astype(np.float32),u2[...,1].astype(np.float32),cv2.INTER_LINEAR).astype(np.float32)/255
@@ -175,12 +178,12 @@ for k,real in((0,PF),(1,PR)):
     im=cv2.remap(skin_.astype(np.float32),v.astype(np.float32),u.astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
     under=np.clip(-np.sin(t_[...,0])-.80,0,.2)/.2*np.clip((v/(NS-1)-.42)/.12,0,1); im=im*(1-.45*under)[...,None]      # the tread turns to the road
     E=ell(RIMS[k].astype(np.float32)); q=np.stack([X-E[0],Y-E[1]],2)@np.linalg.inv(root(E)).T; rr=np.hypot(q[...,0],q[...,1]); im=im*np.clip((rr-.99)/.05,0,1)[...,None]+.045*(1-np.clip((rr-.99)/.05,0,1))[...,None]
-    im=cv2.warpAffine(im,mv,(W,H)); m_=cv2.warpAffine(soft_,mv,(W,H)); tyre=np.where(m_[...,None]>0,im,tyre); tm=np.maximum(tm,m_)
+    im=cv2.warpAffine(im,mv,(W,H)); m_=cv2.warpAffine(soft_,mv,(W,H)); tyre=np.where(m_[...,None]>0,im,tyre); TM.append(m_)
 # the wheel houses are dark where the tyre of the flat picture stood
 for k in(0,1):
     E=ell(places['tyres'][k]*np.array([W,H])); q=np.stack([X-E[0]-SHIFT[k][0],Y-E[1]-SHIFT[k][1]],2)@np.linalg.inv(root(E)).T; well=np.clip((1.45-np.hypot(q[...,0],q[...,1]))/.05,0,1)*(1-pm)*(q[...,0]>-1.6)*(cv2.GaussianBlur(al,(0,0),2)>.02)
     c=c*(1-well[...,None])+np.minimum(c,.045)*well[...,None]; front_=al*(1-well)
-    T=tm*(1-front_)*(np.hypot(q[...,0],q[...,1])<1.6); a_=np.maximum(al,T); c=(c*(al*(1-T))[...,None]+tyre*T[...,None])/np.maximum(al*(1-T)+T,1e-3)[...,None]; al=np.maximum(al*(1-T)+T,0)
+    T=TM[k]*(1-front_); a_=np.maximum(al,T); c=(c*(al*(1-T))[...,None]+tyre*T[...,None])/np.maximum(al*(1-T)+T,1e-3)[...,None]; al=np.maximum(al*(1-T)+T,0)
 
 # ---- the far front wheel, in the dark below the bumper
 far=cv2.resize(view['far'],(W,H),interpolation=cv2.INTER_LINEAR); isf=cv2.erode(view['is_far'].astype(np.uint8),np.ones((3,3)))
