@@ -1243,7 +1243,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
             d.colour.paint(car, mask)
             mask.recycle()
         }
-        Plate.draw(context, car, d.car.plate, d.plate)
+        Plate.draw(context, car, d.car.plate, d.plate, d.blueStrip)
         return CarPictures(d, car, bitmap(d.car.gloss), bitmap(d.car.rim))
     }
 

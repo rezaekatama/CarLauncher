@@ -979,6 +979,10 @@ class MainActivity : Activity() {
             }
         }, perLine = 3, dots = car.colours.map { it.sample })
         row(R.string.s_plate, listOf(Triple(plateText(prefs.getString("plate", null)), false) { askPlate { refresh() } }))
+        choice(
+            R.string.s_plate_kind, "plate_kind",
+            listOf(null to getString(R.string.auto), PLATE_WHITE to getString(R.string.plate_white), PLATE_EV to getString(R.string.plate_ev)), ::applyDress,
+        )
         choice(R.string.s_time, "part", listOf(null to getString(R.string.auto)) + DayPart.entries.map { it.name to getString(it.label) }, ::showWeather)
         choice(R.string.s_weather, "sky", listOf(null to getString(R.string.auto)) + Sky.entries.map { it.name to getString(it.label) }, ::showWeather)
         body.addView(label(22f, alpha = 0.55f).apply { text = weatherInfo() }, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
@@ -1191,7 +1195,10 @@ class MainActivity : Activity() {
 
     private fun dress(): Dress {
         val car = cars[prefs.getString("car", null)]
-        return Dress(car, car.colour(prefs.getString("colour_${car.key}", null)), plateText(prefs.getString("plate", null)))
+        return Dress(
+            car, car.colour(prefs.getString("colour_${car.key}", null)), plateText(prefs.getString("plate", null)),
+            blueStrip(prefs.getString("plate_kind", null), car),
+        )
     }
 
     private fun applyDress() {

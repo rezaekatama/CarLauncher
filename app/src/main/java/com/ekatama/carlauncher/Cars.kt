@@ -188,6 +188,9 @@ class Car(json: JSONObject) {
 
     val stance = Stance(json.optJSONObject("stance"))
 
+    /** It has the blue strip on its number plate. */
+    val electric = json.optBoolean("electric")
+
     /** The corners of its number plate, from the top left around. */
     val plate = json.getJSONArray("plate").floats()
 
@@ -220,4 +223,4 @@ class Cars(json: JSONArray) {
 }
 
 /** The car as the user wants to see it. */
-data class Dress(val car: Car, val colour: Colour, val plate: String)
+data class Dress(val car: Car, val colour: Colour, val plate: String, val blueStrip: Boolean = false)

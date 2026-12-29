@@ -3,6 +3,7 @@ package com.ekatama.carlauncher
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -99,6 +100,16 @@ class LogicTest {
         assertEquals("D 1234", plateText("d 1234"))
         assertEquals("AYLA", plateText("ayla"))
         assertEquals("AYLA RS DEL", plateText("ayla rs deluxe"))
+    }
+
+    @Test
+    fun `an electric car has the blue strip on its plate unless the user wants otherwise`() {
+        val cars = Cars(JSONArray(File("src/main/assets/cars.json").readText()))
+        assertEquals(listOf("air_ev"), cars.all.filter { blueStrip(null, it) }.map { it.key })
+        for (car in cars.all) {
+            assertTrue(blueStrip(PLATE_EV, car))
+            assertFalse(blueStrip(PLATE_WHITE, car))
+        }
     }
 
     @Test

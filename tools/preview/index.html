@@ -12,7 +12,7 @@ const text=u=>fetch(A+u).then(r=>r.text()),looks=JSON.parse(await text('looks.js
 async function prog(v,f){const p=gl.createProgram();for(const[t,n]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const s=gl.createShader(t);gl.shaderSource(s,await text('shaders/'+n));gl.compileShader(s);
  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(n+': '+gl.getShaderInfoLog(s));gl.attachShader(p,s)}gl.bindAttribLocation(p,0,'aPos');gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
  const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){const n=gl.getActiveUniform(p,i).name;u[n.replace("[0]","")]=gl.getUniformLocation(p,n)}return{p,u}}
-// the number plate as in Plate.kt (?plate=...), its far side smaller as there
+// the number plate as in Plate.kt (?plate=...&board=ev|white), its far side smaller as there
 const CARS=JSON.parse(await text('cars.json')),CAR=CARS.find(c=>c.key==q('car'))||CARS[0],COLOUR=CAR.colours.find(c=>c.key==q('paint'))||CAR.colours[0];
 const pic=async n=>{const i=new Image;i.src=A+'tex/'+n;await i.decode();return i};
 // the colour as in Cars.kt (?car=agya_2017&paint=white)
@@ -24,9 +24,10 @@ async function plated(i){const c=document.createElement('canvas'),o=c.getContext
  const x=document.createElement('canvas').getContext('2d',{willReadFrequently:true});x.canvas.width=W;x.canvas.height=H;
  const F=new FontFace('Plat',"url("+A+"font/BarlowCondensed-SemiBold.ttf)");document.fonts.add(await F.load());
  const box=(d,r)=>{x.beginPath();x.roundRect(d,d,W-2*d,H-2*d,r)},g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#f6f6f3');g.addColorStop(1,'#cecfd0');
- x.fillStyle=g;box(6,44);x.fill();x.strokeStyle=x.fillStyle='#141416';x.lineWidth=11;box(37,30);x.stroke();
- const t=q('plate','B 2708 FMN');x.font='400px Plat';x.textAlign='center';const m=x.measureText(t),sy=370/x.measureText('H').actualBoundingBoxAscent;
- x.translate(W/2,505);x.scale(Math.min(sy*1.15,1190/m.width),sy);x.fillText(t,0,0);
+ const ev=q('board')?q('board')=='ev':CAR.electric;if(ev){x.fillStyle='#141416';box(0,48);x.fill()}
+ x.fillStyle=g;ev?box(22,34):box(6,44);x.fill();x.strokeStyle=x.fillStyle='#141416';x.lineWidth=11;if(ev){x.fillStyle='#1854a4';x.beginPath();x.roundRect(34,462,W-68,H-496,[0,0,24,24]);x.fill();x.fillStyle='#141416'}else{box(37,30);x.stroke()}
+ const t=q('plate','B 2708 FMN');x.font='400px Plat';x.textAlign='center';const m=x.measureText(t),sy=(ev?335:370)/x.measureText('H').actualBoundingBoxAscent;
+ x.translate(W/2,ev?418:505);x.scale(Math.min(sy*1.15,1190/m.width),sy);x.fillText(t,0,0);
  // laid on its four corners, as setPolyToPoly() does, each pixel from 8x8 points
  const [x0,y0,x1,y1,x2,y2,x3,y3]=CAR.plate.map((v,n)=>v*(n%2?c.height/1119:c.width/1800)),sx=x0-x1+x2-x3,sY=y0-y1+y2-y3,de=(x1-x2)*(y3-y2)-(x3-x2)*(y1-y2),
   G=(sx*(y3-y2)-(x3-x2)*sY)/de,h=((x1-x2)*sY-sx*(y1-y2))/de,a=x1-x0+G*x1,b=x3-x0+h*x3,d=y1-y0+G*y1,e=y3-y0+h*y3,

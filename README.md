@@ -1,4 +1,4 @@
-# Ayla Launcher
+# AirCarLauncher
 
 Peluncur (launcher) Android untuk head unit mobil: sederhana, modern, gaya kaca, dengan latar
 Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
@@ -10,7 +10,8 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
   Sate dan Tangkuban Perahu. Lihat [Suasana kota](#suasana-kota).
 - **Pemandangan bisa mengikuti lokasi GPS** (Pengaturan › Pemandangan › Otomatis). Lihat [Pemandangan otomatis](#pemandangan-otomatis).
 - **Mobil dan warnanya bisa diganti**: Ayla 1.2 R Deluxe 2017, Ayla 1.2 R 2020, Agya 1.2 TRD S 2017, Agya 1.2 G 2020, atau Wuling Air ev Long Range, dalam warna yang memang dijual.
-- **Nomor plat bisa diganti**, papan putih dengan huruf hitam.
+- **Nomor plat bisa diganti**, papan putih dengan huruf hitam. Mobil listrik memakai lis biru di bawahnya; jenis platnya bisa dipilih
+  sendiri di Pengaturan (Otomatis, Putih, Putih-biru).
 - **Langit mengikuti cuaca** di sekitar mobil, dari pengamatan bandara terdekat: cerah, berawan, mendung, kabut, hujan, badai.
 - **Roda berputar dan jalan bergerak** sesuai kecepatan GPS, dan berhenti saat mobil berhenti.
 - **Bodi mobil naik turun saat mobil terguncang**, menurut sensor guncangan head unit. Rodanya tetap di jalan.
@@ -29,9 +30,9 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 ## Pasang
 
 1. Salin APK ke head unit, lalu buka untuk memasangnya (izinkan "sumber tidak dikenal"). Minimal Android 6.0.
-2. Tekan tombol Home, pilih **Ayla Launcher**, lalu **Selalu**.
+2. Tekan tombol Home, pilih **AirCarLauncher**, lalu **Selalu**.
 3. Izinkan **Lokasi**. Ini dipakai untuk kecepatan dan cuaca.
-4. Ketuk kartu musik, lalu aktifkan **Kontrol musik Ayla Launcher** (akses notifikasi). Tanpa izin ini, Android tidak
+4. Ketuk kartu musik, lalu aktifkan **Kontrol musik AirCarLauncher** (akses notifikasi). Tanpa izin ini, Android tidak
    memberi tahu lagu yang sedang diputar.
 5. Kalau memakai [CarLink](https://github.com/F-e-n-y-x/CarLink), launcher meminta izin sekali untuk menampilkan kartu
    navigasi. Pilih **Buat** (Create).
@@ -146,13 +147,13 @@ Untuk head unit yang baru mengeluarkan suara Bluetooth setelah aplikasi musik Bl
 Sebagian head unit membuka launcher bawaannya langsung, misalnya setelah menyala atau saat aplikasi ditutup, walaupun launcher
 utamanya sudah diganti. Nyalakan di **Pengaturan › Kembali otomatis** (bawaan: Mati), lalu izinkan di layar Aksesibilitas.
 
-- Hanya bekerja selama Ayla Launcher menjadi launcher utama. Launcher bawaan bisa terlihat sekejap.
+- Hanya bekerja selama AirCarLauncher menjadi launcher utama. Launcher bawaan bisa terlihat sekejap.
 - Launcher bawaan yang dibuka sendiri dari pintasan atau **Aplikasi** dibiarkan sampai tombol Home ditekan.
 - Kalau ada aplikasi lain di atasnya, misalnya kamera mundur, launcher tidak menutupinya. Kalau keduanya muncul bersamaan,
   launcher mundur lagi ke belakangnya.
 - Kalau launcher bawaan muncul lagi terus (lebih dari 3 kali dalam 30 detik), fitur ini berhenti 5 menit.
 - Yang dibaca hanya nama aplikasi yang sedang tampil. Isi layar tidak dibaca, dan tidak ada yang disimpan atau dikirim.
-- Android 13 ke atas bisa menolak izinnya untuk aplikasi dari luar Play Store. Buka info aplikasi Ayla Launcher, menu titik tiga,
+- Android 13 ke atas bisa menolak izinnya untuk aplikasi dari luar Play Store. Buka info aplikasi AirCarLauncher, menu titik tiga,
   **Izinkan setelan terbatas**, lalu coba lagi.
 
 Kalau head unit tidak punya layar Aksesibilitas, izinnya bisa diberikan lewat ADB. Lihat dulu isi yang ada, karena perintah kedua
@@ -197,7 +198,7 @@ memuat 12 perubahan terakhir beserta jamnya.
 ### Google Maps di head unit
 
 Arah belok, jarak, nama jalan, dan waktu tiba dibaca dari notifikasi yang dipasang Google Maps selama memandu. Izinnya sama dengan
-kartu musik (**Kontrol musik Ayla Launcher**). Notifikasi aplikasi lain tidak dibaca. Kalau CarPlay dan Maps memandu bersamaan,
+kartu musik (**Kontrol musik AirCarLauncher**). Notifikasi aplikasi lain tidak dibaca. Kalau CarPlay dan Maps memandu bersamaan,
 CarPlay yang tampil, kecuali CarPlay sedang tidak memberi kabar. Ketuk kartu untuk membuka aplikasi yang sedang memandu.
 
 Isi notifikasi itu bukan jalur resmi, jadi bisa berubah saat Maps diperbarui. **Pengaturan › Catatan Google Maps** menampilkan
@@ -318,7 +319,7 @@ Perlu JDK 17+ dan Android SDK 35. APK rilis ditandatangani dengan kunci debug me
 
 Pratinjau latar di browser, dengan shader dan gambar yang sama: jalankan `python3 -m http.server` di folder ini, lalu buka
 `http://localhost:8000/tools/preview/index.html?part=sore&wx=rain&v=60` (tambahkan `&lite=1` untuk mode ringan,
-`&scn=gunung|hutan|teh|sawah|danau|laut` untuk pemandangan lain, `&city=bandung` untuk kota lain, `&tyre=1,0,0,2` untuk ban yang kurang angin, `&plate=D+1234+XYZ` untuk plat lain, `&car=agya_2017&paint=white` untuk mobil dan warna lain, `&beam=1` atau `0` untuk lampu mobil,
+`&scn=gunung|hutan|teh|sawah|danau|laut` untuk pemandangan lain, `&city=bandung` untuk kota lain, `&tyre=1,0,0,2` untuk ban yang kurang angin, `&plate=D+1234+XYZ` untuk plat lain (`&board=ev|white` untuk jenisnya), `&car=agya_2017&paint=white` untuk mobil dan warna lain, `&beam=1` atau `0` untuk lampu mobil,
 `&bob=9,-6` untuk bodi depan naik dan belakang turun sekian piksel).
 
 ## Data dan privasi

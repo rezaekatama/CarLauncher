@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">Ayla Launcher</string>
-    <string name="media_access">Kontrol musik Ayla Launcher</string>
+    <string name="app_name">AirCarLauncher</string>
+    <string name="media_access">Kontrol musik AirCarLauncher</string>
     <string name="maps">Maps</string>
     <string name="youtube">YouTube</string>
     <string name="phone">Telepon</string>
@@ -42,6 +42,9 @@
     <string name="s_car">Mobil</string>
     <string name="s_colour">Warna mobil</string>
     <string name="s_plate">Nomor plat</string>
+    <string name="s_plate_kind">Jenis plat</string>
+    <string name="plate_white">Putih</string>
+    <string name="plate_ev">Putih-biru (EV)</string>
     <string name="save">Simpan</string>
     <string name="s_time">Waktu latar</string>
     <string name="s_weather">Cuaca</string>
@@ -157,12 +160,12 @@
     <string name="back_ready">Siap. Launcher bawaan belum pernah muncul sendiri</string>
     <string name="back_done">Terakhir kembali pukul %1$s (%2$d kali)</string>
     <string name="back_stopped">Sudah diizinkan, tapi belum dijalankan head unit. Matikan lalu nyalakan lagi di Aksesibilitas</string>
-    <string name="back_not_default">Jadikan Ayla Launcher launcher utama dulu</string>
+    <string name="back_not_default">Jadikan AirCarLauncher launcher utama dulu</string>
     <string name="back_paused">Istirahat 5 menit: launcher bawaan terus muncul lagi</string>
-    <string name="back_ask">Di layar berikutnya, buka Ayla Launcher (mungkin di bawah \"Aplikasi yang didownload\"), lalu nyalakan.\n\nAndroid akan memperingatkan bahwa aplikasi ini bisa melihat layar. Yang dibaca hanya nama aplikasi yang sedang tampil. Isi layar tidak dibaca, dan tidak ada yang disimpan atau dikirim.</string>
+    <string name="back_ask">Di layar berikutnya, buka AirCarLauncher (mungkin di bawah \"Aplikasi yang didownload\"), lalu nyalakan.\n\nAndroid akan memperingatkan bahwa aplikasi ini bisa melihat layar. Yang dibaca hanya nama aplikasi yang sedang tampil. Isi layar tidak dibaca, dan tidak ada yang disimpan atau dikirim.</string>
     <string name="back_open">Buka Aksesibilitas</string>
     <string name="back_no_screen">Head unit ini tidak punya layar Aksesibilitas</string>
-    <string name="back_description">Kembali ke Ayla Launcher kalau launcher bawaan head unit muncul sendiri. Yang dibaca hanya nama aplikasi yang sedang tampil, bukan isi layarnya.</string>
+    <string name="back_description">Kembali ke AirCarLauncher kalau launcher bawaan head unit muncul sendiri. Yang dibaca hanya nama aplikasi yang sedang tampil, bukan isi layarnya.</string>
     <string name="a_music">Izin kontrol musik</string>
     <string name="a_nav">Kartu navigasi CarPlay</string>
     <string name="nav_off">Belum tersambung ke CarLink. Ketuk untuk menyambungkan</string>

@@ -272,7 +272,7 @@ class TyreReceiver(private val context: Context, private val onChange: () -> Uni
 }
 
 /**
- * Only there so Android can offer "always open with Ayla Launcher" for the receiver. That gives the permission by itself
+ * Only there so Android can offer "always open with AirCarLauncher" for the receiver. That gives the permission by itself
  * every time the head unit starts. It shows nothing, and is switched on only while the USB sensors are chosen.
  */
 class TyrePluggedActivity : Activity() {

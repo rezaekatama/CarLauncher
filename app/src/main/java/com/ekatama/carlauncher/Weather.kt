@@ -189,7 +189,7 @@ class WeatherRepository(private val prefs: SharedPreferences, private val onWeat
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 10_000
         c.readTimeout = 10_000
-        c.setRequestProperty("User-Agent", "AylaLauncher")   // not the default, which names the device
+        c.setRequestProperty("User-Agent", "AirCarLauncher")   // not the default, which names the device
         try {
             if (c.responseCode == 204) return ""   // no airport there
             check(c.responseCode == 200) { "HTTP ${c.responseCode}" }
