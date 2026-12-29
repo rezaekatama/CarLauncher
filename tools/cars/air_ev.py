@@ -175,23 +175,24 @@ def crop_of(here):
     return im
 
 
+def bridge(im, p, x0, x1, slope):
+    """Fills p with what is on its left at x0 and on its right at x1, along lines that go down by slope."""
+    y, x = np.mgrid[0:H, 0:W].astype(np.float32)
+    k = np.clip((x - x0) / (x1 - x0), 0, 1)[..., None]
+    ends = [cv2.remap(np.median(im[:, c - 2:c + 3], 1)[:, None].astype(np.float32), 0 * x, y - slope * (x - c), cv2.INTER_LINEAR) for c in (x0, x1)]
+    m = area(p, .8, False)[..., None]
+    return im * (1 - m) + (ends[0] * (1 - k) + ends[1] * k + np.random.default_rng(1).normal(0, 1.2, (H, W, 1))) * m
+
+
 def build(here, work):
     im = crop_of(here)
     # the lid over the towing eye belongs on the other side
-    k = ((np.arange(562, 612) - 562) / 50)[None, :, None]
-    left, right = im[858:892, 556:562].mean(1, keepdims=True), im[858:892, 612:618].mean(1, keepdims=True)
-    im[858:892, 562:612] = left * (1 - k) + right * k + np.random.default_rng(1).normal(0, 1.2, (34, 50, 1))
+    im = bridge(im, A((560, 854), (613, 860), (613, 896), (560, 890)), 556, 617, .09)
     lid = np.zeros((H, W), np.float32)
     cv2.polylines(lid, [np.int32(np.array([(230, 806), (231, 797), (235, 793), (246, 795), (251, 799), (252, 808)]) * 16)], False, 1, 1, cv2.LINE_AA, 4)
     im = im * (1 - .8 * cv2.GaussianBlur(lid, (0, 0), .7)[..., None])
     # the sign of the show, larger than a number plate and not level: the bumper goes on behind it
-    y, x = np.mgrid[0:H, 0:W].astype(np.float32)
-    ends = [cv2.GaussianBlur(np.repeat(im[:, a:b].mean(1, keepdims=True), 3, 1), (0, 0), 2)[:, 1:2] for a, b in ((262, 269), (506, 513))]
-    k = np.clip((x - 266) / 243, 0, 1)
-    ends = [cv2.remap(e, 0 * x, y - .15 * (x - c), cv2.INTER_LINEAR) for e, c in zip(ends, (266, 509))]
-    behind = ends[0] * (1 - k[..., None]) + ends[1] * k[..., None]
-    m = area(A((270, 738), (503, 767), (501, 893), (271, 852)), .8, False)[..., None]
-    im = im * (1 - m) + behind * m
+    im = bridge(im, A((270, 738), (503, 767), (501, 893), (271, 852)), 264, 509, .15)
     whole = area(OUTLINE, .8)
     black, strip = area(BLACK), area(STRIP)
     dark = np.maximum.reduce([black, strip, area(LAMP), area(LAMP_FAR), area(BUMPER), area(ARCH), area(ARCH_REAR), area(UNDER)])
