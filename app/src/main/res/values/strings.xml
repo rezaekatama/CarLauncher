@@ -161,7 +161,7 @@
     <string name="sound_waiting">Siap. Belum ada suara yang diputar</string>
     <string name="sound_ok">Bluetooth tersambung, suara keluar lewat This phone</string>
     <string name="sound_still_bt">Suara masih lewat Bluetooth. Matikan audio media di pengaturan Bluetooth</string>
-    <string name="s_level">Musik setelah arahan</string>
+    <string name="s_level">Setelah arahan</string>
     <string name="level_volume">Kembalikan volume</string>
     <string name="level_replay">Volume + jeda-putar</string>
     <string name="level_hint">Untuk musik yang tetap kecil setelah suara arahan selesai</string>

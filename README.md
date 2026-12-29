@@ -24,7 +24,7 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 - **Kartu navigasi Google Maps**: kartu yang sama, untuk Maps yang jalan di head unit itu sendiri.
 - **Lanjut otomatis**: musik yang berhenti karena suara arahan navigasi diputar lagi setelah suaranya selesai.
 - **Suara keluar**: suara tetap lewat perangkat ini ("This phone") walaupun Bluetooth tersambung, untuk AI box yang suaranya ke mobil lewat USB.
-- **Musik setelah arahan**: musik yang tetap kecil setelah suara navigasi selesai dikembalikan ke kerasnya semula.
+- **Setelah arahan**: musik yang tetap kecil setelah suara navigasi selesai dikembalikan ke kerasnya semula.
 - **Musik Bluetooth**: membuka aplikasi musik Bluetooth sebentar setiap head unit menyala, supaya suaranya keluar.
 - **Kembali otomatis**: launcher ini tampil lagi kalau launcher bawaan head unit muncul sendiri.
 - **18 pintasan** di 3 halaman, daftar aplikasi, status sinyal, Wi-Fi, Bluetooth, dan km/jam.
@@ -151,11 +151,11 @@ This phone** (bawaan: Ikut sistem) mengembalikannya untuk semua aplikasi.
   tetap lewat Bluetooth, dan pilihan ini tidak diperlukan lagi.
 - Baris kecil di bawahnya menampilkan jalur suara yang sebenarnya.
 
-### Musik setelah arahan
+### Setelah arahan
 
 Untuk musik yang tetap kecil setelah suara arahan selesai. Android mengecilkan musik selama arahan berbunyi dan menaikkannya lagi
 ketika aplikasi navigasi melepas fokus audionya. Kalau itu tidak terjadi, musiknya tertinggal kecil.
-**Pengaturan › Musik setelah arahan** (bawaan: Ikut sistem) bekerja 1,5 detik setelah suaranya selesai:
+**Pengaturan › Setelah arahan** (bawaan: Ikut sistem) bekerja 1,5 detik setelah suaranya selesai:
 
 - **Kembalikan volume**: kalau angka volumenya yang turun di sekitar suara arahan, dikembalikan ke angka semula. Kalau kamu
   sendiri yang menurunkannya tepat saat arahan berbunyi, itu ikut dikembalikan.
