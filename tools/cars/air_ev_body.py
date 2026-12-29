@@ -168,6 +168,15 @@ def mesh(cell):
     for _ in range(2):
         n = slope(p)
         p = p - n * (field(*p.T) / np.maximum((n * n).sum(1), .2))[:, None]
+    # points that all but coincide become one: a triangle without area has no direction and shows as a speck
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from scipy.spatial import cKDTree
+    two = cKDTree(p).query_pairs(cell * .12, output_type='ndarray')
+    _, one = connected_components(coo_matrix((np.ones(len(two)), two.T), (len(p), len(p))), directed=False)
+    _, first = np.unique(one, return_index=True)
+    p, q = p[first], one[q]
+    q = q[(q[:, 0] != q[:, 1]) & (q[:, 1] != q[:, 2]) & (q[:, 2] != q[:, 0])]
     n = slope(p)
     return p, q[:, ::-1], n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9)
 
