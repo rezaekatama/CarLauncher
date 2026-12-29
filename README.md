@@ -306,8 +306,8 @@ python3 tools/cars/paint.py tools/cars app/src/main/assets/tex
 python3 tools/cars/nose.py tools/cars app/src/main/assets/tex <folder kerja>
 ```
 
-Wuling Air ev bukan dari foto, melainkan model 3D yang dirender dengan Blender; perintahnya di awal `tools/cars/air_ev.py`. Mengubah bentuk, warna, atau
-sudut pandangnya cukup di model, lalu dirender ulang: kaca, lampu, peta cat, dan letak rodanya ikut dengan sendirinya.
+Wuling Air ev dari foto mobil asli yang dibawa ke sudut launcher. Model 3D sederhana (`air_ev_body.py`, `air_ev_render.py`) hanya menjadi acuan
+perspektif dan proporsinya (`air_ev_view.py`); perintah lengkapnya di awal `tools/cars/air_ev.py`.
 
 ## Bangun sendiri
 
@@ -338,9 +338,9 @@ mengunduh sampul album bila pemutar memberikannya sebagai tautan. **Kembali otom
   - Agya 2017: foto [Agya 1.2 G TRD S 2017](https://commons.wikimedia.org/wiki/File:2017_Toyota_Agya_1.2_G_TRD_S_B101RA_%2820211006%29.jpg), emblem kedua Agya dari [Agya 1.2 G 2017](https://commons.wikimedia.org/wiki/File:2017_Toyota_Agya_1.2_G_B101RA_%2820190515%29.jpg), keduanya oleh オーバードライブ83.
   - Agya 2020 (juga spion Ayla 2020): foto [Agya 1.2 G 2021](https://commons.wikimedia.org/wiki/File:2021_Toyota_Agya_1.2_G_%28Indonesia%29_front_view.jpg) oleh Andra Febrian, pelek dari [Agya 1.2 TRD S 2020](https://commons.wikimedia.org/wiki/File:2020_Toyota_Agya_1.2_TRD_S_%28front%29.jpg) oleh Alex Neman.
   - Ayla 2020: foto [Ayla 1.2 R 2021](https://commons.wikimedia.org/wiki/File:2021_Daihatsu_Ayla_1.2_R_%28Indonesia%29_front_view.jpg) oleh Andra Febrian; ukuran celah gril dilihat dari [Ayla 1.2 R 2021](https://commons.wikimedia.org/wiki/File:2021_Daihatsu_Ayla_1.2_R_B101RS_%2820211020%29.jpg).
-- Wuling Air ev: model 3D buatan sendiri (`tools/cars/air_ev_body.py`, `air_ev_render.py`), dirender dengan [Blender](https://www.blender.org). Tidak ada bagian foto di gambarnya; ukurannya
-  dari angka pabrik dan diukur dari beberapa foto mobil asli, antara lain di [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Wuling_Air_EV). Cahayanya dari panorama
-  [Potsdamer Platz](https://polyhaven.com/a/potsdamer_platz) Poly Haven (CC0).
+- Wuling Air ev: foto [2023 Wuling Air EV Long Range](https://commons.wikimedia.org/wiki/File:2023_Wuling_Air_EV_Long_Range.jpg) oleh Chanokchon,
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); dipotong, perspektifnya disesuaikan dengan sudut gambar kita, dibersihkan, dan dicat ulang
+  (`tools/cars/air_ev.py`). Model 3D buatan sendiri hanya dipakai sebagai acuan perspektif.
 - Nama dan lambang mobil milik pemiliknya masing-masing.
 - Langit, aspal, dan pemandangan: [Poly Haven](https://polyhaven.com) (CC0). Pemandangan dibuat dari panorama Champagne
   Castle 1, Steinbach Field, Whipple Creek Regional Park 04, Immenstädter Horn, Radkow Lake, dan Dalkey View.
