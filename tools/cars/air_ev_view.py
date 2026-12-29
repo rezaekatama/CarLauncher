@@ -110,22 +110,26 @@ bpy.ops.wm.open_mainfile(filepath=f'{work}/air_ev.blend')
 P, I, eye = rays(bpy.context.scene, (1,))
 Pw, Iw, eye = rays(bpy.context.scene, (3, 4, 6))
 
-# ---- what the sheet is laid through: the body outside the wheel arches, the wheels as discs
+# ---- what the sheet is laid through: the body outside the wheel arches, and the flank with the wheels
 rad=lambda P,x0:np.hypot(P[...,0]-x0,P[...,2]-.248)
 Y_,X_=np.mgrid[0:H,0:W]; ok=(I==1); side=np.nan_to_num(P[...,1])<-.45
 for x0,r0 in((0,.335),(2.01,.335)): ok&=~((rad(P,x0)<r0)&side)
 ok&=~((np.nan_to_num(P[...,2],nan=1)<.200)|(np.nan_to_num(P[...,0],nan=0)>2.36))
-for k in(3,4): ok&=~(cv2.dilate((Iw==k).astype(np.uint8),np.ones((9,9)))>0)
+free=np.isnan(P[...,0])|(np.linalg.norm(np.nan_to_num(P)-eye,axis=2)>np.linalg.norm(np.nan_to_num(Pw)-eye,axis=2))
+for k in(3,4): ok&=~(cv2.dilate(((Iw==k)&free).astype(np.uint8),np.ones((9,9)))>0)
 ok&=~((np.nan_to_num(P[...,1])>-.45)&((X_>1180)&(Y_>790)|(X_>1650)&(Y_>640)|(X_>960)&(X_<1240)&(Y_>770)))
 S=4; h,wd=H//S+1,W//S+1
 val=np.zeros((H,W,2),np.float32); wt=np.zeros((H,W),np.float32)
 val[ok]=where(P[ok]); wt[ok]=1
-# the wheels: their outer face as a plane, the tread as it is
-for k,x0 in((3,0),(4,2.01)):
-    m=(Iw==k); Q=Pw[m].astype(float); d=Q-eye; t=(-.712-eye[1])/d[:,1]; F=eye+d*t[:,None]
-    r=rad(F,x0); face=r<.225; tread=(~face)&(rad(Q,x0)>.243)
-    X=np.where(face[:,None],F,Q); use=face|tread; v=np.zeros((len(Q),2),np.float32); v[use]=where(X[use]); idx=np.argwhere(m)[use]
-    val[idx[:,0],idx[:,1]]=v[use]; wt[idx[:,0],idx[:,1]]=1
+# low on the side, sill, wheels and wheel arches, the car is all but flat: a plane keeps straight edges straight, also beyond the edge of the model
+m = s_view = bpy.context.scene.camera.matrix_world
+tr, br, bl, tl = bpy.context.scene.camera.data.view_frame(scene=bpy.context.scene)
+o_, dx, dy = (np.array(v) for v in (m @ tl, (m @ tr - m @ tl) / W, (m @ bl - m @ tl) / H))
+d = o_ + dx * (X_[..., None] + .5) + dy * (Y_[..., None] + .5) - eye
+t = (-.722 - eye[1]) / d[..., 1]
+flank = eye + d * t[..., None]
+low = (t > 0) & (flank[..., 2] < np.where(np.abs(flank[..., 0] - 1.0) < .62, .30, .56)) & (flank[..., 2] > .10) & (flank[..., 0] > np.where(flank[..., 2] < .40, -.39, -.335)) & (flank[..., 0] < 2.30)
+val[low] = where(flank[low]); wt[low] = 1
 Y,X=np.mgrid[0:H,0:W].astype(np.float32); G=np.stack([X/1000,Y/1000,np.ones_like(X)],2); g=np.linalg.lstsq(G[wt>0],val[wt>0],rcond=None)[0]; flat=G@g
 r=np.where(wt[...,None]>0,val-flat,0)
 small=lambda a:cv2.resize(a,(wd,h),interpolation=cv2.INTER_AREA)
