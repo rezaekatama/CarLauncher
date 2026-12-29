@@ -866,4 +866,14 @@ class LogicTest {
         assertTrue(kotlin.math.abs((white shr 16 and 255) - (white and 255)) < 12)
         assertTrue(luma(car.colour("black").paint(door)) < 25)
     }
+
+    @Test
+    fun `the volume rises by what Android takes from the music`() {
+        val db = { step: Int -> (step - 25) * 2f }
+        assertEquals(17, louder(10, 25, 14f, db))
+        assertEquals(14, louder(10, 25, 7f, db))      // 7 dB is between two steps
+        assertEquals(25, louder(22, 25, 14f, db))     // no further than it goes
+        assertEquals(25, louder(25, 25, 7f, db))
+        assertEquals(0, louder(0, 25, 14f, db))       // muted stays muted
+    }
 }

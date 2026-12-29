@@ -31,6 +31,7 @@ import java.util.concurrent.Executors
 class MediaAccessService : NotificationListenerService() {
     private var connected = false
     private var resume: AutoResume? = null
+    private var sound: SoundOut? = null
     private var mapsOn = false
 
     override fun onListenerConnected() {
@@ -71,10 +72,21 @@ class MediaAccessService : NotificationListenerService() {
         mapsOn = connected && getSharedPreferences("launcher", MODE_PRIVATE).getBoolean(MapsNav.ON, true)
         // looked at anew each time, in case Android has missed to tell of one
         if (mapsOn) runCatching { MapsNav.start(this, activeNotifications.orEmpty().toList()) } else MapsNav.stop()
-        val on = connected && Build.VERSION.SDK_INT >= 26 && getSharedPreferences("launcher", MODE_PRIVATE).getBoolean(RESUME, false)
-        if (on == (resume != null)) return
-        resume?.stop()
-        resume = if (on) AutoResume(this).also { it.start() } else null
+        if (Build.VERSION.SDK_INT < 26) return
+        val prefs = getSharedPreferences("launcher", MODE_PRIVATE)
+        val on = connected && prefs.getBoolean(RESUME, false)
+        if (on != (resume != null)) {
+            resume?.stop()
+            resume = if (on) AutoResume(this).also { it.start() } else null
+        }
+        val here = prefs.getString(SoundOut.HERE, null) != null
+        val gain = prefs.getString(SoundOut.GAIN, null)?.toFloatOrNull() ?: 0f
+        val wanted = connected && (here || gain > 0f)
+        if (wanted != (sound != null)) {
+            sound?.stop()
+            sound = if (wanted) SoundOut(this, prefs).also { it.start() } else null
+        }
+        sound?.set(here, gain)
     }
 
     companion object {
@@ -82,6 +94,7 @@ class MediaAccessService : NotificationListenerService() {
         private var running: MediaAccessService? = null
         private var waiting = false
         val autoResume get() = running?.resume
+        val soundOut get() = running?.sound
 
         /** The setting has changed, or the launcher has just started. */
         fun refresh(context: Context) {
@@ -197,8 +210,8 @@ class MediaHub(private val context: Context, private val onChange: (NowPlaying?)
     private val checkAudible = object : Runnable {
         override fun run() {
             // plain MediaPlayer apps do not state a usage
-            val now = Build.VERSION.SDK_INT >= 26 && audio.activePlaybackConfigurations.any {
-                it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA || it.audioAttributes.usage == AudioAttributes.USAGE_UNKNOWN
+            val now = Build.VERSION.SDK_INT >= 26 && audio.activePlaybackConfigurations.others().any {
+                it.usage == AudioAttributes.USAGE_MEDIA || it.usage == AudioAttributes.USAGE_UNKNOWN
             }
             if (now != audible) {
                 audible = now

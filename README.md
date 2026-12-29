@@ -23,6 +23,8 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 - **Kartu navigasi CarPlay**: arah belok, jarak, nama jalan, dan waktu tiba dari CarLink, tampil selama ada rute.
 - **Kartu navigasi Google Maps**: kartu yang sama, untuk Maps yang jalan di head unit itu sendiri.
 - **Lanjut otomatis**: musik yang berhenti karena suara arahan navigasi diputar lagi setelah suaranya selesai.
+- **Suara keluar**: suara tetap lewat perangkat ini ("This phone") walaupun Bluetooth tersambung, untuk AI box yang suaranya ke mobil lewat USB.
+- **Musik saat arahan**: volume dinaikkan selama suara navigasi, supaya musiknya tidak terdengar mengecil.
 - **Musik Bluetooth**: membuka aplikasi musik Bluetooth sebentar setiap head unit menyala, supaya suaranya keluar.
 - **Kembali otomatis**: launcher ini tampil lagi kalau launcher bawaan head unit muncul sendiri.
 - **18 pintasan** di 3 halaman, daftar aplikasi, status sinyal, Wi-Fi, Bluetooth, dan km/jam.
@@ -135,6 +137,29 @@ kalau musiknya berhenti gara-gara arahan itu. Tetap bekerja saat CarPlay tampil 
   menelepon, launcher tidak menekan apa-apa.
 - Baris kecil di bawahnya menampilkan jam suara arahan terakhir. Kalau jamnya tidak muncul setelah ada arahan, head unit
   memutar suaranya lewat jalur lain dan fitur ini tidak bisa bekerja.
+
+### Suara keluar
+
+Untuk AI box (misalnya Carlinkit) yang suaranya masuk ke mobil lewat USB: kalau Bluetooth-nya juga tersambung ke mobil,
+Android memindahkan suara ke Bluetooth, padahal mobil tidak sedang memutar sumber itu. **Pengaturan › Suara keluar › Selalu
+This phone** (bawaan: Ikut sistem) mengembalikannya untuk semua aplikasi.
+
+- Perlu Android 8 ke atas dan izin kontrol musik.
+- Android hanya mengizinkan ini selama launcher sendiri memutar sesuatu, jadi ia memutar audio kosong di samping musiknya. Setiap
+  aplikasi lain mulai bersuara, Android sempat kembali ke Bluetooth, sehingga suara bisa hilang sekejap.
+- Cara yang lebih rapi, kalau tersedia: **Buka pengaturan Bluetooth**, pilih mobilnya, lalu matikan **Audio media**. Telepon
+  tetap lewat Bluetooth, dan pilihan ini tidak diperlukan lagi.
+- Baris kecil di bawahnya menampilkan jalur suara yang sebenarnya.
+
+### Musik saat arahan
+
+Sejak Android 8, musik dikecilkan sistem menjadi seperlima (14 dB) selama ada suara arahan. Aplikasi biasa tidak bisa mencegahnya.
+**Pengaturan › Musik saat arahan** (bawaan: Ikut sistem) menaikkan volume selama arahan berbunyi, lalu mengembalikannya:
+**Naikkan sedikit** 7 dB, **Naikkan penuh** 14 dB.
+
+- Suara arahannya ikut lebih keras. Di Google Maps, pilih volume panduan yang lebih pelan untuk mengimbanginya.
+- Butuh ruang untuk naik: pasang volume di perangkat ini sekitar setengah, lalu atur kerasnya di mobil.
+- Kalau musiknya mengecil di sisi mobil atau aplikasi penghubungnya (Autokit), pilihan ini tidak tahu dan tidak bisa mengaturnya.
 
 ### Musik Bluetooth
 
