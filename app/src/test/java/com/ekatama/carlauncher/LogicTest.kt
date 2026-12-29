@@ -797,7 +797,7 @@ class LogicTest {
                 assertEquals("${car.key} $w y", 128 + rim[1] / 2, t.y, 8f)
             }
         }
-        assertEquals(1.98f, cars["air_ev"].stance.wheelbase, 0f)
+        assertEquals(1.859f, cars["air_ev"].stance.wheelbase, 0f)
         assertEquals(2.455f, cars["agya_2020"].stance.wheelbase, 0f)
     }
 

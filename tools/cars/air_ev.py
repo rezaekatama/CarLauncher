@@ -87,9 +87,8 @@ def spread(im, known, sigma):
 
 
 # ------------------------------------------------------------------ on the road
-# of the real one: taller than an Ayla, it would not fit on the screen. The camera of the photo was closer and saw more of its
-# length, so it needs more of that to keep the shape it has there: 0.72 as tall as wide
-TALL, LONG = .88, .985
+# of the real one: taller than an Ayla, it would not fit on the screen
+SIZE = .925
 VIEW = (722, 128, 900, 559.5)
 
 
@@ -111,22 +110,30 @@ def plane(a, b):
 
 
 def column(x, ground, hub, s):
-    p, q = road(s, -.045, 0), road(s, -.045, .254 * TALL)
+    p, q = road(s, -.045, 0), road(s, -.045, .254 * SIZE)
     return x, ground, hub, p[0], p[1], q[1]
 
 
-WHEELBASE = 2.01 * LONG
+WHEELBASE = 2.01 * SIZE
 FRONT, BACK = column(1037, 1188, 1012, 0), column(1658, 930, 808, WHEELBASE)
-_t = -.045 + 1.29 * LONG
+_t = -.045 + 1.29 * SIZE
 _p, _v = road(0, _t, 0), (FRONT[4] - FRONT[5]) / 176 * (4.111 / (4.14 + _t * .65)) / (3.68 / (3.68 + 1.29 * np.sin(.671)))
 SIDE, NOSE = plane(FRONT, BACK), plane((355, 1037, 937, _p[0], _p[1], _p[1] - 100 * _v), FRONT)
 
 
-# The camera of the photo looked up at the roof from closer by, so that all above the belt is too tall for ours: from the belt up
-# to the roof a row of the picture takes only this much
+# The camera of the photo looked up at the roof from closer by, so that all above the belt is too tall for ours. The roof is
+# 1.6 m high and begins a metre behind the front wheels; from the belt up to it a row of the picture takes only so much
 ROWS = np.arange(-400, 1500.)
-SQUEEZED = np.cumsum(1 - .17 * np.clip((322 - ROWS) / 30, 0, 1))
-SQUEEZED += 1000 - np.interp(1000, ROWS, SQUEEZED)
+
+
+def squeeze():
+    belt = flat(1200, 402)[1] + 12
+    top, want = flat(1230, 86)[1], (road(1.0, .1, 1.6 * SIZE)[1] - VIEW[1]) / VIEW[3] * 1024
+    k = np.clip((belt - ROWS) / 30, 0, 1)
+    less = (want - top) / np.sum(k[ROWS > top])
+    print('belt', belt, 'roof', top, 'to', want, 'by', less)
+    rows = np.cumsum(1 - less * k)
+    return rows + 1000 - np.interp(1000, ROWS, rows)
 
 
 def place(x, y):
@@ -144,6 +151,9 @@ def flat(x, y):
     for (p, q, r, d, s, g), w in ((NOSE, 1 - k), (SIDE, k)):
         out = out + np.array([(p * x + q) / (g * x + 1), (r * x + d * y + s) / (g * x + 1)]) * w
     return (out[0] - VIEW[0]) / VIEW[2] * 2048, (out[1] - VIEW[1]) / VIEW[3] * 1024
+
+
+SQUEEZED = squeeze()
 
 
 def warp(*pictures):
@@ -378,7 +388,7 @@ if __name__ == '__main__':
     cv2.imwrite(f'{tex}/gloss_air_ev.png', gloss(m), [cv2.IMWRITE_PNG_COMPRESSION, 9])
     print('rims', [[round(float(v), 3) for v in fit(final(q).astype(np.float32))] for q in (front, back)], 'photo', fit(front), len(front), len(back))
     in_view = lambda x, y: [round(float(v), 1) for v in np.array(spot(x, y)) / 2 + VIEW[:2]]
-    print('treads', in_view(935, 1150), in_view(1592, 885), 'base', WHEELBASE, 'radius', .254 * TALL)
+    print('treads', in_view(935, 1150), in_view(1592, 885), 'base', WHEELBASE, 'radius', .254 * SIZE)
     corners = np.array([in_view(*q) for q in smooth(OUTLINE)])
     print('extent', corners.min(0), corners.max(0), 'tall / wide', np.divide(*np.ptp(corners, 0)[::-1]), 'in the photo', np.divide(*np.ptp(OUTLINE, 0)[::-1]))
     for y in (236, 286, 350, 392):
