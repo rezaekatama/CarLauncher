@@ -336,9 +336,9 @@ mengunduh sampul album bila pemutar memberikannya sebagai tautan. **Kembali otom
   - Agya 2017: foto [Agya 1.2 G TRD S 2017](https://commons.wikimedia.org/wiki/File:2017_Toyota_Agya_1.2_G_TRD_S_B101RA_%2820211006%29.jpg), emblem kedua Agya dari [Agya 1.2 G 2017](https://commons.wikimedia.org/wiki/File:2017_Toyota_Agya_1.2_G_B101RA_%2820190515%29.jpg), keduanya oleh オーバードライブ83.
   - Agya 2020 (juga spion Ayla 2020): foto [Agya 1.2 G 2021](https://commons.wikimedia.org/wiki/File:2021_Toyota_Agya_1.2_G_%28Indonesia%29_front_view.jpg) oleh Andra Febrian, pelek dari [Agya 1.2 TRD S 2020](https://commons.wikimedia.org/wiki/File:2020_Toyota_Agya_1.2_TRD_S_%28front%29.jpg) oleh Alex Neman.
   - Ayla 2020: foto [Ayla 1.2 R 2021](https://commons.wikimedia.org/wiki/File:2021_Daihatsu_Ayla_1.2_R_%28Indonesia%29_front_view.jpg) oleh Andra Febrian; ukuran celah gril dilihat dari [Ayla 1.2 R 2021](https://commons.wikimedia.org/wiki/File:2021_Daihatsu_Ayla_1.2_R_B101RS_%2820211020%29.jpg).
-- Wuling Air ev: foto [2022 Wuling EV](https://commons.wikimedia.org/wiki/File:2022_Wuling_EV_%28Indonesia%29_front_view_02.jpg) oleh Andra Febrian, wipernya dari
-  [2023 Wuling Air EV Long Range](https://commons.wikimedia.org/wiki/File:2023_Wuling_Air_EV_Long_Range.jpg) oleh Chanokchon, keduanya [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/);
-  dicerminkan, dipotong, diputar ke sudut gambar kita, dan dicat ulang (`tools/cars/air_ev.py`).
+- Wuling Air ev: foto [2022 Wuling EV](https://commons.wikimedia.org/wiki/File:2022_Wuling_EV_%28Indonesia%29_front_view_02.jpg) oleh Andra Febrian,
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); dicerminkan, dipotong, diputar ke sudut gambar kita, dan dicat ulang; kaca, pilar, wiper, dan bar lampunya digambar
+  sendiri (`tools/cars/air_ev.py`).
 - Nama dan lambang mobil milik pemiliknya masing-masing.
 - Langit, aspal, dan pemandangan: [Poly Haven](https://polyhaven.com) (CC0). Pemandangan dibuat dari panorama Champagne
   Castle 1, Steinbach Field, Whipple Creek Regional Park 04, Immenstädter Horn, Radkow Lake, dan Dalkey View.

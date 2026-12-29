@@ -3,8 +3,8 @@ launcher's road. The photo is mirrored, so that the car looks to the left like t
 
 python3 tools/cars/air_ev.py tools/cars app/src/main/assets/tex <workdir>
 
-What is not the same left and right would be on the wrong side then: the wipers come from a second photo (air_ev_wipers.webp, the
-part from (370, 430) of 800x110) and the lid over the towing eye is moved.
+What is not the same left and right would be on the wrong side then: the wipers are drawn and the lid over the towing eye is
+moved. The windows, the pillars and the light bar are drawn too, as the photo has nothing but the mall in them.
 
 All places are in pixels of the mirrored photo of 1920x1280, of which air_ev.webp is the part from (140, 40).
 """
@@ -30,7 +30,8 @@ OUTLINE = A((284, 468), (279, 485), (272, 499), (280, 512), (271, 560), (260, 58
 BLACK = A((415, 422), (505, 424), (600, 424), (700, 424), (800, 421), (880, 419), (960, 414), (1003, 411), (1058, 409), (1170, 402), (1226, 399), (1210, 425), (1197, 434),
           (1197, 481), (1207, 476), (1221, 461), (1240, 437), (1263, 414), (1290, 405), (1330, 403), (1370, 398), (1394, 389), (1400, 385), (1500, 377), (1503, 420), (1508, 448), (1515, 459),
           (1527, 461), (1560, 455), (1600, 446), (1612, 436), (1616, 420), (1615, 378), (1655, 378), (1668, 410), (1674, 432), (1700, 380), (1660, 60), (700, 60), (400, 400))
-STRIP = A((284, 468), (400, 472), (500, 475), (620, 477), (720, 477), (800, 474), (860, 468), (900, 465), (960, 459), (1060, 449), (1170, 436), (1200, 432),
+# where the light bar is in the photo; it is drawn anew along BAR_TOP and BAR_LOW
+BAR_PHOTO = A((284, 468), (400, 472), (500, 475), (620, 477), (720, 477), (800, 474), (860, 468), (900, 465), (960, 459), (1060, 449), (1170, 436), (1200, 432),
           (1207, 476), (1170, 484), (1060, 498), (960, 513), (900, 521), (850, 525), (780, 528), (650, 529), (560, 528), (472, 527), (462, 532), (446, 530), (430, 522),
           (380, 522), (320, 517), (268, 508), (262, 490))
 LAMP_FAR = A((253, 598), (257, 612), (254, 630), (242, 655), (229, 685), (221, 715), (219, 750), (160, 750), (160, 640))
@@ -42,7 +43,13 @@ ARCH = A((873, 1093), (880, 1080), (886, 1040), (893, 990), (905, 930), (925, 88
 ARCH_REAR = A((1545, 854), (1575, 846), (1590, 826), (1598, 795), (1604, 750), (1615, 700), (1632, 668), (1650, 655), (1672, 649), (1690, 660), (1700, 690), (1704, 725), (1704, 800), (1700, 940), (1540, 940))
 UNDER = A((264, 979), (277, 985), (340, 1009), (440, 1036), (440, 1060), (260, 1060))
 
-WINDSCREEN = A((470, 392), (560, 312), (660, 230), (745, 166), (880, 131), (1000, 114), (1100, 107), (1200, 104), (1222, 108), (1150, 218), (1088, 310), (1030, 402), (900, 412), (700, 380), (560, 395))
+# up to the seam of the roof and to the pillar; within it what the printed rim leaves clear
+SEAM = A((739, 158), (800, 145), (900, 129), (1011, 120), (1120, 112), (1226, 107))
+PILLAR_A = A((1003, 412), (1017, 389), (1122, 253), (1194, 154), (1226, 107), (1275, 95), (1310, 113), (1292, 114), (1275, 123), (1250, 151), (1212, 196), (1175, 249), (1062, 402), (1058, 410))
+WINDSCREEN = np.vstack([SEAM, PILLAR_A[3::-1], A((960, 414), (880, 419), (800, 421), (600, 424), (424, 420), (470, 374), (500, 347), (560, 295), (610, 256), (660, 218), (690, 196), (735, 163))])
+CLEAR = A((484, 388), (520, 354), (580, 303), (640, 255), (700, 210), (744, 180), (765, 169), (790, 163), (900, 146), (1011, 136), (1110, 129), (1158, 127), (1168, 130), (1166, 141), (1150, 165), (1085, 255),
+          (1008, 356), (994, 371), (976, 377), (940, 379), (800, 386), (640, 389))
+
 # The side windows are one black band, flush with the doors: clear glass only within the printed rims
 QUARTER = A((1119, 359), (1160, 299), (1167, 299), (1174, 359))
 DOOR = A((1220, 384), (1206, 240), (1213, 222), (1236, 189), (1262, 165), (1285, 145), (1302, 139), (1322, 141), (1450, 165), (1480, 374), (1400, 381))
@@ -52,7 +59,7 @@ BAND = A((1066, 396), (1175, 250), (1212, 197), (1250, 152), (1275, 124), (1292,
 PILLAR = A((1450, 143), (1457, 144), (1497, 374), (1481, 376), (1451, 166))
 # the end of the door: along the glass, past the handle and down to the sill
 SHUT = A((1494, 150), (1516, 262), (1537, 380), (1546, 454), (1551, 466), (1560, 510), (1564, 575), (1566, 640), (1561, 710), (1550, 760), (1541, 785), (1530, 801), (1515, 815), (1480, 828), (1390, 860), (1300, 891),
-         (1215, 921), (1203, 923), (1196, 915), (1194, 890), (1194, 800), (1193, 700), (1191, 630), (1186, 570), (1178, 515), (1174, 487))
+         (1215, 921), (1203, 923), (1196, 915), (1194, 890), (1194, 800), (1193, 700), (1191, 630), (1186, 570), (1178, 515), (1174, 487), (1173, 470))
 MIRROR = A((1196, 481), (1196, 433), (1210, 424), (1228, 405), (1245, 386), (1248, 365), (1242, 345), (1250, 325), (1265, 311), (1290, 303), (1330, 302), (1360, 305), (1387, 314),
            (1401, 330), (1409, 348), (1404, 375), (1392, 392), (1370, 399), (1330, 404), (1288, 406), (1263, 415), (1239, 439), (1220, 462), (1207, 476))
 HANDLE = A((1512, 382), (1522, 381), (1525, 386), (1532, 388), (1538, 436), (1532, 447), (1523, 450), (1519, 447))
@@ -163,6 +170,23 @@ def flat(x, y):
 SQUEEZED = squeeze()
 
 
+def unplace(x, Y):
+    """The height in the photo, in the columns x, of what is to be at the height Y of the picture."""
+    y0, y1 = flat(x, 0 * x)[1], flat(x, 0 * x + 1000)[1]
+    return (np.interp(Y, SQUEEZED, ROWS) - y0) / (y1 - y0) * 1000
+
+
+# The light bar is one even arc on the real car. The photo is laid flat on two planes, which would bend it in the corner between
+# them, so its line is drawn as it is seen in the end: its slope changes evenly from the far end to the door
+_x = np.arange(0, W, 1.)
+_t = (place(_x, 0 * _x)[0] - 393) / 900
+_mid = (467 + 900 * (.055 * _t - .105 * _t ** 2)) / 1.243
+_half = (54 - 26 * (_t - .52) ** 2) / 2 / 1.243
+BAR_TOP, BAR_LOW = (unplace(_x, _mid + k * _half).astype(np.float32) for k in (-1, 1))
+_e = np.arange(272, 1206, 6)
+STRIP = np.vstack([np.stack([_e, BAR_TOP[_e]], 1), np.stack([_e, BAR_LOW[_e]], 1)[::-1]]).astype(np.float32)
+
+
 def warp(*pictures):
     # x goes by itself, so the way back is a table; y is a straight line in each column
     xs = np.arange(0, W, .25)
@@ -198,6 +222,98 @@ def bent(p, n=8):
     t = (np.arange(n) / n)[:, None]
     q = [b + ((c - a) + (2 * a - 5 * b + 4 * c - d + (3 * (b - c) + d - a) * t) * t) * t / 2 for a, b, c, d in zip(p, p[1:], p[2:], p[3:])]
     return np.vstack(q + [p[-2:-1]])
+
+
+def ink(im, m, c):
+    return im * (1 - m[..., None]) + np.array(c, np.float32) * m[..., None]
+
+
+def tone(g):
+    """Grey as black lacquer has it, a little blue."""
+    return np.asarray(g, np.float32)[..., None] * np.array([1.06, 1, .95], np.float32)
+
+
+def curve(*p):
+    """The height of a soft line through the points, for each column."""
+    px, py = np.array(p, np.float32).T
+    at = np.arange(-200, W + 200.)
+    a, b = (py[1] - py[0]) / (px[1] - px[0]), (py[-1] - py[-2]) / (px[-1] - px[-2])
+    v = np.interp(at, px, py) + np.minimum(at - px[0], 0) * a + np.maximum(at - px[-1], 0) * b
+    return cv2.GaussianBlur(v[None], (0, 0), 9)[0, 200:-200].astype(np.float32)
+
+
+def between(y, top, bottom, x0=0, x1=W, soft=1.):
+    """From one height to the other in each column, of the columns x0 to x1."""
+    x = np.arange(W, dtype=np.float32)
+    ends = np.clip((x - x0) / soft + .5, 0, 1) * np.clip((x1 - x) / soft + .5, 0, 1)
+    return np.clip(y - top + .5, 0, 1) * np.clip(bottom - y + .5, 0, 1) * ends
+
+
+def windscreen(im, x, y):
+    """The front edge of the roof, the glass with its printed rim, the wipers and the pillar beside it."""
+    glass_, clear = area(WINDSCREEN, .7), area(CLEAR, .8)
+    im = ink(im, glass_, (21, 20, 19))
+    # sky on it, brighter to the top, and what can be seen behind it
+    k = np.clip((y - 125) / 262, 0, 1)
+    streak = lambda c, w: np.exp(-np.abs((x + y * .95 - c) / w) ** 4)
+    g = 112 - 62 * k ** .75 + (15 * streak(1010, 52) + 9 * streak(1118, 26) + 11 * streak(1262, 40)) * (1 - .5 * k)
+    seat = lambda cx, cy, s: A(*[(cx + u * s, cy + v * s) for u, v in ((-56, 120), (-54, 40), (-46, 14), (-20, 4), (-15, -4), (-27, -14), (-29, -44), (-18, -56), (18, -56), (29, -44), (27, -14), (15, -4), (20, 4), (46, 14), (54, 40), (56, 120))])
+    for p in (seat(800, 282, .95), seat(985, 268, 1.05)):
+        g = g * (1 - .27 * area(p, 1.6))
+    g = g * (1 - .55 * area(A((470, 392), (520, 368), (640, 356), (800, 350), (930, 346), (1010, 344), (1000, 392)), 2))
+    wheel = np.zeros((H, W), np.uint8)
+    cv2.ellipse(wheel, (752, 352), (50, 36), -8, 175, 365, 255, 8, cv2.LINE_AA)
+    g = g * (1 - .45 * cv2.GaussianBlur(wheel.astype(np.float32) / 255, (0, 0), 1.2))
+    g = g * (1 - .6 * area(A((952, 141), (975, 139), (978, 150), (1004, 150), (1010, 156), (1006, 170), (930, 174), (924, 168), (928, 157), (951, 153)), 1))
+    im = ink(im, clear, tone(g))
+    # two wipers on the black foot of the glass: arm, knuckle and blade
+    foot = curve((415, 422), (505, 424), (600, 424), (700, 424), (800, 421), (880, 419), (960, 414), (1003, 411))
+    on = lambda *p: A(*[(415 + 588 * u, np.interp(415 + 588 * u, np.arange(W), foot) - v) for u, v in p])
+    im = ink(im, area(on((.10, -2), (.10, 20), (.16, 29), (.45, 30), (.75, 31), (.94, 27), (1, 12), (1, -2)), 1.5) * glass_, (17, 16, 15))
+    for blade, arm in ((((.17, 25), (.34, 36), (.60, 27)), ((.19, 9), (.40, 15), (.44, 32))), (((.63, 23), (.79, 39), (.965, 33)), ((.66, 9), (.84, 14), (.88, 34)))):
+        im = ink(im, stroke(on(*arm), 9), (30, 29, 27))
+        im = ink(im, stroke(on(*[(u, v + 3) for u, v in arm]), 1.6) * .8, (84, 80, 74))
+        im = ink(im, stroke(bent(on(*blade)), 7), (8, 8, 8))
+        im = ink(im, stroke(bent(on(*[(u, v + 2.4) for u, v in blade])), 1.8) * .8, (96, 91, 84))
+    # the seam of the roof
+    im = ink(im, stroke(bent(SEAM), 3.4), (6, 6, 6))
+    im = ink(im, stroke(bent(SEAM - A((0, 3))), 1.8) * np.clip((x - 745) / 60, 0, 1), (150, 143, 133))
+    # the pillar, as wide at the bottom as at the top
+    im = ink(im, area(PILLAR_A, .7, False), (18, 17, 16))
+    left = PILLAR_A[:5]
+    im = ink(im, cv2.GaussianBlur(stroke(left + A((25, 0)), 9), (0, 0), 3) * area(PILLAR_A, .7, False) * .75, (74, 70, 64))
+    im = ink(im, stroke(left, 3), (5, 5, 5))
+    return ink(im, stroke(left + A((3, 0)), 1.6), (128, 122, 113))
+
+
+def light_bar(im, x, y):
+    """The black band around the nose with its blue line, the bar of light, the chrome that goes on to the mirror."""
+    at = lambda k: BAR_TOP + (BAR_LOW - BAR_TOP) * k
+    f = (y - BAR_TOP) / (BAR_LOW - BAR_TOP)
+    all_ = area(STRIP, .7, False)
+    im = ink(im, all_, tone(13 + 34 * np.exp(-((f - .07) / .045) ** 2) + 15 * np.exp(-((f - .74) / .13) ** 2) * (x > 900)))
+    # the bar of light, which ends in a slant; its line goes on in chrome
+    slant = np.clip((862 - (f - .4) * 72 - x) / 1.5 + .5, 0, 1)
+    im = ink(im, between(y, at(.27), at(.52)) * slant * all_, tone(232 - 40 * np.clip(f - .27, 0, .25)))
+    im = ink(im, between(y, at(.265), at(.46), 846, 1180, 2) * all_, tone(np.interp(x, (846, 880, 940, 1010, 1100, 1180), (222, 206, 168, 206, 232, 216)) * (1 - .5 * np.clip(f - .3, 0, .2))))
+    im = ink(im, between(y, at(.155), at(.262), 262, 905, 14) * all_, (214, 122, 30))
+    # the thin line of chrome below, up to the line above in the end, with a small lamp behind it
+    im = ink(im, between(y, at(.80), at(.885), 268, 846, 2) * all_, tone(178 + 26 * np.sin(x / 90)))
+    P = lambda u, k: (u, float(np.interp(u, np.arange(W), at(k))))
+    im = ink(im, area(A(P(858, .80), P(884, .50), P(922, .50), P(900, .84)), .7, False), tone(np.interp(x, (858, 880, 920), (92, 128, 54))))
+    im = ink(im, stroke((P(874, .74), P(892, .58)), 3) * .9, (206, 200, 190))
+    im = ink(im, area(A(P(836, .80), P(856, .46), P(864, .44), P(884, .44), P(860, .80), P(850, .885), P(830, .885)), .7, False), tone(np.interp(x - (f - .5) * -40, (834, 856, 880), (176, 236, 190))))
+    # the eye of the camera
+    im = ink(im, area(A(P(434, .98), P(438, 1.16), P(446, 1.28), P(462, 1.30), P(471, 1.18), P(467, 1.0), P(458, .82), P(445, .80)), .7), (12, 12, 12))
+    im = ink(im, stroke((P(444, .90), P(457, .90)), 2) * .7, (92, 88, 82))
+    arm = area(MIRROR, .7) * np.clip((402 - (x - 1250) * .1 - y) / -3, 0, 1)
+    im = ink(im, np.maximum(arm, all_ * (x > 1176)), (16, 15, 14))
+    line_ = bent(A(P(1168, .36), P(1180, .36), (1191, 451), (1203, 442), (1228, 416), (1246, 398), (1264, 388), (1292, 383), (1340, 379)))
+    im = ink(im, stroke(line_, 8.5) * np.clip((1342 - x) / 50, 0, 1), tone(np.interp(x, (1176, 1200, 1240, 1270, 1340), (214, 236, 176, 226, 90))))
+    im = ink(im, stroke(line_[8:-16] + A((9, 9)), 2) * .8, (92, 88, 82))
+    for p in ((P(958, 0), P(955, 1)), (P(1174, 0), P(1177, 1))):
+        im = ink(im, stroke(p, 2), (6, 6, 6))
+    return im
 
 
 def crop_of(here):
@@ -240,34 +356,16 @@ def build(here, work):
     head = black * (1 - np.clip(area(MIRROR) + area(HANDLE), 0, 1))
     y, x = np.mgrid[0:H, 0:W].astype(np.float32)
     # lacquer: a trace of sky along the edge of the roof
-    lacquer = np.clip(np.minimum(calm, 34) * .55 + 12, 0, 40)
-    edge = np.exp(-(cv2.distanceTransform((whole > .5).astype(np.uint8), cv2.DIST_L2, 5) - 7) ** 2 / 26) * (x > 740) * np.clip((250 - y) / 90, 0, 1)
-    roof = (lacquer + 78 * cv2.GaussianBlur(edge, (0, 0), 1.5) * np.clip((x - 740) / 120, 0, 1))[..., None] * np.array([1.06, 1, .95], np.float32)
-    im = im * (1 - head[..., None]) + roof * head[..., None]
-    # glass, from the sky at the top to the dashboard
-    screen = area(WINDSCREEN, 1.2)
-    k = np.clip((y - 110) / 290, 0, 1)
-    sky = (78 - 40 * k ** .8 + 16 * np.exp(-((x + y * .9 - 1230) / 150) ** 2) + .35 * (calm - 30))[..., None] * np.array([1.10, 1.0, .90], np.float32)
-    im = im * (1 - screen[..., None]) + sky * screen[..., None]
-    # the wipers, laid along the edge of the bonnet: u across, up in pixels of their photo
-    wipers = cv2.imread(f'{here}/air_ev_wipers.webp').astype(np.float32).mean(2)
-    u = (x - 415) / 588
-    there = np.interp(u[0], (0, .13, .33, .52, .75, .92, 1), (56, 71, 82, 90, 95, 97, 94)).astype(np.float32)
-    here_y = np.interp(x[0], (415, 505, 600, 700, 800, 880, 960, 1003), (422, 424, 424, 424, 421, 419, 414, 411)).astype(np.float32)
-    back = (15 + 755 * u, there + (y - here_y) * 1.22)
-    m = np.zeros(wipers.shape, np.uint8)
-    cv2.fillPoly(m, [np.int32([(25, 42), (100, 42), (155, 28), (285, 28), (312, 22), (330, 31), (450, 43), (497, 58), (510, 62), (590, 53), (640, 42), (755, 35), (766, 40), (764, 52),
-                               (700, 62), (775, 66), (775, 110), (0, 110), (0, 40)])], 255)
-    low = black * cv2.remap(cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), 1.2), *back, cv2.INTER_LINEAR)
-    real = np.minimum(12 + cv2.remap(wipers, *back, cv2.INTER_CUBIC) * .62, 105)[..., None] * np.array([1.05, 1, .95], np.float32)
-    im = im * (1 - low[..., None]) + real * low[..., None]
+    inside = cv2.distanceTransform((whole > .5).astype(np.uint8), cv2.DIST_L2, 5)
+    edge = np.exp(-(inside - 6) ** 2 / 12) * np.clip((x - 760) / 120, 0, 1) * np.clip((250 - y) / 90, 0, 1)
+    im = ink(im, head, tone(19 + 62 * edge))
+    im = windscreen(im, x, y)
     tint = ((104, 98, 88), (52, 49, 44))
     # the lacquered band around the windows, its parts and the rubber along the glass of the door
     im = glass(im, BAND, (66, 62, 56), (33, 31, 28))
     im = glass(im, QUARTER, (84, 79, 71), (48, 45, 41))
     im = glass(im, DOOR, *tint, seat=A((1330, 395), (1338, 290), (1348, 262), (1366, 256), (1366, 246), (1356, 238), (1358, 212), (1372, 203), (1408, 205), (1419, 214), (1420, 238), (1410, 247), (1410, 257), (1436, 266), (1450, 300), (1462, 395)))
     im = glass(im, REAR, *tint)
-    ink = lambda im, m, c: im * (1 - m[..., None]) + np.array(c, np.float32) * m[..., None]
     im = ink(im, area(PILLAR, .8), (13, 13, 12))
     im = ink(im, stroke(((1457.5, 150), (1497, 372)), 1) * .5, (92, 88, 82))
     im = ink(im, stroke(np.vstack([bent(BAND[1:16]), BAND[16:19]]), 3), (9, 9, 9))
@@ -276,10 +374,8 @@ def build(here, work):
         im = ink(im, stroke(np.array(p) + (2.2, 0), 1) * .4, (104, 99, 92))
     # the mirror and the door handle, drawn over the glass again
     m = area(MIRROR, .8)[..., None]
-    g = np.minimum(cv2.morphologyEx(grey, cv2.MORPH_OPEN, np.ones((9, 9), np.uint8)) + np.clip(grey - 25, 0, 60) * .35, 150)
-    shine = 46 * np.exp(-((y - 318) / 9) ** 2 - ((x - 1318) / 62) ** 2)
-    g = np.where(y < 402, cv2.GaussianBlur(np.minimum(g, 58), (0, 0), 2) * .8 + shine, np.minimum(grey, 170))[..., None] * np.array([1.05, 1, .95], np.float32)
-    im = im * (1 - m) + g * m
+    g = 17 + 60 * np.exp(-((y - 321 - ((x - 1320) / 60) ** 2 * 5) / 6) ** 2 - ((x - 1318) / 58) ** 4) + 20 * np.exp(-((y - 392) / 5) ** 2) * (x > 1262)
+    im = im * (1 - m) + tone(g) * m
     m = area(HANDLE, .8)[..., None]
     k = np.clip((x - (1512 + (y - 381) * .13)) / 18, 0, 1)
     bar = np.interp(k, (0, .1, .45, .55, .62, .9, 1), (150, 214, 226, 118, 178, 205, 120)) * np.interp(y, (381, 415, 450), (1, .94, .74))
@@ -288,6 +384,8 @@ def build(here, work):
     rest = np.clip(dark - black, 0, 1)[..., None]
     blue = np.clip((im[..., 0] - im[..., 2] - 40) / 40, 0, 1)[..., None] * strip[..., None]
     im = im * (1 - rest * (1 - blue)) + (im * .25 + grey[..., None] * .75) * rest * (1 - blue)
+
+    im = light_bar(im, x, y)
 
     # the tyres shine a little of the floor at their edge
     tread = arches * np.clip(1 - cv2.distanceTransform((whole > .5).astype(np.uint8), cv2.DIST_L2, 5) / 9, 0, 1)
@@ -304,6 +402,8 @@ def build(here, work):
     # ---- paint: the photo tells where the car is light and dark, not what it mirrors
     body = np.clip(whole - dark, 0, 1)
     sure = (cv2.erode((body > .97).astype(np.uint8), np.ones((5, 5), np.uint8)) * (light > 125)).astype(np.float32)
+    was = cv2.dilate(area(BAR_PHOTO), np.ones((9, 9), np.uint8))
+    sure = sure * (was < .02)
     near = spread(light, sure, 5)
     far = spread(light, sure, 26)
     keep = np.maximum.reduce([area(p, 9, False) for p in CREASED])
@@ -321,6 +421,10 @@ def build(here, work):
     gap = gap * (stat[:, cv2.CC_STAT_AREA] > 260)[spots]
     # the line around the door is drawn, and the shadow of the mirror is none
     gap = gap * (1 - np.clip(stroke(bent(SHUT[3:]), 14, 1.5) + area(A((1200, 484), (1200, 470), (1235, 430), (1262, 400), (1300, 400), (1400, 410), (1400, 520), (1230, 520)), 2), 0, 1))
+    # nor is what the photo has of the light bar; the joints that end at it are longer or shorter now
+    gap = gap * (1 - np.clip(cv2.GaussianBlur(was, (0, 0), 1) + area(A((405, 415), (450, 418), (450, 434), (405, 434)), 1), 0, 1))
+    for p in (((982, 437.5), (963, 458), (952, 470)), ((946, 500), (940, 516), (933, 536)), ((1171, 420), (1171.5, 445))):
+        gap = np.maximum(gap, .85 * stroke(p, 2))
     gap = np.maximum(gap, .85 * stroke(bent(SHUT[3:]), 2))
     shade = base / 214
     shade = np.clip(shade, .3, 1.06)
@@ -429,6 +533,6 @@ if __name__ == '__main__':
     for y in (236, 286, 350, 392):
         near = corners[np.abs(corners[:, 1] - y) < 4]
         print('edge at', y, near[:, 0].min(), near[:, 0].max())
-    print('strip', [spot(*q) for q in ((390, 490), (480, 495), (580, 497), (680, 496), (780, 491))])
+    print('strip', [spot(u, BAR_TOP[u] * .6 + BAR_LOW[u] * .4) for u in np.linspace(300, 815, 27).astype(int)])
     for n, p in dict(plate=((276, 745), (497, 773), (495, 885), (277, 846)), lamps=((790, 700), (770, 770), (222, 670)), daylights=((695, 925), (205, 835))).items():
         print(n, [spot(*q) for q in p])
