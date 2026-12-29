@@ -221,7 +221,7 @@ outline = [int(edge(286)[0]), int(edge(350)[0]), int(max(edge(y)[1] for y in (28
 entry = dict(
     plate=[v for x, y in plate for v in spot((x / W, y / H))], headlights=[[782, 636, 140, 1], [232, 588, 85, .8]],
     daylights=[spot((x / W, y / H)) + [46, .21] for x, y in zip(np.linspace(328, 945, 27), np.interp(np.linspace(328, 945, 27), (318, 350, 400, 450, 500, 550, 600, 700, 800, 950), (476, 480, 486, 490, 493, 495, 496, 497, 495, 488)))],
-    stance=dict(wheelbase=round(2.01 * SCALE, 3), radius=round(.254 * SCALE, 3), rolls=.254, inside=round(1.29 * SCALE, 3), tread=round(.144 * SCALE, 3),
+    stance=dict(wheelbase=round(2.01 * SCALE, 3), radius=round(.254 * SCALE, 3), rolls=.254, outside=.02, inside=round(1.29 * SCALE, 3), tread=round(.144 * SCALE, 3),
                 rims=rims, shadow=[-.66, 2.62, 1.55], outline=outline, tyres=tyres))
 text = open(f'{assets}/cars.json').read()
 i = text.index('"key": "air_ev"')

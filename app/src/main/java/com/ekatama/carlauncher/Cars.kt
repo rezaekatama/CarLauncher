@@ -150,7 +150,7 @@ class Colour(
 
 /**
  * How a car stands on the road; without [json] like an Ayla. In metres as in world.vert: [wheelbase], [radius] of the tyres,
- * [inside] of the far tyres and the width of their [tread]. The Air ev is drawn a tenth smaller than it is, so only [rolls]
+ * [outside] of the near tyres, [inside] of the far ones and the width of their [tread]. The Air ev is drawn a tenth smaller than it is, so only [rolls]
  * tells how far a turn of the wheel takes it.
  */
 class Stance(json: JSONObject? = null) {
@@ -160,6 +160,7 @@ class Stance(json: JSONObject? = null) {
     val wheelbase = json.metres("wheelbase", 2.455f)
     val radius = json.metres("radius", 0.29f)
     val rolls = json.metres("rolls", 0.2915f)   // 175/65 R14
+    val outside = json.metres("outside", -0.045f)
     val inside = json.metres("inside", 1.375f)
     val tread = json.metres("tread", 0.16f)
 

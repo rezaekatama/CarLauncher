@@ -108,7 +108,6 @@ class TyreShape(s: Float, t: Float, width: Float, radius: Float) {
 
     companion object {
         private const val SEEN = 0.06f       // of the tread of a left tyre; the bumper covers the rest
-        private const val LEFT = -0.045f     // the outside of the left tyres
 
         /** Same constants as world.vert: metres along the car, across it and up -> design pixels. */
         fun project(s: Float, t: Float, h: Float): FloatArray {
@@ -118,9 +117,9 @@ class TyreShape(s: Float, t: Float, width: Float, radius: Float) {
         }
 
         fun of(w: Wheel, car: Stance = Stance()) = when (w) {
-            Wheel.FRONT_LEFT -> TyreShape(0f, LEFT, SEEN, car.radius)
+            Wheel.FRONT_LEFT -> TyreShape(0f, car.outside, SEEN, car.radius)
             Wheel.FRONT_RIGHT -> TyreShape(0f, car.inside, car.tread, car.radius)
-            Wheel.REAR_LEFT -> TyreShape(car.wheelbase, LEFT, SEEN, car.radius)
+            Wheel.REAR_LEFT -> TyreShape(car.wheelbase, car.outside, SEEN, car.radius)
             Wheel.REAR_RIGHT -> TyreShape(car.wheelbase, car.inside, car.tread, car.radius)
         }
     }
