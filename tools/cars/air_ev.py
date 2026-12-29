@@ -32,6 +32,30 @@ bot=np.interp(X[0],[1590,1600,1625,1640,1650,1660,1672,1700],[0,7,21,25,24,21,14
 fall=np.where(Y<878,np.clip((Y-770)/108,0,1),np.clip((925-Y)/47,0,1)); fall=fall*fall*(3-2*fall)
 dy=bot[None]*fall; uv=cv2.remap(uv,X,Y+dy,cv2.INTER_LINEAR)
 o=cv2.remap(cv2.GaussianBlur(big,(0,0),.7),uv[...,0],uv[...,1],cv2.INTER_CUBIC)
+# ---- the mirror: taken off the door it was bent over, the door closed behind it, and put back stiff
+MIRROR=np.array([(2668,1030),(2700,985),(2725,940),(2748,905),(2765,880),(2778,856),(2775,830),(2779,790),(2789,755),(2805,725),(2830,703),(2865,692),(2920,690),(2990,695),(3050,706),(3096,720),(3124,741),(3138,765),(3142,795),(3138,832),(3125,862),(3102,887),(3073,901),(3035,914),(2988,924),(2930,936),(2880,943),(2856,949),(2840,967),(2800,1005),(2750,1057),(2700,1105),(2680,1120),(2668,1124)],np.float32)
+flag=np.zeros(big.shape[:2],np.uint8); cv2.fillPoly(flag,[np.round(MIRROR*16).astype(np.int32)],255,cv2.LINE_AA,4)
+was=cv2.dilate(cv2.remap(flag,uv[...,0],uv[...,1],cv2.INTER_LINEAR),cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(15,15)))>0
+was&=X>1291
+belt=391.5+(X-1322)*(368.5-391.5)/219      # where the window ends and the paint begins
+from scipy.sparse import coo_matrix; from scipy.sparse.linalg import spsolve
+def close(im,hole,use):
+    """Fill the hole with what lies round it, as smooth as a stretched skin."""
+    n=np.zeros((H,W),int); n[hole]=np.arange(1,hole.sum()+1); y,x=np.nonzero(hole); m=len(y); r,c_,v=[],[],[]; b=np.zeros((m,3)); deg=np.zeros(m)
+    for dy_,dx_ in((0,1),(0,-1),(1,0),(-1,0)):
+        j=n[y+dy_,x+dx_]; inn=j>0; r.append(np.flatnonzero(inn)); c_.append(j[inn]-1); v.append(-np.ones(inn.sum())); k=(~inn)&use[y+dy_,x+dx_]; b[k]+=im[y[k]+dy_,x[k]+dx_]; deg+=inn|k
+    A=coo_matrix((np.concatenate(v+[deg]),(np.concatenate(r+[np.arange(m)]),np.concatenate(c_+[np.arange(m)]))),(m,m)).tocsc(); im[hole]=np.clip(np.stack([spsolve(A,b[:,i]) for i in range(3)],1),0,255)
+work_=o.astype(np.float32); below=Y>belt
+skin,pane=work_.copy(),work_.copy(); more=cv2.dilate(was.astype(np.uint8),np.ones((5,5)))>0
+close(skin,more&(Y>belt-3),Y>belt+3); close(pane,more&(Y<belt+3),Y<belt-3); edge=np.clip(Y-belt+.5,0,1)[...,None]
+work_=np.where(was[...,None],skin*edge+pane*(1-edge),work_)
+strip=np.clip((Y-(belt-13))/2,0,1)*np.clip((belt-Y)/1.5,0,1)*was; work_*=(1-strip*.45)[...,None]      # the black strip under the window
+work_[was]+=np.random.default_rng(1).normal(0,1.2,(was.sum(),1))
+A=view['mirror'].copy(); at=np.array([1292.,447.]); A[:,2]+=uv[447,1292]-(A[:,:2]@at+A[:,2])
+mu=np.stack([X,Y,np.ones_like(X)],2)@A.T.astype(np.float32); mm=cv2.remap(cv2.GaussianBlur(flag,(0,0),1.6),mu[...,0],mu[...,1],cv2.INTER_LINEAR).astype(np.float32)/255; mm=np.clip((mm-.35)/.55,0,1)
+mi=cv2.remap(cv2.GaussianBlur(big,(0,0),.7),mu[...,0],mu[...,1],cv2.INTER_CUBIC).astype(np.float32)
+o=np.clip(work_*(1-mm[...,None])+mi*mm[...,None],0,255).astype(np.uint8)
+if len(sys.argv)>3: cv2.imwrite(sys.argv[3],o)
 OUT=[(428,396),(450,373),(475,349),(500,323),(525,297),(548,274),(575,247),(600,222),(625,198),(648,182),(678,156),(712,130),(735,117),(762,106),(799,93.5),(853,81),(920,71),(995,61.5),(1078,54),(1162,49.5),(1245,46.5),(1328,46.5),(1400,50.5),(1462,58),(1525,69),(1587,86),(1637,103),(1667,118),(1684,132),(1693,146),(1700,172),(1710,216),(1719,262),(1724,292),(1727,320),(1732,345),(1736,364),(1739,385),(1743,415),(1749,440),(1759,470),(1770,500),(1778,530),(1783,560),(1786,590),(1788,620),(1790,650),(1790,680),(1788,710),(1783,745),(1778,780),(1774,803),
 (1773,830),(1771,860),(1768,890),(1762,915),(1754,938),(1743,956),(1729,969),(1712,978),(1695,982),(1675,981),(1657,976),(1641,968),(1627,954),(1614,935),(1605,915),(1597,895),(1591,877),(1588,870.5),
 (1575,875),(1550,883),(1525,892),(1500,902),(1462,914),(1431,927),(1400,937),(1360,957),(1327,972),(1287,987),(1250,996),(1236,998),

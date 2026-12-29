@@ -145,4 +145,12 @@ uv=(cv2.resize(f,(W,H),interpolation=cv2.INTER_CUBIC)+flat).astype(np.float32)
 far = np.zeros((H, W, 2), np.float32)
 m = Iw == 6
 far[m] = where(Pw[m] - np.array([0, 1.234, 0], np.float32))
-np.savez_compressed(f'{work}/view.npz', sheet=f, flat=g, far=far[::2, ::2], is_far=m)
+# the mirror stands clear of the body: it moves as one stiff piece, so the turn from one view to the other is one affine map
+from bpy_extras.object_utils import world_to_camera_view
+piece = np.array([(.525 + a * .059, .880 + b * .1025, 1.128 + c_ * .064) for a in (-1, 1) for b in (-1, 1) for c_ in (-1, 1)]
+                 + [(.400, .690, .978), (.440, .735, 1.012), (.470, .775, 1.050), (.500, .810, 1.075)]) * [1, -1, 1]
+s = bpy.context.scene
+seen = np.array([[v.x * W, (1 - v.y) * H] for v in (world_to_camera_view(s, s.camera, V(q)) for q in piece)])
+mirror = np.linalg.lstsq(np.c_[seen, np.ones(len(seen))], where(piece), rcond=None)[0].T
+print('the mirror as one piece is off by', np.abs(np.c_[seen, np.ones(len(seen))] @ mirror.T - where(piece)).max().round(1), 'pixels of the photograph')
+np.savez_compressed(f'{work}/view.npz', mirror=mirror, sheet=f, flat=g, far=far[::2, ::2], is_far=m)
