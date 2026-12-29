@@ -52,6 +52,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -1205,10 +1206,11 @@ class MainActivity : Activity() {
         Wheel.entries.forEachIndexed { i, w ->
             val ayla = TyreShape.of(w)
             val here = TyreShape.of(w, car)
-            for (v in listOfNotNull(tyreTags.getOrNull(i), tyreButtons.getOrNull(i))) {
-                v.translationX = (here.x - ayla.x) * vp.scale
-                v.translationY = (here.y - ayla.y) * vp.scale
-            }
+            val dx = (here.x - ayla.x) * vp.scale
+            val dy = (here.y - ayla.y) * vp.scale
+            tyreButtons.getOrNull(i)?.run { translationX = dx; translationY = dy }
+            // the front one is just above the dock already
+            (tyreTags.getOrNull(i)?.parent as? View)?.run { translationX = dx; translationY = min(0f, dy) }
         }
     }
 
