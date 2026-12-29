@@ -4,6 +4,7 @@ import android.annotation.TargetApi
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Drawable
@@ -79,14 +80,38 @@ class MediaAccessService : NotificationListenerService() {
     companion object {
         const val RESUME = "auto_resume"
         private var running: MediaAccessService? = null
+        private var waiting = false
         val autoResume get() = running?.resume
 
         /** The setting has changed, or the launcher has just started. */
         fun refresh(context: Context) {
             running?.apply()
             // Android can forget to bring the service back after an update of the app
-            if (running == null && Build.VERSION.SDK_INT >= 26) runCatching { requestRebind(ComponentName(context, MediaAccessService::class.java)) }
+            if (running == null && Build.VERSION.SDK_INT >= 26) runCatching { requestRebind(name(context)) }
+            if (running == null && !waiting) {
+                waiting = true
+                val app = context.applicationContext
+                Handler(Looper.getMainLooper()).postDelayed({ if (running == null && isAllowed(app)) revive(app) }, REVIVE_MS)
+            }
         }
+
+        private fun name(context: Context) = ComponentName(context, MediaAccessService::class.java)
+
+        fun isAllowed(context: Context) = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
+            .orEmpty().split(':').any { ComponentName.unflattenFromString(it) == name(context) }
+
+        /**
+         * When the app is stopped by force while Android is connecting the service, as just after an update, Android leaves the
+         * service alone and does not listen to requestRebind() either. It does look again at a service that is new to it.
+         * Once in the life of the app.
+         */
+        private fun revive(context: Context) = runCatching {
+            for (state in intArrayOf(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)) {
+                context.packageManager.setComponentEnabledSetting(name(context), state, PackageManager.DONT_KILL_APP)
+            }
+        }
+
+        private const val REVIVE_MS = 15_000L
     }
 }
 
@@ -144,8 +169,7 @@ class MediaHub(private val context: Context, private val onChange: (NowPlaying?)
         private set
 
     val allowed: Boolean
-        get() = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
-            .orEmpty().split(':').any { ComponentName.unflattenFromString(it) == component }
+        get() = MediaAccessService.isAllowed(context)
 
     /** One media session. Equal to every other object for the same session, as the system hands out new ones each time. */
     private inner class Player(val controller: MediaController) : MediaController.Callback() {
