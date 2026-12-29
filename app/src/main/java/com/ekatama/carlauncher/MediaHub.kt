@@ -80,13 +80,17 @@ class MediaAccessService : NotificationListenerService() {
             resume = if (on) AutoResume(this).also { it.start() } else null
         }
         val here = prefs.getString(SoundOut.HERE, null) != null
-        val gain = prefs.getString(SoundOut.GAIN, null)?.toFloatOrNull() ?: 0f
-        val wanted = connected && (here || gain > 0f)
+        val after = when (prefs.getString(SoundOut.AFTER, null)) {
+            "volume" -> SoundOut.After.VOLUME
+            "replay" -> SoundOut.After.REPLAY
+            else -> SoundOut.After.NOTHING
+        }
+        val wanted = connected && (here || after != SoundOut.After.NOTHING)
         if (wanted != (sound != null)) {
             sound?.stop()
-            sound = if (wanted) SoundOut(this, prefs).also { it.start() } else null
+            sound = if (wanted) SoundOut(this).also { it.start() } else null
         }
-        sound?.set(here, gain)
+        sound?.set(here, after)
     }
 
     companion object {

@@ -868,12 +868,35 @@ class LogicTest {
     }
 
     @Test
-    fun `the volume rises by what Android takes from the music`() {
-        val db = { step: Int -> (step - 25) * 2f }
-        assertEquals(17, louder(10, 25, 14f, db))
-        assertEquals(14, louder(10, 25, 7f, db))      // 7 dB is between two steps
-        assertEquals(25, louder(22, 25, 14f, db))     // no further than it goes
-        assertEquals(25, louder(25, 25, 7f, db))
-        assertEquals(0, louder(0, 25, 14f, db))       // muted stays muted
+    fun `a volume left low by a direction is put back`() {
+        fun after(run: VoiceLevel.() -> Unit) = VoiceLevel().run {
+            volume(10, 0)
+            run()
+            back(30_000)
+        }
+        // turned down for the voice, just before it or during it, and not up again
+        assertEquals(10, after { volume(3, 9_800); voice(true, 10_000); assertTrue(voice(false, 14_000)) })
+        assertEquals(10, after { voice(true, 10_000); volume(6, 10_100); volume(3, 10_200); voice(false, 14_000) })
+        // two sentences in a row
+        assertEquals(10, after { voice(true, 10_000); volume(3, 10_100); voice(false, 14_000); voice(true, 15_000); voice(false, 18_000) })
+        // came up by itself, or was never touched
+        assertEquals(null, after { voice(true, 10_000); volume(3, 10_100); voice(false, 14_000); volume(10, 14_300) })
+        assertEquals(null, after { voice(true, 10_000); voice(false, 14_000) })
+        // turned down by the driver long before the voice, or up during it
+        assertEquals(null, after { volume(5, 4_000); voice(true, 10_000); voice(false, 14_000) })
+        assertEquals(5, after { volume(5, 4_000); voice(true, 10_000); volume(2, 10_100); voice(false, 14_000) })
+        assertEquals(null, after { voice(true, 10_000); volume(12, 11_000); voice(false, 14_000) })
+        // no voice, nothing to put back; and each voice is answered once
+        assertEquals(null, after { volume(4, 9_000) })
+        VoiceLevel().run {
+            volume(10, 0)
+            voice(true, 10_000)
+            volume(3, 10_100)
+            voice(false, 14_000)
+            assertEquals(10, back(15_500))
+            volume(10, 15_500)
+            volume(4, 40_000)
+            assertEquals(null, back(45_000))
+        }
     }
 }

@@ -24,7 +24,7 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 - **Kartu navigasi Google Maps**: kartu yang sama, untuk Maps yang jalan di head unit itu sendiri.
 - **Lanjut otomatis**: musik yang berhenti karena suara arahan navigasi diputar lagi setelah suaranya selesai.
 - **Suara keluar**: suara tetap lewat perangkat ini ("This phone") walaupun Bluetooth tersambung, untuk AI box yang suaranya ke mobil lewat USB.
-- **Musik saat arahan**: volume dinaikkan selama suara navigasi, supaya musiknya tidak terdengar mengecil.
+- **Musik setelah arahan**: musik yang tetap kecil setelah suara navigasi selesai dikembalikan ke kerasnya semula.
 - **Musik Bluetooth**: membuka aplikasi musik Bluetooth sebentar setiap head unit menyala, supaya suaranya keluar.
 - **Kembali otomatis**: launcher ini tampil lagi kalau launcher bawaan head unit muncul sendiri.
 - **18 pintasan** di 3 halaman, daftar aplikasi, status sinyal, Wi-Fi, Bluetooth, dan km/jam.
@@ -151,15 +151,18 @@ This phone** (bawaan: Ikut sistem) mengembalikannya untuk semua aplikasi.
   tetap lewat Bluetooth, dan pilihan ini tidak diperlukan lagi.
 - Baris kecil di bawahnya menampilkan jalur suara yang sebenarnya.
 
-### Musik saat arahan
+### Musik setelah arahan
 
-Sejak Android 8, musik dikecilkan sistem menjadi seperlima (14 dB) selama ada suara arahan. Aplikasi biasa tidak bisa mencegahnya.
-**Pengaturan › Musik saat arahan** (bawaan: Ikut sistem) menaikkan volume selama arahan berbunyi, lalu mengembalikannya:
-**Naikkan sedikit** 7 dB, **Naikkan penuh** 14 dB.
+Untuk musik yang tetap kecil setelah suara arahan selesai. Android mengecilkan musik selama arahan berbunyi dan menaikkannya lagi
+ketika aplikasi navigasi melepas fokus audionya. Kalau itu tidak terjadi, musiknya tertinggal kecil.
+**Pengaturan › Musik setelah arahan** (bawaan: Ikut sistem) bekerja 1,5 detik setelah suaranya selesai:
 
-- Suara arahannya ikut lebih keras. Di Google Maps, pilih volume panduan yang lebih pelan untuk mengimbanginya.
-- Butuh ruang untuk naik: pasang volume di perangkat ini sekitar setengah, lalu atur kerasnya di mobil.
-- Kalau musiknya mengecil di sisi mobil atau aplikasi penghubungnya (Autokit), pilihan ini tidak tahu dan tidak bisa mengaturnya.
+- **Kembalikan volume**: kalau angka volumenya yang turun di sekitar suara arahan, dikembalikan ke angka semula. Kalau kamu
+  sendiri yang menurunkannya tepat saat arahan berbunyi, itu ikut dikembalikan.
+- **Volume + jeda-putar**: selain itu, musiknya dijeda 0,4 detik lalu diputar lagi, supaya aplikasi musik meminta fokus audio
+  lagi dan kembali ke kerasnya semula. Musik terputus sebentar setiap selesai arahan.
+
+Perlu Android 8 ke atas dan izin kontrol musik. Baris kecil di bawahnya menampilkan arahan terakhir dan apa yang dilakukan.
 
 ### Musik Bluetooth
 

@@ -1125,15 +1125,15 @@ class MainActivity : Activity() {
             val heard = label(22f, alpha = 0.55f)
             body.addView(heard, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
             choice(
-                R.string.s_level, SoundOut.GAIN,
-                listOf(null to getString(R.string.sound_system), "7" to getString(R.string.level_some), "14" to getString(R.string.level_full)),
+                R.string.s_level, SoundOut.AFTER,
+                listOf(null to getString(R.string.sound_system), "volume" to getString(R.string.level_volume), "replay" to getString(R.string.level_replay)),
             ) { MediaAccessService.refresh(this) }
-            val lifted = label(22f, alpha = 0.55f)
-            body.addView(lifted, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
+            val restored = label(22f, alpha = 0.55f)
+            body.addView(restored, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
             heard.post(object : Runnable {
                 override fun run() {
                     heard.text = soundInfo()
-                    lifted.text = levelInfo()
+                    restored.text = levelInfo()
                     if (heard.isAttachedToWindow) heard.postDelayed(this, 1_000)
                 }
             })
@@ -1324,16 +1324,13 @@ class MainActivity : Activity() {
 
     @TargetApi(26)
     private fun levelInfo(): String {
-        if (prefs.getString(SoundOut.GAIN, null) == null) return getString(R.string.level_hint)
+        if (prefs.getString(SoundOut.AFTER, null) == null) return getString(R.string.level_hint)
         if (!media.allowed) return getString(R.string.resume_access)
         val sound = MediaAccessService.soundOut
-        val (from, to) = sound?.lift ?: (0 to 0)
-        return when {
-            sound?.fixed == true -> getString(R.string.level_fixed)
-            sound == null || sound.lastLift == 0L -> getString(R.string.level_waiting)
-            from == to -> getString(R.string.level_top)
-            else -> getString(R.string.level_done, DateFormat.format("HH:mm", sound.lastLift), from, to)
-        }
+        if (sound == null || sound.lastVoice == 0L) return getString(R.string.resume_waiting)
+        val volume = sound.putBack?.let { (from, to) -> getString(R.string.level_put_back, from, to) } ?: getString(R.string.level_same)
+        val replay = if (sound.lastReplay == 0L) "" else getString(R.string.level_replayed, DateFormat.format("HH:mm", sound.lastReplay))
+        return getString(R.string.level_voice, DateFormat.format("HH:mm", sound.lastVoice)) + volume + replay
     }
 
     /** What the automatic weather goes by, whatever is chosen. */
