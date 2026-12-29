@@ -147,8 +147,33 @@ uv=(cv2.resize(f,(W,H),interpolation=cv2.INTER_CUBIC)+flat).astype(np.float32)
 
 # the far front wheel shows below the bumper; its inner side looks as the outer side of the near one does
 far = np.zeros((H, W, 2), np.float32)
-m = Iw == 6
-far[m] = where(Pw[m] - np.array([0, 1.234, 0], np.float32))
+m_far = Iw == 6
+far[m_far] = where(Pw[m_far] - np.array([0, 1.234, 0], np.float32))
+# the near wheels are drums, not part of the flat side. Their skin is unrolled: the angle round the axle, and the way s from the rim
+# over the side and across the tread to the inner edge; for every place of it, where it lies in the photograph and how it faces us there
+ring_ = lambda p, x0: (np.arctan2(p[..., 2] - .248, p[..., 0] - x0), np.hypot(p[..., 0] - x0, p[..., 2] - .248) - .165 + .7206 - np.abs(p[..., 1]))
+turned = np.zeros((H, W, 2), np.float32)
+for k, x0 in ((3, 0.), (4, 2.01)):
+    q = Iw == k
+    turned[q] = np.stack(ring_(Pw[q], x0), 1)
+hw = .072
+prof = np.array([(hw * .80, .165), (hw, .185), (hw * 1.05, .215), (hw * .98, .238), (hw * .82, .250), (hw * .50, .2535), (0, .254), (-hw * .50, .2535), (-hw * .82, .250), (-hw * .98, .238)])
+way = prof[:, 1] - .165 + .7206 - (.645 + prof[:, 0])
+th, ss = np.meshgrid(np.linspace(-np.pi, np.pi, 361), np.linspace(way[0], way[-1], 97), indexing='ij')
+py, pr = np.interp(ss, way, prof[:, 0] + .645), np.interp(ss, way, prof[:, 1])
+ny, nr = np.gradient(pr, axis=1), -np.gradient(py, axis=1)      # outwards: across the profile
+nn = np.hypot(ny, nr)
+Rc = Rotation.from_rotvec(c[:3]).as_matrix()
+lens = -Rc.T @ c[3:6] * [1, -1, 1]                              # the photographer, with the left side positive
+drum = np.zeros((2, 361, 97, 3), np.float32)
+for k, x0 in enumerate((0., 2.01)):
+    p = np.stack([x0 + pr * np.cos(th), py, .248 + pr * np.sin(th)], 2)
+    nv = np.stack([nr * np.cos(th), ny, nr * np.sin(th)], 2) / nn[..., None]
+    to = lens - p
+    drum[k, ..., :2] = where(p * [1, -1, 1])
+    drum[k, ..., 2] = (nv * to).sum(2) / np.linalg.norm(to, axis=2)
+# the edge of a wheel as the model has it in the photograph, to set it right by the photograph itself
+rim_seen = np.array([where(np.stack([x0 + .1645 * np.cos(t), np.full(72, -.7045), .247 + .1645 * np.sin(t)], 1)) for x0 in (0, 2.01) for t in [np.linspace(0, 2 * np.pi, 72, endpoint=False)]])
 # the mirror stands clear of the body: it moves as one stiff piece, so the turn from one view to the other is one affine map
 from bpy_extras.object_utils import world_to_camera_view
 piece = np.array([(.525 + a * .059, .880 + b * .1025, 1.128 + c_ * .064) for a in (-1, 1) for b in (-1, 1) for c_ in (-1, 1)]
@@ -157,4 +182,4 @@ s = bpy.context.scene
 seen = np.array([[v.x * W, (1 - v.y) * H] for v in (world_to_camera_view(s, s.camera, V(q)) for q in piece)])
 mirror = np.linalg.lstsq(np.c_[seen, np.ones(len(seen))], where(piece), rcond=None)[0].T
 print('the mirror as one piece is off by', np.abs(np.c_[seen, np.ones(len(seen))] @ mirror.T - where(piece)).max().round(1), 'pixels of the photograph')
-np.savez_compressed(f'{work}/view.npz', mirror=mirror, sheet=f, flat=g, far=far[::2, ::2], is_far=m)
+np.savez_compressed(f'{work}/view.npz', mirror=mirror, sheet=f, flat=g, far=far[::2, ::2], is_far=m_far, turned=turned, wheel=Iw, rim_seen=rim_seen, drum=drum, way=way[[0, -1]])

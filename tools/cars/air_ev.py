@@ -62,7 +62,7 @@ mu=np.stack([X,Y,np.ones_like(X)],2)@A.T.astype(np.float32); mm=cv2.remap(cv2.Ga
 mi=cv2.remap(cv2.GaussianBlur(big,(0,0),.7),mu[...,0],mu[...,1],cv2.INTER_CUBIC).astype(np.float32)
 o=np.clip(work_*(1-mm[...,None])+mi*mm[...,None],0,255).astype(np.uint8)
 if len(sys.argv)>3: cv2.imwrite(sys.argv[3],o)
-OUT=there([(755.5,914.1),(811.2,843.5),(866.9,782.3),(921.5,718.6),(976.2,654.6),(1026.6,597.6),(1085.6,530.8),(1140.1,469.4),(1194.4,410.8),(1243.7,372.9),(1308.5,310.1),(1381.5,247.9),(1430.8,217.3),(1488.5,192.4),(1568,163.5),(1684.2,137.1),(1829.3,119),(1993.2,101.7),(2175.9,89.3),(2362.1,83.8),(2547,82.2),(2724.1,78.7),(2866.2,75),(2983.2,79.3),(3097,89.8),(3203.7,111.4),(3286.5,133.4),(3335.8,155.9),(3363.9,180.2),(3379,207.1),(3390.9,260.7),(3408.3,351.3),(3424,445.8),(3433,507.7),(3438.7,566),(3447.2,616.6),(3453.7,654.7),(3458.5,697.1),(3464.8,757.8),(3474.1,806.6),(3488.6,862.7),(3504.7,917.9),(3516,974.2),(3522.6,1032),(3526.6,1091.1),(3529.3,1151),(3532.6,1211.4),(3533.6,1274.2),(3531.6,1338.1),(3523.3,1411.3),(3512.8,1481.1),(3504.5,1526.6),(3500.4,1577.6),(3494.2,1634.3),(3486.9,1691.8),(3475.4,1741.5),(3461.2,1789),(3442.6,1828.9),(3419.4,1860.4),(3389.3,1882.1),(3357.5,1890.6),(3319.9,1889.1),(3287.3,1881.9),(3259.5,1871.4),(3236.9,1851.9),(3218.7,1827),(3209.7,1805.3),(3204.8,1790.6),(3202.8,1769.9),(3200.5,1761.6),(3179.7,1779.3),(3137.1,1810.7),(3093.2,1842.9),(3048.8,1877.8),(2981.3,1926.3),(2924.6,1971.3),(2867.8,2012),(2792.1,2076.5),(2729.1,2128),(2653,2189.8),(2583.6,2247.1),(2557,2266.6),(2538,2273.3),(2533,2343.1),(2526.4,2406.1),(2514,2461.5),(2497.7,2518.4),(2475.2,2577.4),(2449,2632.9),(2416.8,2681),(2380.3,2724),(2331.1,2765.6),(2278.6,2790.1),(2235.8,2794.9),(2192.4,2791.3),(2151,2780),(2113.9,2765.5),(2076.8,2743.3),(2048.5,2717.8),(2026.5,2688.7),(2008.7,2664.3),(1991,2665.7),(1973.3,2663.9),(1960,2658.8),(1942.4,2662.4),(1915.7,2664.3),(1881.8,2663.1),(1838.3,2658.3),(1746.5,2647.3),(1622.5,2624.8),(1551.6,2612),(1525.9,2595.9),(1437.5,2580.5),(1324.9,2556.6),(1246.4,2536.6),(1157.2,2512.7),(1046.7,2481.9),(937.2,2446.7),(829.2,2410.7),(722.3,2370.3),(616.5,2321.8),(553.8,2291.6),(513.3,2279.7),(482.4,2262.9),(451.1,2239.6),(428.2,2217.1),(404.8,2198.6),(381.8,2174.6),(358.6,2143.6),(340,2106.9),(329.2,2066.4),(320.7,2012.4),(313,1948.8),(305.2,1864),(296.9,1754.4),(296.8,1695.9),(299.6,1636.3),(306.7,1591.6),(323.2,1547),(352.7,1501.4),(384.1,1458.8),(411.4,1423.4),(434.7,1397.3),(441.5,1373.1),(451.2,1344),(463,1322.6),(467.6,1279.3),(475.6,1242.7),(480.8,1215.8),(472.1,1195.3),(462.2,1175.8),(464.6,1152.9),(471.9,1129.5),(477.5,1112.5),(485.6,1092.9),(496.2,1072.6),(524.8,1046.5),(561.2,1016.2),(620.9,975.7),(669.5,942.7),(692.9,932.8)])
+OUT=there([(755.5,914.1),(811.2,843.5),(866.9,782.3),(921.5,718.6),(976.2,654.6),(1026.6,597.6),(1085.6,530.8),(1140.1,469.4),(1194.4,410.8),(1243.7,372.9),(1308.5,310.1),(1381.5,247.9),(1430.8,217.3),(1488.5,192.4),(1568,163.5),(1684.2,137.1),(1829.3,119),(1993.2,101.7),(2175.9,89.3),(2362.1,83.8),(2547,82.2),(2724.1,78.7),(2866.2,75),(2983.2,79.3),(3097,89.8),(3203.7,111.4),(3286.5,133.4),(3335.8,155.9),(3363.9,180.2),(3379,207.1),(3390.9,260.7),(3408.3,351.3),(3424,445.8),(3433,507.7),(3438.7,566),(3447.2,616.6),(3453.7,654.7),(3458.5,697.1),(3464.8,757.8),(3474.1,806.6),(3488.6,862.7),(3504.7,917.9),(3516,974.2),(3522.6,1032),(3526.6,1091.1),(3529.3,1151),(3532.6,1211.4),(3533.6,1274.2),(3531.6,1338.1),(3523.3,1411.3),(3512.8,1481.1),(3200.5,1761.6),(3179.7,1779.3),(3137.1,1810.7),(3093.2,1842.9),(3048.8,1877.8),(2981.3,1926.3),(2924.6,1971.3),(2867.8,2012),(2792.1,2076.5),(2729.1,2128),(2653,2189.8),(2583.6,2247.1),(2557,2266.6),(2538,2273.3),(2008.7,2664.3),(1991,2665.7),(1973.3,2663.9),(1960,2658.8),(1942.4,2662.4),(1915.7,2664.3),(1881.8,2663.1),(1838.3,2658.3),(1746.5,2647.3),(1622.5,2624.8),(1551.6,2612),(1525.9,2595.9),(1437.5,2580.5),(1324.9,2556.6),(1246.4,2536.6),(1157.2,2512.7),(1046.7,2481.9),(937.2,2446.7),(829.2,2410.7),(722.3,2370.3),(616.5,2321.8),(553.8,2291.6),(513.3,2279.7),(482.4,2262.9),(451.1,2239.6),(428.2,2217.1),(404.8,2198.6),(381.8,2174.6),(358.6,2143.6),(340,2106.9),(329.2,2066.4),(320.7,2012.4),(313,1948.8),(305.2,1864),(296.9,1754.4),(296.8,1695.9),(299.6,1636.3),(306.7,1591.6),(323.2,1547),(352.7,1501.4),(384.1,1458.8),(411.4,1423.4),(434.7,1397.3),(441.5,1373.1),(451.2,1344),(463,1322.6),(467.6,1279.3),(475.6,1242.7),(480.8,1215.8),(472.1,1195.3),(462.2,1175.8),(464.6,1152.9),(471.9,1129.5),(477.5,1112.5),(485.6,1092.9),(496.2,1072.6),(524.8,1046.5),(561.2,1016.2),(620.9,975.7),(669.5,942.7),(692.9,932.8)])
 def shape(p,soft=.8):
     p=np.array(p,float); n=len(p); q=[]
     for i in range(n):
@@ -137,10 +137,10 @@ c=np.clip(c*(1-pm[...,None])+base*pm[...,None],0,1)
 
 # ---- wheels: where the rims are, and the front one seen straight on
 def ell(p): (x,y),(a,b),t=cv2.fitEllipse(np.array(p,np.float32)); return x,y,a/2,b/2,np.radians(t)
-F=ell(there([(2220.9,2502.8),(2232,2601),(2263.7,2642),(2301.3,2669.9),(2342.5,2667.1),(2383.3,2638.7),(2430.2,2554.5),(2464.9,2474.1),(2485.5,2399.3),(2496.4,2306.4),(2493.1,2230.4),(2477.4,2164.5),(2422.6,2097.9),(2381.2,2105.6),(2237.6,2375.9)]))
-Rr=ell(there([(3373,1664.2),(3370.4,1722),(3379.6,1769.2),(3389.2,1798.4),(3410.4,1814.9),(3441,1773.7),(3462.3,1706.9),(3477.6,1640.8),(3486.7,1551.3),(3480.4,1506.3),(3466.9,1472.2),(3447.3,1462.9),(3412.4,1496.3),(3394.5,1539.5),(3374.6,1624.3)]))
+PF=[(2220.9,2502.8),(2232,2601),(2263.7,2642),(2301.3,2669.9),(2342.5,2667.1),(2383.3,2638.7),(2430.2,2554.5),(2464.9,2474.1),(2485.5,2399.3),(2496.4,2306.4),(2493.1,2230.4),(2477.4,2164.5),(2422.6,2097.9),(2381.2,2105.6),(2237.6,2375.9)]; F=ell(there(PF))
+PR=[(3373,1664.2),(3370.4,1722),(3379.6,1769.2),(3389.2,1798.4),(3410.4,1814.9),(3441,1773.7),(3462.3,1706.9),(3477.6,1640.8),(3486.7,1551.3),(3480.4,1506.3),(3466.9,1472.2),(3447.3,1462.9),(3412.4,1496.3),(3394.5,1539.5),(3374.6,1624.3)]; Rr=ell(there(PR))
 root=lambda e:(lambda c_,s_:np.array([[c_,-s_],[s_,c_]])@np.diag(e[2:4])@np.array([[c_,s_],[-s_,c_]]))(np.cos(e[4]),np.sin(e[4]))
-rims=places['rims']; ring=np.array(rims[0])*(W,H); a=np.linspace(0,2*np.pi,72,endpoint=False); M=np.linalg.lstsq(np.c_[np.cos(a),np.sin(a)],ring-ring.mean(0),rcond=None)[0].T
+RIMS=[np.array(q)*(W,H) for q in places['rims']]; rims=places['rims']; ring=np.array(rims[0])*(W,H); a=np.linspace(0,2*np.pi,72,endpoint=False); M=np.linalg.lstsq(np.c_[np.cos(a),np.sin(a)],ring-ring.mean(0),rcond=None)[0].T
 M=root(F)@np.linalg.inv(root(ell(ring)))@M
 n=512; y,x=(np.mgrid[0:n,0:n]+.5)/n*2-1; q=np.stack([x,-y],2)*1.08@M.T+np.array(F[:2])
 fu=cv2.remap(uv,q[...,0].astype(np.float32),q[...,1].astype(np.float32),cv2.INTER_LINEAR); w0=cv2.remap(big,fu[...,0],fu[...,1],cv2.INTER_AREA).astype(np.float32)/255
@@ -148,6 +148,39 @@ g=np.minimum(w0[...,1],(w0[...,0]+w0[...,2])/2)*.4+w0.mean(2)*.6
 yy,xx=np.mgrid[0:n,0:n]-(n-1)/2.; an=np.degrees(np.arctan2(yy,xx)); sm=cv2.GaussianBlur(g,(0,0),60)
 wt=lambda k:np.clip((52-np.abs((an-45-k*-90+180)%360-180))/14,0,1)
 q4=sum(np.rot90(g,k)*wt(k) for k in range(4))/np.maximum(sum(wt(k) for k in range(4)),1e-3)
+
+# ---- the near tyres: drums behind the body, their skin unrolled from the photograph; what the car hides of it is carried on from what shows
+turned,wheel,drum,way=(view[k] for k in('turned','wheel','drum','way')); NT,NS=2160,240
+tyre=np.zeros((H,W,3),np.float32); tm=np.zeros((H,W),np.float32); SHIFT=[(0,0),(-20,-6)]      # the rear one stands a little further forward in the photograph
+def unroll(k,seen,real):
+    u=cv2.resize(drum[k],(NS,NT),interpolation=cv2.INTER_LINEAR); E,Q=ell(seen),ell(real); u2=(u[...,:2]-E[:2])@(root(Q)@np.linalg.inv(root(E))).T+np.array(Q[:2])
+    t=cv2.remap(cv2.GaussianBlur(big,(0,0),.7),u2[...,0].astype(np.float32),u2[...,1].astype(np.float32),cv2.INTER_LINEAR).astype(np.float32)/255
+    dark=t.mean(2); hue=t.max(2)-t.min(2); ok=(u[...,2]>.10)&(hue<.13)&(dark<.52)&(cv2.GaussianBlur(dark,(0,0),9)>.085); ok=cv2.erode(cv2.morphologyEx(ok.astype(np.uint8),cv2.MORPH_OPEN,np.ones((25,9))),np.ones((31,9)),borderValue=0)>0
+    out=t.copy(); rows=ok.sum(0)>60
+    for j in range(NS):
+        jj=j if rows[j] else np.flatnonzero(rows)[np.argmin(abs(np.flatnonzero(rows)-j))]
+        g=np.flatnonzero(ok[:,jj]); cut=np.flatnonzero(np.diff(g)>1); runs=np.split(g,cut+1); run=max(runs,key=len); n=len(run); at=np.arange(NT)
+        d_=(at-run[0]+NT//2+n//2)%NT-NT//2-n//2+0; d_=np.where(d_<-(NT-n)//2,d_+NT,d_); f_=np.abs((d_+n-1)%(2*n-2)-(n-1)) if n>1 else 0*d_
+        out[:,j]=np.where(ok[:,j,None],t[:,j],t[run[0]+f_,jj])
+    g_=out.mean(2,keepdims=True); return g_*np.array([1.02,1.,.98]),ok
+for k,real in((0,PF),(1,PR)):
+    skin_,ok_=unroll(k,view['rim_seen'][k].astype(np.float32),real)
+    if len(sys.argv)>3: cv2.imwrite(sys.argv[3]+f'.skin{k}.png',np.hstack([skin_*255,ok_[...,None]*np.full(3,255.)]))
+    mv=np.float32([[1,0,SHIFT[k][0]],[0,1,SHIFT[k][1]]]); mask=(wheel==3+k).astype(np.uint8); mask=cv2.morphologyEx(mask,cv2.MORPH_CLOSE,np.ones((25,25)))
+    big_=cv2.GaussianBlur(cv2.resize(mask.astype(np.float32),(W*2,H*2),interpolation=cv2.INTER_LINEAR),(0,0),2.4); soft_=cv2.resize(np.clip((big_-.5)*3.2+.35,0,1),(W,H),interpolation=cv2.INTER_AREA)
+    t_=turned.copy(); hole=(wheel!=3+k)
+    for _ in range(4):      # a few pixels beyond the edge, for a clean one
+        for ax,sg in((0,1),(0,-1),(1,1),(1,-1)): n_=np.roll(t_,sg,ax); h_=np.roll(hole,sg,ax); go=hole&~h_; t_[go]=n_[go]; hole=hole&~go
+    u=(t_[...,0]+np.pi)/(2*np.pi)*(NT-1); v=(t_[...,1]-way[0])/(way[1]-way[0])*(NS-1)
+    im=cv2.remap(skin_.astype(np.float32),v.astype(np.float32),u.astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
+    under=np.clip(-np.sin(t_[...,0])-.80,0,.2)/.2*np.clip((v/(NS-1)-.42)/.12,0,1); im=im*(1-.45*under)[...,None]      # the tread turns to the road
+    E=ell(RIMS[k].astype(np.float32)); q=np.stack([X-E[0],Y-E[1]],2)@np.linalg.inv(root(E)).T; rr=np.hypot(q[...,0],q[...,1]); im=im*np.clip((rr-.99)/.05,0,1)[...,None]+.045*(1-np.clip((rr-.99)/.05,0,1))[...,None]
+    im=cv2.warpAffine(im,mv,(W,H)); m_=cv2.warpAffine(soft_,mv,(W,H)); tyre=np.where(m_[...,None]>0,im,tyre); tm=np.maximum(tm,m_)
+# the wheel houses are dark where the tyre of the flat picture stood
+for k in(0,1):
+    E=ell(places['tyres'][k]*np.array([W,H])); q=np.stack([X-E[0]-SHIFT[k][0],Y-E[1]-SHIFT[k][1]],2)@np.linalg.inv(root(E)).T; well=np.clip((1.45-np.hypot(q[...,0],q[...,1]))/.05,0,1)*(1-pm)*(q[...,0]>-1.6)*(cv2.GaussianBlur(al,(0,0),2)>.02)
+    c=c*(1-well[...,None])+np.minimum(c,.045)*well[...,None]; front_=al*(1-well)
+    T=tm*(1-front_)*(np.hypot(q[...,0],q[...,1])<1.6); a_=np.maximum(al,T); c=(c*(al*(1-T))[...,None]+tyre*T[...,None])/np.maximum(al*(1-T)+T,1e-3)[...,None]; al=np.maximum(al*(1-T)+T,0)
 
 # ---- the far front wheel, in the dark below the bumper
 far=cv2.resize(view['far'],(W,H),interpolation=cv2.INTER_LINEAR); isf=cv2.erode(view['is_far'].astype(np.uint8),np.ones((3,3)))
@@ -173,9 +206,9 @@ p = places
 spot = lambda q: [round(q[0] * 1800), round(q[1] * 1119)]
 design = lambda q: np.array([VIEW[0] + q[0] * VIEW[2], VIEW[1] + q[1] * VIEW[3]])
 on = lambda e: [round(float(v), 3 if i == 4 else 1) for i, v in enumerate((e[0] * 1800 / W, e[1] * 1119 / H, e[2] * 1800 / W, e[3] * 1119 / H, e[4]))]
-rims = [on(F), on(Rr)]
-# outer faces of the tyres as they are in the photograph
-face = [np.array([design((x / W, y / H)) for x, y in t]) for t in (there([(2119.2,2455),(2537.8,2281.3),(2386.7,1942.1),(2257.3,2793.9)]), there([(3333.5,1683.5),(3500.4,1577.6),(3451.2,1360.3),(3366.8,1890.3)]))]
+rims = [on(ell(q.astype(np.float32) + d)) for q, d in zip(RIMS, np.float32(SHIFT))]
+# outer faces of the tyres
+face = [np.array([design((x + d[0] / W, y + d[1] / H)) for x, y in t]) for t, d in zip(places['tyres'], SHIFT)]
 middle, half = [(f.max(0) + f.min(0)) / 2 for f in face], [(f.max(0) - f.min(0)) / 2 for f in face]
 tread = ((-38.4, 61.4, 37, 23), (-31.4, 35.1, 25, 20))   # of the part that touches the road, from the middle of the face
 tyres = [round(float(v), 1) for f, h, t in zip(middle, half, tread) for v in (*f, *h, f[0] + t[0], f[1] + t[1], t[2], t[3])]
