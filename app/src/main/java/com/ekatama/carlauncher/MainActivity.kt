@@ -1611,7 +1611,7 @@ class MainActivity : Activity() {
 
     /** Large text of a name that would be cut off is made smaller again, but not below [size], its normal one. */
     private fun TextView.fit(size: Float, width: Float) {
-        val wide = paint.measureText(text.toString())
+        val wide = paint.measureText(text.toString()) * 1.03f   // letters do not shrink evenly
         if (wide > px(width)) setTextSize(TypedValue.COMPLEX_UNIT_PX, (textSize * px(width) / wide).coerceIn(minOf(size * vp.scale, textSize), textSize))
     }
 
