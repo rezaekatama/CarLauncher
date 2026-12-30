@@ -868,6 +868,37 @@ class LogicTest {
     }
 
     @Test
+    fun `fixed levels for music and directions`() {
+        FixedLevels().run {
+            assertEquals(null, want(false, 7))
+            // only the directions: the music gets its own volume back, once
+            voice = 14
+            assertEquals(null, want(false, 7))
+            assertEquals(14, want(true, 7))
+            assertTrue(borrowed)
+            assertEquals(14, want(true, 14))
+            assertEquals(7, want(false, 14))
+            assertEquals(null, want(false, 9))
+            // both
+            music = 10
+            assertEquals(10, want(false, 7))
+            assertEquals(14, want(true, 10))
+            assertEquals(10, want(false, 10))
+            // only the music: what happens during a voice is left alone
+            voice = null
+            assertEquals(null, want(true, 10))
+            assertEquals(10, want(false, 4))
+        }
+        // switched off in the middle of a voice
+        FixedLevels().run {
+            voice = 14
+            assertEquals(14, want(true, 7))
+            voice = null
+            assertEquals(7, want(true, 14))
+        }
+    }
+
+    @Test
     fun `a volume left low by a direction is put back`() {
         fun after(run: VoiceLevel.() -> Unit) = VoiceLevel().run {
             volume(10, 0)

@@ -86,6 +86,7 @@ class MainActivity : Activity() {
 
     private var vp = Viewport(1672, 941)
     private var built = false
+    private var textScale = 1f
     private var apps: List<AppEntry>? = null
     private var weather: Weather? = null
     private var gpsSpeed = 0f
@@ -354,11 +355,19 @@ class MainActivity : Activity() {
 
     // ---------------------------------------------------------------- home screen
 
-    private fun build(w: Int, h: Int) {
+    private fun build(w: Int, h: Int, keepSheet: Boolean = false) {
         vp = Viewport(w, h)
         built = true
+        textScale = when (prefs.getString("text", null)) {
+            "small" -> 0.88f
+            "large" -> 1.15f
+            "huge" -> 1.3f
+            else -> 1f
+        }
+        val t = textScale
+        val wider = (t - 1f).coerceAtLeast(0f) * 300f   // for the two cards with text
         ui.removeAllViews()
-        if (sheetOpen) closeSheet()
+        if (sheetOpen && !keepSheet) closeSheet()
         val top = vp.offY          // extra height compared to the concept
         val panels = ArrayList<GlassPanel>()
         // UI space starts at the screen corner, scene space at the concept's corner
@@ -378,16 +387,16 @@ class MainActivity : Activity() {
 
         // clock, date, weather
         val lift = top * 0.45f
-        clock = label(150f, light = true).apply { letterSpacing = -0.03f }
-        ui.addView(clock, box(212f, 92f + lift, 520f, 176f))
+        clock = label(150f / t * t.coerceAtMost(1.15f), light = true).apply { letterSpacing = -0.03f }
+        ui.addView(clock, box(212f, 80f + lift, 620f, 200f))
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         date = label(38f)
         weatherIcon = ImageView(this)
         weatherText = label(38f)
         row.addView(date)
-        row.addView(weatherIcon, LinearLayout.LayoutParams(px(40f), px(40f)).apply { leftMargin = px(30f); rightMargin = px(10f) })
+        row.addView(weatherIcon, LinearLayout.LayoutParams(px(40f * t), px(40f * t)).apply { leftMargin = px(30f); rightMargin = px(10f) })
         row.addView(weatherText)
-        ui.addView(row, box(226f, 262f + lift, 700f, 54f))
+        ui.addView(row, box(226f, 289f - 27f * t + lift, 700f, 54f * t))
         dateRow = row
         for (v in listOf(clock, date, weatherText)) v.shaded()
 
@@ -406,12 +415,12 @@ class MainActivity : Activity() {
         gap(signalIcon, 38f, 30f, 24f)
         gap(wifiIcon, 40f, 28f, 30f)
         bar.addView(smallClock, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = px(30f) })
-        ui.addView(bar, box(vp.dw - 34f - 760f, 20f, 760f, 56f))
+        ui.addView(bar, box(vp.dw - 34f - 760f, 48f - 28f * t, 760f, 56f * t))
 
         // now playing
         val my = top + 377f
-        val card = glass(170f, my, 510f, 243f, 40f)
-        ui.addView(tappable(View(this), card, title = null, click = ::openMusic), box(170f, my, 510f, 243f))
+        val card = glass(170f, my, 510f + wider, 243f, 40f)
+        ui.addView(tappable(View(this), card, title = null, click = ::openMusic), box(170f, my, 510f + wider, 243f))
         art = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             clipToOutline = true
@@ -424,32 +433,33 @@ class MainActivity : Activity() {
         ui.addView(source, box(300f, my + 117f, 42f, 42f))
         title = label(28f).ellipsized()
         artist = label(25f, alpha = 0.72f).ellipsized()
-        ui.addView(title, box(363f, my + 40f, 240f, 42f))
-        ui.addView(artist, box(363f, my + 84f, 240f, 40f))
+        ui.addView(title, box(363f, my + 82f - 42f * t, 240f + wider, 42f * t))
+        ui.addView(artist, box(363f, my + 84f, 240f + wider, 40f * t))
         equalizer = EqualizerView(this)
         equalizer.animated = !scene.lite
-        ui.addView(equalizer, box(619f, my + 60f, 37f, 41f))
-        ui.addView(button(R.drawable.ic_prev, R.string.prev, 20f, media::previous), box(253f, my + 148f, 90f, 90f))
+        ui.addView(equalizer, box(619f + wider, my + 60f, 37f, 41f))
+        ui.addView(button(R.drawable.ic_prev, R.string.prev, 20f, media::previous), box(253f + wider / 2, my + 148f, 90f, 90f))
         playButton = button(R.drawable.ic_play, R.string.play_pause, 20f, media::toggle)
-        ui.addView(playButton, box(395f, my + 143f, 100f, 100f))
-        ui.addView(button(R.drawable.ic_next, R.string.next, 20f, media::next), box(534f, my + 148f, 90f, 90f))
+        ui.addView(playButton, box(395f + wider / 2, my + 143f, 100f, 100f))
+        ui.addView(button(R.drawable.ic_next, R.string.next, 20f, media::next), box(534f + wider / 2, my + 148f, 90f, 90f))
 
         // next turn from CarPlay or Google Maps; takes the place of the big clock while there is a route
-        val ny = my - 20f - 210f
-        navPanel = GlassPanel(170f - vp.offX, ny - vp.offY, 510f, 210f, 40f)
+        val nh = 210f + wider * 0.35f
+        val ny = my - 20f - nh
+        navPanel = GlassPanel(170f - vp.offX, ny - vp.offY, 510f + wider, nh, 40f)
         navCard = FrameLayout(this)
         navArrow = ImageView(this).apply {
             background = tile(28f, 0xFF1E88E5.toInt())
             val p = px(20f)
             setPadding(p, p, p, p)
         }
-        navDistance = label(60f).ellipsized()
+        navDistance = label(60f / t * t.coerceAtMost(1.15f)).ellipsized()
         navRoad = label(29f).apply {
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
         }
         navEta = label(24f, alpha = 0.72f).ellipsized()
-        navCard.addView(navArrow, box(27f, 35f, 140f, 140f))
+        navCard.addView(navArrow, box(27f, nh / 2 - 70f, 140f, 140f))
         val texts = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
@@ -457,8 +467,8 @@ class MainActivity : Activity() {
             addView(navRoad, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(4f) })
             addView(navEta, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(8f) })
         }
-        navCard.addView(texts, box(193f, 0f, 300f, 210f))
-        ui.addView(tappable(navCard, navPanel, title = null, click = ::openNavigation), box(170f, ny, 510f, 210f))
+        navCard.addView(texts, box(193f, 0f, 300f + wider, nh))
+        ui.addView(tappable(navCard, navPanel, title = null, click = ::openNavigation), box(170f, ny, 510f + wider, nh))
         dateUp = ny - 66f - (262f + lift)
 
         // the pressure of a tyre, next to it for a moment after a tap on it
@@ -477,12 +487,12 @@ class MainActivity : Activity() {
             }
             val side = if (w == Wheel.REAR_LEFT) Gravity.END else Gravity.CENTER_HORIZONTAL
             val holder = FrameLayout(this).apply { addView(tag, FrameLayout.LayoutParams(-2, -2, side or Gravity.CENTER_VERTICAL)) }
-            ui.addView(holder, box(x - 200f + vp.offX, y - 50f + vp.offY, 400f, 100f))
+            ui.addView(holder, box(x - 200f + vp.offX, y - 60f + vp.offY, 400f, 120f))
             tag
         }
         tyreButtons = Wheel.entries.map { w ->
             // left, top, width, height; the front left tyre covers part of the hidden one behind it
-            val (l, t, wide, high) = when (w) {
+            val (l, up, wide, high) = when (w) {
                 Wheel.FRONT_LEFT -> listOf(1120f, 482f, 200f, 176f)
                 Wheel.FRONT_RIGHT -> listOf(766f, 405f, 200f, 200f)
                 Wheel.REAR_LEFT -> listOf(1480f, 380f, 150f, 190f)
@@ -491,7 +501,7 @@ class MainActivity : Activity() {
             View(this).apply {
                 contentDescription = getString(w.label)
                 setOnClickListener { tapTyre(w) }
-                ui.addView(this, box(l + vp.offX, t + vp.offY, wide, high))
+                ui.addView(this, box(l + vp.offX, up + vp.offY, wide, high))
             }
         }
 
@@ -554,8 +564,9 @@ class MainActivity : Activity() {
                         label(26f, alpha = if (custom == null && preset == null) 0.5f else 1f).ellipsized().apply {
                             text = name
                             gravity = Gravity.CENTER
+                            fit(26f, dockTile - 16f)
                         },
-                        LinearLayout.LayoutParams(-1, px(40f)).apply { topMargin = px(9f); leftMargin = px(8f); rightMargin = px(8f) },
+                        LinearLayout.LayoutParams(-1, px(40f * textScale)).apply { topMargin = px(9f); leftMargin = px(8f); rightMargin = px(8f) },
                     )
                 }
                 tappable(item, dockTiles[i], name, click = { openSlot(slot) }) { showApps(slot) }
@@ -838,10 +849,10 @@ class MainActivity : Activity() {
     private fun openSheet(heading: CharSequence, content: View, action: Pair<Int, () -> Unit>? = null) {
         sheetOpen = true
         sheet.removeAllViews()
-        sheet.addView(label(44f).apply { text = heading }, box(96f, 44f, 1000f, 72f))
+        sheet.addView(label(44f).apply { text = heading }, box(96f, 44f, 1000f, 76f))
         sheet.addView(button(R.drawable.ic_close, R.string.close, 26f, ::closeSheet), box(vp.dw - 156f, 32f, 96f, 96f))
         action?.let { (text, run) ->
-            sheet.addView(chip(getString(text), false) { run() }, box(vp.dw - 580f, 48f, 400f, 64f))
+            sheet.addView(chip(getString(text), false) { run() }, box(vp.dw - 180f - 400f * textScale, 80f - 32f * textScale, 400f * textScale, 64f * textScale))
         }
         sheet.addView(content, box(80f, 144f, vp.dw - 160f, vp.dh - 164f))
         sheet.animate().cancel()
@@ -901,7 +912,7 @@ class MainActivity : Activity() {
                         gravity = Gravity.CENTER_HORIZONTAL
                         setPadding(px(8f), px(20f), px(8f), px(16f))
                         addView(ImageView(context), LinearLayout.LayoutParams(px(92f), px(92f)))
-                        addView(label(24f).ellipsized().apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, px(44f)).apply { topMargin = px(8f) })
+                        addView(label(24f).ellipsized().apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, px(44f * textScale)).apply { topMargin = px(8f) })
                     }
                     (cell.getChildAt(0) as ImageView).setImageDrawable(list[i].icon)
                     (cell.getChildAt(1) as TextView).text = list[i].label
@@ -920,19 +931,34 @@ class MainActivity : Activity() {
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val refresh = { showSettings(settingsY) }
 
-        // eight do not fit next to each other
-        fun row(
-            name: Int, options: List<Triple<String, Boolean, () -> Unit>>,
-            perLine: Int = if (options.size > 7) 4 else 7, dots: List<Int>? = null,
-        ) {
-            options.chunked(perLine).forEachIndexed { i, some ->
-                val line = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-                line.addView(label(30f, alpha = 0.8f).apply { if (i == 0) setText(name) }, LinearLayout.LayoutParams(px(270f), -2))
-                some.forEachIndexed { j, (text, on, run) ->
-                    line.addView(chip(text, on, dots?.get(i * perLine + j), run), LinearLayout.LayoutParams(-2, px(66f)).apply { rightMargin = px(14f) })
+        val names = 270f * textScale.coerceAtLeast(1f)
+        val room = px(vp.dw - 160f - 16f - names)
+
+        // as many next to each other as fit
+        fun row(name: Int, options: List<Triple<String, Boolean, () -> Unit>>, perLine: Int = 9, dots: List<Int>? = null) {
+            var line: LinearLayout? = null
+            var used = 0
+            options.forEachIndexed { i, (text, on, run) ->
+                val item = chip(text, on, dots?.get(i), run)
+                item.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+                val into = line?.takeIf { it.childCount <= perLine && used + item.measuredWidth <= room } ?: LinearLayout(this).also {
+                    it.gravity = Gravity.CENTER_VERTICAL
+                    it.addView(label(30f, alpha = 0.8f).apply { if (i == 0) setText(name) }, LinearLayout.LayoutParams(px(names), -2))
+                    body.addView(it, LinearLayout.LayoutParams(-1, px((if (i == 0) 98f else 82f) * textScale)).apply { leftMargin = px(16f) })
+                    line = it
+                    used = 0
                 }
-                body.addView(line, LinearLayout.LayoutParams(-1, px(if (i == 0) 98f else 82f)).apply { leftMargin = px(16f) })
+                into.addView(item, LinearLayout.LayoutParams(-2, px(66f * textScale)).apply { rightMargin = px(14f) })
+                used += item.measuredWidth + px(14f)
             }
+        }
+
+        /** A small line below an option. */
+        fun hint(text: String = "", h: Float = 40f) = label(22f, alpha = 0.55f).also {
+            it.text = text
+            it.maxLines = 3
+            it.minHeight = px(h * textScale)
+            body.addView(it, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = px(16f + names) })
         }
 
         /** One preference, one chip per value. */
@@ -967,7 +993,7 @@ class MainActivity : Activity() {
         }
         guide?.let { g ->
             val text = if (g.found) getString(R.string.scenery_here, getString((g.scenery ?: Scenery.CITY).label)) else getString(R.string.scenery_wait)
-            body.addView(label(22f, alpha = 0.55f).apply { this.text = text }, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
+            hint(text)
         }
         val car = cars[prefs.getString("car", null)]
         choice(R.string.s_car, "car", cars.all.map { it.key.takeIf { k -> k != cars.all[0].key } to it.name }, ::applyDress)
@@ -986,7 +1012,7 @@ class MainActivity : Activity() {
         )
         choice(R.string.s_time, "part", listOf(null to getString(R.string.auto)) + DayPart.entries.map { it.name to getString(it.label) }, ::showWeather)
         choice(R.string.s_weather, "sky", listOf(null to getString(R.string.auto)) + Sky.entries.map { it.name to getString(it.label) }, ::showWeather)
-        body.addView(label(22f, alpha = 0.55f).apply { text = weatherInfo() }, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
+        hint(weatherInfo())
         choice(
             R.string.s_motion, "motion",
             listOf(null to getString(R.string.gps), "demo" to getString(R.string.demo, DEMO_KMH), "still" to getString(R.string.still)), ::applyMotion,
@@ -1017,8 +1043,7 @@ class MainActivity : Activity() {
             }
             row(R.string.s_lights_hours, listOf(at(R.string.lights_from, "lights_from", hours.from), at(R.string.lights_to, "lights_to", hours.to)))
         }
-        val lit = label(22f, alpha = 0.55f)
-        body.addView(lit, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
+        val lit = hint()
         lit.post(object : Runnable {
             override fun run() {
                 lit.text = lightsInfo()
@@ -1033,8 +1058,7 @@ class MainActivity : Activity() {
             ),
             ::applyShake,
         )
-        val felt = label(22f, alpha = 0.55f)
-        body.addView(felt, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
+        val felt = hint()
         felt.post(object : Runnable {
             override fun run() {
                 felt.text = shakeInfo()
@@ -1059,8 +1083,7 @@ class MainActivity : Activity() {
             row(R.string.s_tyres_front, listOf(side(R.string.t_left, Wheel.FRONT_LEFT), side(R.string.t_right, Wheel.FRONT_RIGHT)))
             row(R.string.s_tyres_rear, listOf(side(R.string.t_left, Wheel.REAR_LEFT), side(R.string.t_right, Wheel.REAR_RIGHT)))
         }
-        val air = label(22f, alpha = 0.55f)
-        body.addView(air, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
+        val air = hint()
         air.post(object : Runnable {
             override fun run() {
                 air.text = tyresInfo()
@@ -1094,7 +1117,11 @@ class MainActivity : Activity() {
             prefs.edit().remove("measured_slow").apply()
             applyGraphics()
         }
-        body.addView(label(22f, alpha = 0.55f).apply { text = graphicsInfo() }, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
+        hint(graphicsInfo())
+        choice(
+            R.string.s_text, "text",
+            listOf("small" to getString(R.string.text_small), null to getString(R.string.text_normal), "large" to getString(R.string.text_large), "huge" to getString(R.string.text_huge)),
+        ) { build(vp.width, vp.height, keepSheet = true) }
         val shown = prefs.getBoolean("show_speed", true)
         fun setShown(v: Boolean) {
             prefs.edit().putBoolean("show_speed", v).apply()
@@ -1110,7 +1137,7 @@ class MainActivity : Activity() {
                 refresh()
             }
             row(R.string.s_resume, listOf(Triple(getString(R.string.turned_off), !on) { set(false) }, Triple(getString(R.string.turned_on), on) { set(true) }))
-            body.addView(label(22f, alpha = 0.55f).apply { text = resumeInfo(on) }, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
+            hint(resumeInfo(on))
             val out = prefs.getString(SoundOut.HERE, null)
             fun setOut(v: String?) {
                 prefs.edit().putString(SoundOut.HERE, v).apply()
@@ -1122,18 +1149,21 @@ class MainActivity : Activity() {
                 Triple(getString(R.string.sound_here), out != null) { setOut("phone") },
                 Triple(getString(R.string.sound_bt), false) { catalog.start(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
             ))
-            val heard = label(22f, alpha = 0.55f)
-            body.addView(heard, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
+            val heard = hint()
             choice(
                 R.string.s_level, SoundOut.AFTER,
                 listOf(null to getString(R.string.sound_system), "volume" to getString(R.string.level_volume), "replay" to getString(R.string.level_replay)),
             ) { MediaAccessService.refresh(this) }
-            val restored = label(22f, alpha = 0.55f)
-            body.addView(restored, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
+            val restored = hint()
+            fun percents(first: Int) = listOf(null to getString(first)) + listOf(40, 50, 60, 70, 80, 90, 100).map { "$it" to getString(R.string.percent, it) }
+            choice(R.string.s_volume_music, SoundOut.MUSIC, percents(R.string.sound_system)) { MediaAccessService.refresh(this) }
+            choice(R.string.s_volume_voice, SoundOut.VOICE, percents(R.string.volume_as_music)) { MediaAccessService.refresh(this) }
+            val fixed = hint()
             heard.post(object : Runnable {
                 override fun run() {
                     heard.text = soundInfo()
                     restored.text = levelInfo()
+                    fixed.text = volumeInfo()
                     if (heard.isAttachedToWindow) heard.postDelayed(this, 1_000)
                 }
             })
@@ -1152,9 +1182,7 @@ class MainActivity : Activity() {
                 Triple(getString(R.string.bt_app, btApp ?: getString(R.string.bt_none)), false, ::pickBt),
             ) + if (btStart.on) listOf(Triple(getString(R.string.bt_try), false) { closeSheet(); btStart.open() }) else emptyList(),
         )
-        body.addView(label(22f, alpha = 0.55f).apply {
-            text = if (btStart.on && btStart.lastOpened != 0L) getString(R.string.bt_last, DateFormat.format("HH:mm", btStart.lastOpened)) else getString(R.string.bt_hint)
-        }, LinearLayout.LayoutParams(-2, px(40f)).apply { leftMargin = px(286f) })
+        hint(if (btStart.on && btStart.lastOpened != 0L) getString(R.string.bt_last, DateFormat.format("HH:mm", btStart.lastOpened)) else getString(R.string.bt_hint))
 
         fun access(text: Int, ok: Boolean?, run: () -> Unit) {
             val state = when (ok) {
@@ -1162,7 +1190,7 @@ class MainActivity : Activity() {
                 true -> "  ·  " + getString(R.string.on)
                 false -> "  ·  " + getString(R.string.off)
             }
-            body.addView(chip(getString(text) + state, false, run = run), LinearLayout.LayoutParams(px(620f), px(66f)).apply { leftMargin = px(286f); bottomMargin = px(14f) })
+            body.addView(chip(getString(text) + state, false, run = run), LinearLayout.LayoutParams(px(620f * textScale), px(66f * textScale)).apply { leftMargin = px(16f + names); bottomMargin = px(14f) })
         }
         body.addView(View(this), LinearLayout.LayoutParams(1, px(16f)))
         access(R.string.a_launcher, isDefaultHome()) {
@@ -1171,16 +1199,16 @@ class MainActivity : Activity() {
         access(R.string.a_back, AutoReturn.allowed(this)) {
             if (!AutoReturn.allowed(this)) askReturn() else if (AutoReturn.turnOff()) refresh() else openAccessibility()
         }
-        body.addView(label(22f, alpha = 0.55f).apply { text = returnInfo() }, LinearLayout.LayoutParams(-2, px(48f)).apply { leftMargin = px(286f) })
+        hint(returnInfo(), 48f)
         access(R.string.a_music, media.allowed, ::openMediaAccess)
         if (nav.available) access(R.string.a_nav, nav.linked) {
             if (nav.linked) nav.unlink() else linkNavigation()
             refresh()
         }
-        if (nav.available) body.addView(label(22f, alpha = 0.55f).apply { text = navInfo() }, LinearLayout.LayoutParams(-2, px(48f)).apply { leftMargin = px(286f) })
+        if (nav.available) hint(navInfo(), 48f)
         if (nav.linked) {
             choice(R.string.nav_check, NavHub.CHECK, listOf("2" to 2, null to 5, "10" to 10).map { (v, s) -> v to getString(R.string.seconds, s) }) {}
-            body.addView(label(22f, alpha = 0.55f).apply { setText(R.string.nav_check_hint) }, LinearLayout.LayoutParams(-2, px(48f)).apply { leftMargin = px(286f) })
+            hint(getString(R.string.nav_check_hint), 48f)
             access(R.string.nav_history, null, ::showNavHistory)
         }
         if (packageManager.getLaunchIntentForPackage(MapsNav.PACKAGE) != null) {
@@ -1191,7 +1219,7 @@ class MainActivity : Activity() {
                 MediaAccessService.refresh(this)
                 refresh()
             }
-            body.addView(label(22f, alpha = 0.55f).apply { text = mapsInfo(on) }, LinearLayout.LayoutParams(-2, px(48f)).apply { leftMargin = px(286f) })
+            hint(mapsInfo(on), 48f)
             if (on && media.allowed) access(R.string.maps_history, null, ::showMapsHistory)
         }
         access(R.string.a_location, tracker.allowed) {
@@ -1203,7 +1231,7 @@ class MainActivity : Activity() {
             }
         }
         access(R.string.a_system, null) { catalog.start(Intent(Settings.ACTION_SETTINGS)) }
-        body.addView(label(22f, alpha = 0.55f).apply { setText(R.string.credit) }, LinearLayout.LayoutParams(-2, px(50f)).apply { leftMargin = px(286f) })
+        hint(getString(R.string.credit), 50f)
 
         val scroll = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
@@ -1333,7 +1361,16 @@ class MainActivity : Activity() {
         return getString(R.string.level_voice, DateFormat.format("HH:mm", sound.lastVoice)) + volume + replay
     }
 
-    /** What the automatic weather goes by, whatever is chosen. */
+    @TargetApi(26)
+    private fun volumeInfo(): String {
+        if (prefs.getString(SoundOut.MUSIC, null) == null && prefs.getString(SoundOut.VOICE, null) == null) return getString(R.string.volume_hint)
+        if (!media.allowed) return getString(R.string.resume_access)
+        val sound = MediaAccessService.soundOut ?: return getString(R.string.resume_waiting)
+        if (sound.unchangeable) return getString(R.string.volume_unchangeable)
+        val now = getString(R.string.volume_now, sound.volume, sound.loudest)
+        return if (sound.lastVoice == 0L) now else now + getString(R.string.volume_voice, DateFormat.format("HH:mm", sound.lastVoice), sound.voiceVolume)
+    }
+
     private fun navText(s: NavState) = getString(when (s) {
         NavState.SILENT -> R.string.nav_silent
         NavState.NEVER_DRAWN -> R.string.nav_never
@@ -1548,13 +1585,19 @@ class MainActivity : Activity() {
     private fun TextView.shaded() = setShadowLayer(px(12f).toFloat(), 0f, px(1f).toFloat(), 0xE6000000.toInt())
 
     private fun label(size: Float, light: Boolean = false, alpha: Float = 1f) = TextView(this).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, size * vp.scale)
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, size * textScale * vp.scale)
         setTextColor(Color.WHITE)
         typeface = Typeface.create(if (light) "sans-serif-light" else "sans-serif", Typeface.NORMAL)
         includeFontPadding = false
         gravity = Gravity.CENTER_VERTICAL
         maxLines = 1
         this.alpha = alpha
+    }
+
+    /** Large text of a name that would be cut off is made smaller again, but not below [size], its normal one. */
+    private fun TextView.fit(size: Float, width: Float) {
+        val wide = paint.measureText(text.toString())
+        if (wide > px(width)) setTextSize(TypedValue.COMPLEX_UNIT_PX, (textSize * px(width) / wide).coerceIn(minOf(size * vp.scale, textSize), textSize))
     }
 
     private fun TextView.ellipsized() = apply {
@@ -1590,8 +1633,8 @@ class MainActivity : Activity() {
         setPadding(px(30f), 0, px(30f), 0)
         setTextColor(if (on) 0xFF10141E.toInt() else Color.WHITE)
         background = StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_pressed), tile(33f, if (on) 0xCCFFFFFF.toInt() else 0x44FFFFFF))
-            addState(intArrayOf(), tile(33f, if (on) 0xF2FFFFFF.toInt() else 0x1FFFFFFF))
+            addState(intArrayOf(android.R.attr.state_pressed), tile(33f * textScale, if (on) 0xCCFFFFFF.toInt() else 0x44FFFFFF))
+            addState(intArrayOf(), tile(33f * textScale, if (on) 0xF2FFFFFF.toInt() else 0x1FFFFFFF))
         }
         isSelected = on
         setOnClickListener { run() }

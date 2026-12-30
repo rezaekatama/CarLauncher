@@ -25,6 +25,8 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 - **Lanjut otomatis**: musik yang berhenti karena suara arahan navigasi diputar lagi setelah suaranya selesai.
 - **Suara keluar**: suara tetap lewat perangkat ini ("This phone") walaupun Bluetooth tersambung, untuk AI box yang suaranya ke mobil lewat USB.
 - **Setelah arahan**: musik yang tetap kecil setelah suara navigasi selesai dikembalikan ke kerasnya semula.
+- **Volume musik** dan **Volume arahan**: volume dikunci di angka pilihan, masing-masing untuk musik dan suara navigasi.
+- **Ukuran tulisan**: kecil, normal, besar, atau sangat besar.
 - **Musik Bluetooth**: membuka aplikasi musik Bluetooth sebentar setiap head unit menyala, supaya suaranya keluar.
 - **Kembali otomatis**: launcher ini tampil lagi kalau launcher bawaan head unit muncul sendiri.
 - **18 pintasan** di 3 halaman, daftar aplikasi, status sinyal, Wi-Fi, Bluetooth, dan km/jam.
@@ -163,6 +165,18 @@ ketika aplikasi navigasi melepas fokus audionya. Kalau itu tidak terjadi, musikn
   lagi dan kembali ke kerasnya semula. Musik terputus sebentar setiap selesai arahan.
 
 Perlu Android 8 ke atas dan izin kontrol musik. Baris kecil di bawahnya menampilkan arahan terakhir dan apa yang dilakukan.
+
+### Volume musik dan volume arahan
+
+**Pengaturan › Volume musik** dan **Volume arahan** (40–100%) mengunci volume media perangkat ini:
+
+- **Volume musik** berlaku selama tidak ada suara arahan. Kalau diubah oleh aplikasi lain, sistem, atau tombol volume perangkat
+  ini, volumenya kembali ke pilihanmu. Volume mobilnya sendiri tidak tersentuh.
+- **Volume arahan** berlaku selama suara arahan berbunyi, lalu volumenya kembali ke volume musik.
+
+Android hanya punya satu volume untuk musik dan arahan. Jadi selama arahan berbunyi, musiknya ikut memakai volume arahan, dikurangi
+pengecilan dari Android. Perlu Android 8 ke atas dan izin kontrol musik. Baris kecil di bawahnya menampilkan volume sekarang dan
+volume saat arahan terakhir. Volume yang terus-menerus diubah sistem (lebih dari 8 kali dalam 10 detik) dibiarkan sebentar.
 
 ### Musik Bluetooth
 

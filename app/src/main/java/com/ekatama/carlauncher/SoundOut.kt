@@ -21,6 +21,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import kotlin.math.roundToInt
 
 /** The silence of [SoundOut] is playing too, but nobody should take it for music. */
 @TargetApi(26)
@@ -32,7 +33,8 @@ internal fun List<AudioPlaybackConfiguration>.others() = map { it.audioAttribute
  * voice was heard or just before or after. All times are in milliseconds on one clock.
  */
 internal class VoiceLevel {
-    private var own = -1
+    var own = -1
+        private set
     private var now = -1
     private var changed = NEVER
     private var began = NEVER
@@ -84,7 +86,32 @@ internal class VoiceLevel {
 }
 
 /**
- * Two things about the sound of the other apps, both off until the driver wants them:
+ * The levels the driver has fixed, null for one that is left alone. Android has a single volume for music and spoken directions, so
+ * the one for directions holds only while there is one.
+ */
+internal class FixedLevels {
+    var music: Int? = null
+    var voice: Int? = null
+    private var before = -1
+
+    /** The volume is the one for a voice now, which says nothing about what the driver wants for the music. */
+    val borrowed get() = before >= 0
+
+    /** The volume to have now, or null for whatever it is. [own] is what the driver had chosen before the voice. */
+    fun want(speaking: Boolean, own: Int): Int? {
+        val v = voice
+        if (speaking && v != null) {
+            if (!borrowed) before = own
+            return v
+        }
+        val back = before.takeIf { borrowed }
+        before = -1
+        return music.takeUnless { speaking } ?: back
+    }
+}
+
+/**
+ * Three things about the sound of the other apps, all off until the driver wants them:
  *
  * It stays on the device itself ("This phone") although Bluetooth is connected. Android lets an app choose that for everybody,
  * but only while it plays something, and it goes back to Bluetooth as soon as another app starts to play. So there is
@@ -93,6 +120,8 @@ internal class VoiceLevel {
  * Music comes up again after a spoken direction. Android turns it down for the voice, and up again when the navigation app gives
  * the audio focus back; if it does not, the music stays quiet. No app can lift that for another one, but the music app does by
  * asking for the focus anew, which most do when they are paused and played again. The volume itself is put back as well.
+ *
+ * The volume can be fixed, one level for music and one for spoken directions. Whatever else changes it is undone.
  *
  * Lives in [MediaAccessService], so it also works behind other apps.
  */
@@ -115,6 +144,11 @@ class SoundOut(private val context: Context) {
     private var voiceSince = 0L
     private var musicBefore = false
 
+    private val levels = FixedLevels()
+    private var speaking = false
+    private var undone = 0
+    private var undoneSince = 0L
+
     /** Wall-clock times for the settings screen; 0 is never. */
     var lastVoice = 0L
         private set
@@ -122,6 +156,13 @@ class SoundOut(private val context: Context) {
         private set
     /** The volume that was found after a voice, and the one it was put back to. */
     var putBack: Pair<Int, Int>? = null
+        private set
+
+    val volume get() = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+    val loudest = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+    val unchangeable get() = audio.isVolumeFixed
+    /** The volume the last voice had. */
+    var voiceVolume = 0
         private set
 
     private val onAudio = object : AudioManager.AudioPlaybackCallback() {
@@ -136,7 +177,11 @@ class SoundOut(private val context: Context) {
 
     /** Not in the documentation, but sent by every version; without it the volume is only looked at when a player changes. */
     private val onVolume = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = lookAtVolume()
+        override fun onReceive(context: Context, intent: Intent) {
+            lookAtVolume()
+            handler.removeCallbacks(undo)
+            handler.postDelayed(undo, 400)
+        }
     }
 
     fun start() {
@@ -152,17 +197,24 @@ class SoundOut(private val context: Context) {
         audio.unregisterAudioDeviceCallback(onDevices)
         context.unregisterReceiver(onVolume)
         handler.removeCallbacksAndMessages(null)
+        speaking = false
+        hold()
         // not in the middle of the short pause
         playAgain()
         quiet()
     }
 
-    fun set(here: Boolean, after: After) {
+    /** [music] and [voice] in percent, or null to leave the volume alone. */
+    fun set(here: Boolean, after: After, music: Int?, voice: Int?) {
         this.after = after
+        levels.music = music?.let(::step)
+        levels.voice = voice?.let(::step)
         if (here == this.here) return look()
         this.here = here
         again()
     }
+
+    private fun step(percent: Int) = (loudest * percent / 100f).roundToInt().coerceAtLeast(1)
 
     private fun again() {
         playing = emptyMap()
@@ -248,7 +300,28 @@ class SoundOut(private val context: Context) {
     private val restore = Runnable { restoreNow() }
     private val playSoon = Runnable { playAgain() }
 
-    private fun lookAtVolume() = level.volume(audio.getStreamVolume(AudioManager.STREAM_MUSIC), SystemClock.elapsedRealtime())
+    private fun lookAtVolume() {
+        if (!levels.borrowed) level.volume(volume, SystemClock.elapsedRealtime())
+    }
+
+    /** True when the volume had to be changed. */
+    private fun hold(): Boolean {
+        val want = levels.want(speaking, level.own) ?: return false
+        if (want == volume || audio.isVolumeFixed) return false
+        runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, want, 0) }
+        lookAtVolume()
+        return true
+    }
+
+    /** Something else has changed the volume. If it insists, it wins for a while, or the music would go up and down all the time. */
+    private val undo = Runnable {
+        val time = SystemClock.elapsedRealtime()
+        if (time - undoneSince > 10_000) {
+            undoneSince = time
+            undone = 0
+        }
+        if (undone < 8 && hold()) undone++
+    }
 
     private fun voice(now: List<AudioAttributes>) {
         val time = SystemClock.elapsedRealtime()
@@ -263,6 +336,9 @@ class SoundOut(private val context: Context) {
         }
         // time for Android to do it by itself, and for the next sentence
         if (level.voice(on, time)) handler.postDelayed(restore, SETTLE)
+        speaking = on
+        hold()
+        if (on) voiceVolume = volume
     }
 
     private fun restoreNow() {
@@ -271,8 +347,8 @@ class SoundOut(private val context: Context) {
         val music = musicBefore
         musicBefore = false
         if (after == After.NOTHING) return
-        if (back != null && !audio.isVolumeFixed) {
-            putBack = audio.getStreamVolume(AudioManager.STREAM_MUSIC) to back
+        if (back != null && levels.music == null && !audio.isVolumeFixed) {
+            putBack = volume to back
             runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, back, 0) }
         }
         if (after != After.REPLAY || !music || audio.mode != AudioManager.MODE_NORMAL) return
@@ -295,6 +371,9 @@ class SoundOut(private val context: Context) {
         /** Settings: "phone" to stay off Bluetooth, and what to do after a voice: "volume" or "replay". */
         const val HERE = "sound_out"
         const val AFTER = "after_voice"
+        /** Settings: the fixed levels, in percent. */
+        const val MUSIC = "volume_music"
+        const val VOICE = "volume_voice"
         private const val RATE = 48_000
         private const val LONGEST = 20_000L
         private const val SETTLE = 1_500L

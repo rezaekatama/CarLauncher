@@ -152,6 +152,11 @@
     <string name="resume_waiting">Siap. Belum ada suara arahan yang terdengar</string>
     <string name="resume_voice">Suara arahan terakhir %1$s, musik belum perlu dilanjutkan</string>
     <string name="resume_done">Suara arahan terakhir %1$s, musik terakhir dilanjutkan %2$s</string>
+    <string name="s_text">Ukuran tulisan</string>
+    <string name="text_small">Kecil</string>
+    <string name="text_normal">Normal</string>
+    <string name="text_large">Besar</string>
+    <string name="text_huge">Sangat besar</string>
     <string name="s_sound">Suara keluar</string>
     <string name="sound_system">Ikut sistem</string>
     <string name="sound_here">Selalu This phone</string>
@@ -169,6 +174,14 @@
     <string name="level_same">, angka volume tidak berubah</string>
     <string name="level_put_back">, volume %1$d dikembalikan ke %2$d</string>
     <string name="level_replayed">, jeda-putar %1$s</string>
+    <string name="s_volume_music">Volume musik</string>
+    <string name="s_volume_voice">Volume arahan</string>
+    <string name="volume_as_music">Ikut musik</string>
+    <string name="percent">%1$d%%</string>
+    <string name="volume_hint">Mengunci volume perangkat ini, terpisah untuk musik dan suara arahan</string>
+    <string name="volume_unchangeable">Volume perangkat ini dikunci dari sistemnya, tidak bisa diatur aplikasi</string>
+    <string name="volume_now">Volume sekarang %1$d dari %2$d</string>
+    <string name="volume_voice">, saat arahan %1$s: %2$d</string>
     <string name="show">Tampil</string>
     <string name="hide">Sembunyi</string>
     <string name="a_launcher">Jadikan launcher utama</string>
