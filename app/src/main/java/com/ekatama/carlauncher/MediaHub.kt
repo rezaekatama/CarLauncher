@@ -32,6 +32,7 @@ class MediaAccessService : NotificationListenerService() {
     private var connected = false
     private var resume: AutoResume? = null
     private var sound: SoundOut? = null
+    private var log: SoundLog? = null
     private var mapsOn = false
 
     override fun onListenerConnected() {
@@ -79,6 +80,10 @@ class MediaAccessService : NotificationListenerService() {
             resume?.stop()
             resume = if (on) AutoResume(this).also { it.start() } else null
         }
+        if (connected != (log != null)) {
+            log?.stop()
+            log = if (connected) SoundLog(this).also { it.start() } else null
+        }
         val here = prefs.getString(SoundOut.HERE, null) != null
         val after = when (prefs.getString(SoundOut.AFTER, null)) {
             "volume" -> SoundOut.After.VOLUME
@@ -101,6 +106,7 @@ class MediaAccessService : NotificationListenerService() {
         private var waiting = false
         val autoResume get() = running?.resume
         val soundOut get() = running?.sound
+        val soundLog get() = running?.log
 
         /** The setting has changed, or the launcher has just started. */
         fun refresh(context: Context) {

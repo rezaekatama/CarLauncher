@@ -868,6 +868,22 @@ class LogicTest {
     }
 
     @Test
+    fun `the sound log tells what changed`() {
+        val quiet = SoundState(10)
+        val music = quiet.copy(players = mapOf(Heard.MUSIC to 1))
+        assertEquals(emptyList<SoundState.Change>(), quiet.since(quiet))
+        assertEquals(listOf(SoundState.Change.Players(Heard.MUSIC, 1)), music.since(quiet))
+        val both = music.copy(volume = 4, players = mapOf(Heard.MUSIC to 1, Heard.VOICE to 1))
+        assertEquals(listOf(SoundState.Change.Players(Heard.VOICE, 1), SoundState.Change.Volume(10, 4)), both.since(music))
+        assertEquals(listOf(SoundState.Change.Players(Heard.VOICE, 0), SoundState.Change.Volume(4, 10)), music.since(both))
+        val call = music.copy(mode = 3, mic = listOf(7), bluetooth = true)
+        assertEquals(listOf(SoundState.Change.Mode(3), SoundState.Change.Mic(listOf(7)), SoundState.Change.Way(true)), call.since(music))
+        assertEquals(null, Heard.of(13))   // a click
+        assertEquals(Heard.VOICE, Heard.of(12))
+        assertEquals(Heard.PHONE, Heard.of(2))
+    }
+
+    @Test
     fun `fixed levels for music and directions`() {
         FixedLevels().run {
             assertEquals(null, want(false, 7))

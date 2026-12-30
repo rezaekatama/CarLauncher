@@ -308,6 +308,7 @@ class SoundOut(private val context: Context) {
     private fun hold(): Boolean {
         val want = levels.want(speaking, level.own) ?: return false
         if (want == volume || audio.isVolumeFixed) return false
+        SoundLog.note(context.getString(R.string.log_we_volume, want))
         runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, want, 0) }
         lookAtVolume()
         return true
@@ -349,6 +350,7 @@ class SoundOut(private val context: Context) {
         if (after == After.NOTHING) return
         if (back != null && levels.music == null && !audio.isVolumeFixed) {
             putBack = volume to back
+            SoundLog.note(context.getString(R.string.log_we_volume, back))
             runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, back, 0) }
         }
         if (after != After.REPLAY || !music || audio.mode != AudioManager.MODE_NORMAL) return
@@ -356,6 +358,7 @@ class SoundOut(private val context: Context) {
         paused = runCatching { sessions.getActiveSessions(ComponentName(context, MediaAccessService::class.java)) }.getOrDefault(emptyList())
             .filter { it.isPlaying && !isBluetooth(it.packageName) && (it.playbackState?.actions ?: 0) and CAN_PAUSE != 0L }.take(1)
         if (paused.isEmpty()) return
+        SoundLog.note(context.getString(R.string.log_we_replay))
         paused.forEach { it.transportControls.pause() }
         lastReplay = System.currentTimeMillis()
         handler.postDelayed(playSoon, PAUSE)

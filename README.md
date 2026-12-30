@@ -26,6 +26,7 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 - **Suara keluar**: suara tetap lewat perangkat ini ("This phone") walaupun Bluetooth tersambung, untuk AI box yang suaranya ke mobil lewat USB.
 - **Setelah arahan**: musik yang tetap kecil setelah suara navigasi selesai dikembalikan ke kerasnya semula.
 - **Volume musik** dan **Volume arahan**: volume dikunci di angka pilihan, masing-masing untuk musik dan suara navigasi.
+- **Catatan suara**: jam dan kejadian pada suara perangkat ini, untuk mencari kenapa musik mengecil atau bass hilang.
 - **Ukuran tulisan**: kecil, normal, besar, atau sangat besar.
 - **Musik Bluetooth**: membuka aplikasi musik Bluetooth sebentar setiap head unit menyala, supaya suaranya keluar.
 - **Kembali otomatis**: launcher ini tampil lagi kalau launcher bawaan head unit muncul sendiri.
@@ -149,8 +150,8 @@ This phone** (bawaan: Ikut sistem) mengembalikannya untuk semua aplikasi.
 - Perlu Android 8 ke atas dan izin kontrol musik.
 - Android hanya mengizinkan ini selama launcher sendiri memutar sesuatu, jadi ia memutar audio kosong di samping musiknya. Setiap
   aplikasi lain mulai bersuara, Android sempat kembali ke Bluetooth, sehingga suara bisa hilang sekejap.
-- Cara yang lebih rapi, kalau tersedia: **Buka pengaturan Bluetooth**, pilih mobilnya, lalu matikan **Audio media**. Telepon
-  tetap lewat Bluetooth, dan pilihan ini tidak diperlukan lagi.
+- Bluetooth-nya tetap tersambung, jadi tombol lagu di setir tetap jalan. Biarkan **Audio media** di pengaturan Bluetooth
+  tercentang: tanpa itu, tombol next dan previous dari setir tidak sampai ke perangkat ini.
 - Baris kecil di bawahnya menampilkan jalur suara yang sebenarnya.
 
 ### Setelah arahan
@@ -177,6 +178,14 @@ Perlu Android 8 ke atas dan izin kontrol musik. Baris kecil di bawahnya menampil
 Android hanya punya satu volume untuk musik dan arahan. Jadi selama arahan berbunyi, musiknya ikut memakai volume arahan, dikurangi
 pengecilan dari Android. Perlu Android 8 ke atas dan izin kontrol musik. Baris kecil di bawahnya menampilkan volume sekarang dan
 volume saat arahan terakhir. Volume yang terus-menerus diubah sistem (lebih dari 8 kali dalam 10 detik) dibiarkan sebentar.
+
+### Catatan suara
+
+**Pengaturan › Catatan suara**, untuk mencari kenapa musik tiba-tiba mengecil atau bass hilang. Isinya jam dan kejadian, yang terbaru
+di atas: musik, arahan, asisten, telepon, dan notifikasi yang mulai atau berhenti; volume berubah; mode telepon; mikrofon dipakai;
+perangkat suara tersambung atau terputus; dan yang diatur launcher sendiri. Tidak ada suara yang direkam, dan catatannya hanya di
+memori sampai launcher mati. Kalau catatannya bersih saat musiknya berubah, penyebabnya di luar perangkat ini.
+Perlu Android 8 ke atas dan izin kontrol musik.
 
 ### Musik Bluetooth
 
