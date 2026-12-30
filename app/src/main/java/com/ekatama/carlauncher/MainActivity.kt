@@ -1159,21 +1159,9 @@ class MainActivity : Activity() {
                 Triple(getString(R.string.sound_bt), false) { catalog.start(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
             ))
             val heard = hint()
-            choice(
-                R.string.s_level, SoundOut.AFTER,
-                listOf(null to getString(R.string.sound_system), "volume" to getString(R.string.level_volume), "replay" to getString(R.string.level_replay)),
-            ) { MediaAccessService.refresh(this) }
-            val restored = hint()
-            fun percents(first: Int) = listOf(null to getString(first)) + listOf(40, 50, 60, 70, 80, 90, 100).map { "$it" to getString(R.string.percent, it) }
-            choice(R.string.s_volume_music, SoundOut.MUSIC, percents(R.string.sound_system)) { MediaAccessService.refresh(this) }
-            choice(R.string.s_volume_voice, SoundOut.VOICE, percents(R.string.volume_as_music)) { MediaAccessService.refresh(this) }
-            val fixed = hint()
-            access(R.string.sound_history, null, ::showSoundHistory)
             heard.post(object : Runnable {
                 override fun run() {
                     heard.text = soundInfo()
-                    restored.text = levelInfo()
-                    fixed.text = volumeInfo()
                     if (heard.isAttachedToWindow) heard.postDelayed(this, 1_000)
                 }
             })
@@ -1351,40 +1339,6 @@ class MainActivity : Activity() {
             SoundOut.Way.NOTHING_PLAYS, null -> R.string.sound_waiting
         }
     })
-
-    @TargetApi(26)
-    private fun levelInfo(): String {
-        if (prefs.getString(SoundOut.AFTER, null) == null) return getString(R.string.level_hint)
-        if (!media.allowed) return getString(R.string.resume_access)
-        val sound = MediaAccessService.soundOut
-        if (sound == null || sound.lastVoice == 0L) return getString(R.string.resume_waiting)
-        val volume = sound.putBack?.let { (from, to) -> getString(R.string.level_put_back, from, to) } ?: getString(R.string.level_same)
-        val replay = if (sound.lastReplay == 0L) "" else getString(R.string.level_replayed, DateFormat.format("HH:mm", sound.lastReplay))
-        return getString(R.string.level_voice, DateFormat.format("HH:mm", sound.lastVoice)) + volume + replay
-    }
-
-    @TargetApi(26)
-    private fun volumeInfo(): String {
-        if (prefs.getString(SoundOut.MUSIC, null) == null && prefs.getString(SoundOut.VOICE, null) == null) return getString(R.string.volume_hint)
-        if (!media.allowed) return getString(R.string.resume_access)
-        val sound = MediaAccessService.soundOut ?: return getString(R.string.resume_waiting)
-        if (sound.unchangeable) return getString(R.string.volume_unchangeable)
-        val now = getString(R.string.volume_now, sound.volume, sound.loudest)
-        return if (sound.lastVoice == 0L) now else now + getString(R.string.volume_voice, DateFormat.format("HH:mm", sound.lastVoice), sound.voiceVolume)
-    }
-
-    /** The latest first, so a photo of the top is enough. */
-    @TargetApi(26)
-    private fun showSoundHistory() {
-        val lines = SoundLog.history.asReversed().take(60).joinToString("\n") { (t, s) -> "${DateFormat.format("HH:mm:ss", t)}  $s" }
-        val now = MediaAccessService.soundLog?.now() ?: getString(R.string.resume_access)
-        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle(getString(R.string.sound_history_title, DateFormat.format("HH:mm:ss", System.currentTimeMillis())))
-            .setMessage(now + "\n\n" + lines.ifEmpty { getString(R.string.sound_history_none) })
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
-        SoundLog.note(getString(R.string.log_opened))
-    }
 
     private fun navText(s: NavState) = getString(when (s) {
         NavState.SILENT -> R.string.nav_silent
