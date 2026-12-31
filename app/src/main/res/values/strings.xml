@@ -183,6 +183,7 @@
     <string name="a_music">Izin kontrol musik</string>
     <string name="a_nav">Kartu navigasi CarPlay</string>
     <string name="nav_off">Belum tersambung ke CarLink. Ketuk untuk menyambungkan</string>
+    <string name="nav_share_denied">Izin ditolak. Aktifkan di Pengaturan Android › Aplikasi › AirCarLauncher › Izin</string>
     <string name="nav_no_carlink">CarLink belum terpasang di perangkat ini</string>
     <string name="nav_no_widgets">Perangkat ini tidak mendukung widget, jadi arah belok dari CarLink tidak bisa dibaca</string>
     <string name="nav_not_offered">Android tidak mendaftarkan widget CarLink. Mulai ulang perangkat ini, lalu ketuk untuk mencoba menyambung langsung</string>

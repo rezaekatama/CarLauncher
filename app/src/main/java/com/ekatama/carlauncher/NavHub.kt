@@ -1,19 +1,24 @@
 package com.ekatama.carlauncher
 
 import android.app.Activity
+import android.app.ActivityOptions
+import android.app.PendingIntent
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -223,7 +228,7 @@ class NavHub(
 
     /** Why the widget cannot be used, or null when it can. */
     internal fun missing(): NavMissing? {
-        if (available || linked) return null
+        if (canLink || linked) return null
         val supported = activity.packageManager.hasSystemFeature(PackageManager.FEATURE_APP_WIDGETS) || widgets() > 0
         val app = carLink()
         return navMissing(app != null, supported, app.onSdCard)
@@ -255,7 +260,67 @@ class NavHub(
         runCatching { @Suppress("DEPRECATION") activity.packageManager.getPackageInfo(it, PackageManager.GET_RECEIVERS) }.getOrNull()
     }
 
-    val linked get() = widget != null
+    val linked get() = widget != null || shared
+
+    // ---------------------------------------------------------------- without the widget
+
+    /**
+     * Newer versions of CarLink also tell the directions to a launcher that the driver allows it, for devices whose Android
+     * does not register the widget. Used only where there is no widget.
+     */
+    private val shareable get() = runCatching { activity.packageManager.getPermissionInfo(SHARE_PERMISSION, 0) }.isSuccess
+    val canLink get() = available || shareable
+    private var shared = false
+    private var hearing = false
+    private var opener: PendingIntent? = null
+
+    private val shareReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = heard(intent)
+    }
+
+    private fun share(on: Boolean) {
+        shared = on
+        if (on == hearing) return
+        hearing = on
+        if (on) {
+            val filter = IntentFilter(SHARE_ACTION)
+            if (Build.VERSION.SDK_INT >= 33) activity.registerReceiver(shareReceiver, filter, Context.RECEIVER_EXPORTED) else activity.registerReceiver(shareReceiver, filter)
+            ask()
+        } else {
+            runCatching { activity.unregisterReceiver(shareReceiver) }
+            opener = null
+        }
+    }
+
+    private fun ask() = APPS.forEach { activity.sendBroadcast(Intent(SHARE_ASK).setPackage(it)) }
+
+    private fun heard(intent: Intent) {
+        @Suppress("DEPRECATION")
+        val open = intent.getParcelableExtra<PendingIntent>("open")
+        // any app could send this, but not with a way into CarLink
+        val pkg = open?.creatorPackage?.takeIf { it in APPS } ?: return
+        if (!shared) return
+        opener = open
+        updatedAt = System.currentTimeMillis()
+        connected = intent.getBooleanExtra("connected", false)
+        val route = connected && intent.getBooleanExtra("route", false)
+        note(if (route) NavState.ROUTE else if (connected) NavState.NO_TURNS else NavState.NO_CARPLAY)
+        onSong(carPlaySong(intent.getStringExtra("song")?.let { (if (intent.getBooleanExtra("playing", false)) "♪ " else "❚❚ ") + it }, pkg))
+        fun text(name: String) = intent.getStringExtra(name).orEmpty().trim()
+        @Suppress("DEPRECATION")
+        val arrow = runCatching { intent.getParcelableExtra<Icon>("arrow")?.loadDrawable(activity)?.constantState }.getOrNull()
+        show(if (route) NavInfo(arrow, text("distance"), text("road"), text("eta")) else null, true)
+    }
+
+    private fun send(open: PendingIntent) = runCatching {
+        // from Android 14 on, an app has to say that the screen may come up on its account
+        val options = if (Build.VERSION.SDK_INT >= 34) {
+            ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()
+        } else null
+        open.send(activity, 0, null, null, null, null, options)
+    }.isSuccess
+
+    // ---------------------------------------------------------------- the widget
 
     /** For the settings: why there is a card or not, and when the last turn came in (ms, 0 = none since the start). */
     var state = NavState.SILENT
@@ -290,7 +355,12 @@ class NavHub(
         override fun run() {
             if (!started) return
             val now = System.currentTimeMillis()
-            if (linked && now - updatedAt >= checkMs) {
+            if (shared && now - updatedAt >= checkMs) {
+                // no answer at all: CarLink is not running
+                if (state == NavState.SILENT && now - startedAt >= checkMs) note(NavState.NO_CARPLAY)
+                ask()
+            }
+            if (widget != null && now - updatedAt >= checkMs) {
                 listen()
                 pull()
                 // not at once: CarLink may only be slow
@@ -313,6 +383,7 @@ class NavHub(
     fun close() {
         stop()
         handler.removeCallbacks(expire)
+        share(false)
         runCatching { host.stopListening() }
     }
 
@@ -331,6 +402,10 @@ class NavHub(
     /** Matches [widget] to what is really bound: consent may just have been given, or CarLink removed. */
     fun refresh() {
         val id = prefs.getInt(KEY, 0)
+        if (id == 0) {
+            share(!available && shareable && !prefs.getBoolean(SHARE_OFF, false) &&
+                activity.checkSelfPermission(SHARE_PERMISSION) == PackageManager.PERMISSION_GRANTED)
+        } else share(false)
         val info = info(id)
         if (info == null) {
             // an id that is waiting for consent looks just like one whose app is gone
@@ -376,6 +451,13 @@ class NavHub(
 
     /** Android asks the driver once; [answered] picks up the answer. */
     fun link(): Link? {
+        if (!available && shareable) {
+            prefs.edit().remove(SHARE_OFF).apply()
+            refresh()
+            if (shared) return Link.LINKED
+            activity.requestPermissions(arrayOf(SHARE_PERMISSION), SHARE_REQUEST)
+            return Link.ASKING
+        }
         val m = manager ?: return null
         // some devices list only a few widgets, but may still connect to one that is called by its name
         val provider = provider()?.provider ?: carLink()?.takeIf { it.offersWidget }?.let { ComponentName(it.packageName, PROVIDER) } ?: return null
@@ -401,6 +483,8 @@ class NavHub(
     }
 
     fun unlink() {
+        if (shared) prefs.edit().putBoolean(SHARE_OFF, true).apply()
+        share(false)
         val id = prefs.getInt(KEY, 0)
         if (id != 0) runCatching { host.deleteAppWidgetId(id) }
         prefs.edit().remove(KEY).apply()
@@ -413,13 +497,14 @@ class NavHub(
     }
 
     /** Opens CarPlay, exactly as a tap on the widget would. */
-    fun open(): Boolean = widget?.clickTarget()?.performClick() == true
+    fun open(): Boolean = opener?.let(::send) ?: (widget?.clickTarget()?.performClick() == true)
 
     /**
      * Goes back to a running CarPlay instead of to the start page of its app [pkg]: CarLink up to 1.0.18 stops there.
      * False if [pkg] is another app or CarPlay is not connected.
      */
-    fun openCarPlay(pkg: String?): Boolean = connected && pkg != null && pkg == widget?.appWidgetInfo?.provider?.packageName && open()
+    fun openCarPlay(pkg: String?): Boolean = 
+        connected && pkg != null && pkg == (opener?.creatorPackage ?: widget?.appWidgetInfo?.provider?.packageName) && open()
 
     /** The system first repeats the last picture it kept, which may be from a session that has ended. */
     private inline fun catchUp(block: () -> Unit) {
@@ -504,6 +589,11 @@ class NavHub(
         private const val TAG = "Nav"
         /** Seconds between looks at a silent widget, as chosen in the settings. */
         const val CHECK = "nav_check"
+        const val SHARE_REQUEST = 3
+        private const val SHARE_PERMISSION = "com.carlink.app.permission.READ_NAVIGATION"
+        private const val SHARE_ACTION = "com.carlink.app.action.NAVIGATION"
+        private const val SHARE_ASK = "com.carlink.app.action.ASK_NAVIGATION"
+        private const val SHARE_OFF = "nav_share_off"
         private val APPS = listOf("com.carlink.app", "com.shihab.diplay")
         private const val PROVIDER = "com.shilapi.xcertplay.NavigationWidget"
         private const val HOST_ID = 2708

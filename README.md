@@ -209,7 +209,8 @@ bisa kalau izinnya diberikan dengan centang "selalu izinkan".
 
 Baris kecil di bawah **Pengaturan › Kartu navigasi CarPlay** menjelaskan kenapa kartunya tidak tampil, termasuk kalau CarLink
 belum terpasang atau perangkatnya tidak mendukung widget (sebagian AI box); ketuk untuk rinciannya. Kalau Android tidak
-mendaftarkan widgetnya, launcher mencoba menyambung langsung dengan namanya. **Catatan navigasi**
+mendaftarkan widgetnya, launcher mencoba menyambung langsung dengan namanya, atau
+meminta arahnya langsung ke CarLink (perlu versi CarLink yang punya izin `READ_NAVIGATION`). **Catatan navigasi**
 memuat 12 perubahan terakhir beserta jamnya.
 
 ### Google Maps di head unit

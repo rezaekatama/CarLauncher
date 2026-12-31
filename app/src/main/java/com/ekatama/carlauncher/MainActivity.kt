@@ -306,6 +306,11 @@ class MainActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(code: Int, names: Array<out String>, results: IntArray) {
+        if (code == NavHub.SHARE_REQUEST) {
+            nav.refresh()
+            if (nav.linked) closeSheet() else toast(R.string.nav_share_denied)
+            return
+        }
         askingLocation = false
         tracker.start()
     }
@@ -331,7 +336,7 @@ class MainActivity : Activity() {
 
     /** Asks once by itself as soon as CarLink is there; afterwards it is up to the settings. */
     private val offerNavigation = Runnable {
-        if (askingLocation || nav.linked || prefs.getBoolean(NavHub.ASKED, false) || !nav.available) return@Runnable
+        if (askingLocation || nav.linked || prefs.getBoolean(NavHub.ASKED, false) || !nav.canLink) return@Runnable
         prefs.edit().putBoolean(NavHub.ASKED, true).apply()
         linkNavigation()
     }
