@@ -1191,11 +1191,13 @@ class MainActivity : Activity() {
         }
         hint(returnInfo(), 48f)
         access(R.string.a_music, media.allowed, ::openMediaAccess)
-        if (nav.available) access(R.string.a_nav, nav.linked) {
+        val missing = nav.missing()
+        access(R.string.a_nav, nav.linked && missing == null) {
+            if (missing != null) return@access tellMissing(missing)
             if (nav.linked) nav.unlink() else linkNavigation()
             refresh()
         }
-        if (nav.available) hint(navInfo(), 48f)
+        hint(if (missing != null) getString(missing.text) else navInfo(), 48f)
         if (nav.linked) {
             choice(R.string.nav_check, NavHub.CHECK, listOf("2" to 2, null to 5, "10" to 10).map { (v, s) -> v to getString(R.string.seconds, s) }) {}
             hint(getString(R.string.nav_check_hint), 48f)
@@ -1376,6 +1378,14 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle(R.string.maps_history)
             .setMessage(lines.ifEmpty { getString(R.string.maps_history_none) })
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    private fun tellMissing(missing: NavMissing) {
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(R.string.a_nav)
+            .setMessage(getString(missing.text) + "\n\n" + nav.facts())
             .setPositiveButton(android.R.string.ok, null)
             .show()
     }

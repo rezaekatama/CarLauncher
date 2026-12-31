@@ -866,4 +866,12 @@ class LogicTest {
         assertTrue(kotlin.math.abs((white shr 16 and 255) - (white and 255)) < 12)
         assertTrue(luma(car.colour("black").paint(door)) < 25)
     }
+
+    @Test
+    fun `the reason for no navigation card`() {
+        assertEquals(NavMissing.NO_CARLINK, navMissing(installed = false, widgets = false))
+        assertEquals(NavMissing.NO_CARLINK, navMissing(installed = false, widgets = true))
+        assertEquals(NavMissing.NO_WIDGETS, navMissing(installed = true, widgets = false))
+        assertEquals(NavMissing.NOT_OFFERED, navMissing(installed = true, widgets = true))
+    }
 }

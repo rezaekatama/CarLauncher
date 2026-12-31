@@ -9,6 +9,8 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Handler
@@ -130,6 +132,17 @@ internal fun navState(distance: String?) = when {
     else -> NavState.NO_CARPLAY   // the app's own name
 }
 
+/** Why there is nothing to read the directions of CarPlay from. */
+internal enum class NavMissing(val text: Int) {
+    NO_CARLINK(R.string.nav_no_carlink), NO_WIDGETS(R.string.nav_no_widgets), NOT_OFFERED(R.string.nav_not_offered)
+}
+
+internal fun navMissing(installed: Boolean, widgets: Boolean) = when {
+    !installed -> NavMissing.NO_CARLINK
+    !widgets -> NavMissing.NO_WIDGETS
+    else -> NavMissing.NOT_OFFERED
+}
+
 /**
  * CarPlay's turn-by-turn directions, read from the navigation widget that CarLink (and DiPlay, its CarPlay engine)
  * offers to launchers. The widget itself stays off screen: the launcher shows its texts and arrow in its own style.
@@ -202,6 +215,31 @@ class NavHub(
 
     /** An app with the widget is installed. */
     val available get() = provider() != null
+
+    /** Why the widget cannot be used, or null when it can. */
+    internal fun missing(): NavMissing? {
+        if (available) return null
+        val supported = activity.packageManager.hasSystemFeature(PackageManager.FEATURE_APP_WIDGETS) || widgets() > 0
+        return navMissing(carLink() != null, supported)
+    }
+
+    /** The facts behind [missing], for a photo. */
+    fun facts(): String {
+        val app = carLink()
+        fun yes(b: Boolean) = activity.getString(if (b) R.string.yes else R.string.no)
+        return activity.getString(
+            R.string.nav_facts, app?.let { "${it.packageName} ${it.versionName}" } ?: activity.getString(R.string.no),
+            yes(app?.receivers.orEmpty().any { it.name == PROVIDER }),
+            yes(activity.packageManager.hasSystemFeature(PackageManager.FEATURE_APP_WIDGETS)), widgets(), Build.VERSION.RELEASE,
+        )
+    }
+
+    private fun widgets() = runCatching { manager?.installedProviders?.size }.getOrNull() ?: 0
+
+    private fun carLink(): PackageInfo? = APPS.firstNotNullOfOrNull {
+        runCatching { @Suppress("DEPRECATION") activity.packageManager.getPackageInfo(it, PackageManager.GET_RECEIVERS) }.getOrNull()
+    }
+
     val linked get() = widget != null
 
     /** For the settings: why there is a card or not, and when the last turn came in (ms, 0 = none since the start). */
@@ -449,6 +487,7 @@ class NavHub(
         private const val TAG = "Nav"
         /** Seconds between looks at a silent widget, as chosen in the settings. */
         const val CHECK = "nav_check"
+        private val APPS = listOf("com.carlink.app", "com.shihab.diplay")
         private const val PROVIDER = "com.shilapi.xcertplay.NavigationWidget"
         private const val HOST_ID = 2708
         private const val REQUEST = 2

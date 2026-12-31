@@ -183,6 +183,12 @@
     <string name="a_music">Izin kontrol musik</string>
     <string name="a_nav">Kartu navigasi CarPlay</string>
     <string name="nav_off">Belum tersambung ke CarLink. Ketuk untuk menyambungkan</string>
+    <string name="nav_no_carlink">CarLink belum terpasang di perangkat ini</string>
+    <string name="nav_no_widgets">Perangkat ini tidak mendukung widget, jadi arah belok dari CarLink tidak bisa dibaca</string>
+    <string name="nav_not_offered">Widget navigasi CarLink tidak ditemukan. Buka CarLink sekali, lalu mulai ulang perangkat ini</string>
+    <string name="nav_facts">CarLink: %1$s\nWidget navigasi di CarLink: %2$s\nAndroid mendukung widget: %3$s\nWidget yang terdaftar: %4$d\nAndroid: %5$s</string>
+    <string name="yes">ya</string>
+    <string name="no">tidak</string>
     <string name="nav_silent">Tersambung, tapi CarLink tidak memberi kabar</string>
     <string name="nav_never">Tersambung, tapi CarLink belum pernah mengisi kartunya. Buka CarPlay di CarLink sekali</string>
     <string name="nav_unreadable">Tersambung, tapi isi kartu CarLink tidak terbaca</string>

@@ -207,7 +207,8 @@ Selama beranda terbuka dan tidak ada kabar 5 detik (bisa diganti 2 atau 10 di **
 bisa memutus pendaftarannya tanpa memberi tahu. Kalau CarLink tetap diam, widgetnya diganti baru supaya digambar lagi. Ini hanya
 bisa kalau izinnya diberikan dengan centang "selalu izinkan".
 
-Baris kecil di bawah **Pengaturan › Kartu navigasi CarPlay** menjelaskan kenapa kartunya tidak tampil, dan **Catatan navigasi**
+Baris kecil di bawah **Pengaturan › Kartu navigasi CarPlay** menjelaskan kenapa kartunya tidak tampil, termasuk kalau CarLink
+belum terpasang atau perangkatnya tidak mendukung widget (sebagian AI box); ketuk untuk rinciannya. **Catatan navigasi**
 memuat 12 perubahan terakhir beserta jamnya.
 
 ### Google Maps di head unit
