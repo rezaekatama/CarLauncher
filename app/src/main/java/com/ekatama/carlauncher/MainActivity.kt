@@ -314,7 +314,7 @@ class MainActivity : Activity() {
     @Deprecated("Fine without a support library")
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         nav.answered()
-        if (nav.linked) closeSheet()
+        if (nav.linked) closeSheet() else nav.missing()?.let(::tellMissing)
     }
 
     @Suppress("DEPRECATION")
@@ -344,7 +344,8 @@ class MainActivity : Activity() {
                 .setMessage(getString(R.string.nav_adb, packageName))
                 .setPositiveButton(android.R.string.ok, null)
                 .show()
-            else -> Unit
+            NavHub.Link.LINKED -> Unit
+            null -> nav.missing()?.let(::tellMissing)
         }
     }
 
@@ -1193,7 +1194,7 @@ class MainActivity : Activity() {
         access(R.string.a_music, media.allowed, ::openMediaAccess)
         val missing = nav.missing()
         access(R.string.a_nav, nav.linked && missing == null) {
-            if (missing != null) return@access tellMissing(missing)
+            if (missing != null && (missing != NavMissing.NOT_OFFERED || nav.failed)) return@access tellMissing(missing)
             if (nav.linked) nav.unlink() else linkNavigation()
             refresh()
         }

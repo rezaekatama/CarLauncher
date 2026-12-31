@@ -185,8 +185,11 @@
     <string name="nav_off">Belum tersambung ke CarLink. Ketuk untuk menyambungkan</string>
     <string name="nav_no_carlink">CarLink belum terpasang di perangkat ini</string>
     <string name="nav_no_widgets">Perangkat ini tidak mendukung widget, jadi arah belok dari CarLink tidak bisa dibaca</string>
-    <string name="nav_not_offered">Widget navigasi CarLink tidak ditemukan. Buka CarLink sekali, lalu mulai ulang perangkat ini</string>
-    <string name="nav_facts">CarLink: %1$s\nWidget navigasi di CarLink: %2$s\nAndroid mendukung widget: %3$s\nWidget yang terdaftar: %4$d\nAndroid: %5$s</string>
+    <string name="nav_not_offered">Android tidak mendaftarkan widget CarLink. Mulai ulang perangkat ini, lalu ketuk untuk mencoba menyambung langsung</string>
+    <string name="nav_on_sd">CarLink terpasang di kartu SD, jadi widgetnya tidak didaftarkan Android. Pindahkan CarLink ke penyimpanan internal</string>
+    <string name="nav_facts">CarLink: %1$s\nWidget navigasi di CarLink: %2$s\nCarLink di kartu SD: %3$s\nAndroid mendukung widget: %4$s\nWidget yang terdaftar: %5$d (%6$s)\nSambungan langsung: %7$s\nAndroid: %8$s</string>
+    <string name="nav_direct_failed">gagal</string>
+    <string name="nav_direct_untried">belum dicoba</string>
     <string name="yes">ya</string>
     <string name="no">tidak</string>
     <string name="nav_silent">Tersambung, tapi CarLink tidak memberi kabar</string>

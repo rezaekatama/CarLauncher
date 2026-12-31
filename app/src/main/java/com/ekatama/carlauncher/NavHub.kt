@@ -6,9 +6,11 @@ import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
@@ -134,12 +136,15 @@ internal fun navState(distance: String?) = when {
 
 /** Why there is nothing to read the directions of CarPlay from. */
 internal enum class NavMissing(val text: Int) {
-    NO_CARLINK(R.string.nav_no_carlink), NO_WIDGETS(R.string.nav_no_widgets), NOT_OFFERED(R.string.nav_not_offered)
+    NO_CARLINK(R.string.nav_no_carlink), NO_WIDGETS(R.string.nav_no_widgets), ON_SD_CARD(R.string.nav_on_sd),
+    NOT_OFFERED(R.string.nav_not_offered)
 }
 
-internal fun navMissing(installed: Boolean, widgets: Boolean) = when {
+/** [sdCard]: Android leaves out the widgets of all apps that are kept there. */
+internal fun navMissing(installed: Boolean, widgets: Boolean, sdCard: Boolean) = when {
     !installed -> NavMissing.NO_CARLINK
     !widgets -> NavMissing.NO_WIDGETS
+    sdCard -> NavMissing.ON_SD_CARD
     else -> NavMissing.NOT_OFFERED
 }
 
@@ -218,9 +223,10 @@ class NavHub(
 
     /** Why the widget cannot be used, or null when it can. */
     internal fun missing(): NavMissing? {
-        if (available) return null
+        if (available || linked) return null
         val supported = activity.packageManager.hasSystemFeature(PackageManager.FEATURE_APP_WIDGETS) || widgets() > 0
-        return navMissing(carLink() != null, supported)
+        val app = carLink()
+        return navMissing(app != null, supported, app.onSdCard)
     }
 
     /** The facts behind [missing], for a photo. */
@@ -229,10 +235,19 @@ class NavHub(
         fun yes(b: Boolean) = activity.getString(if (b) R.string.yes else R.string.no)
         return activity.getString(
             R.string.nav_facts, app?.let { "${it.packageName} ${it.versionName}" } ?: activity.getString(R.string.no),
-            yes(app?.receivers.orEmpty().any { it.name == PROVIDER }),
-            yes(activity.packageManager.hasSystemFeature(PackageManager.FEATURE_APP_WIDGETS)), widgets(), Build.VERSION.RELEASE,
+            yes(app.offersWidget), yes(app.onSdCard),
+            yes(activity.packageManager.hasSystemFeature(PackageManager.FEATURE_APP_WIDGETS)), widgets(),
+            runCatching { manager?.installedProviders }.getOrNull().orEmpty().map { it.provider.packageName }.distinct().take(6).joinToString().ifEmpty { "-" },
+            activity.getString(if (failed) R.string.nav_direct_failed else R.string.nav_direct_untried), Build.VERSION.RELEASE,
         )
     }
+
+    /** Connecting without the widget being on Android's list came to nothing. */
+    var failed = false
+        private set
+
+    private val PackageInfo?.offersWidget get() = this?.receivers.orEmpty().any { it.name == PROVIDER }
+    private val PackageInfo?.onSdCard get() = (this?.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_EXTERNAL_STORAGE != 0
 
     private fun widgets() = runCatching { manager?.installedProviders?.size }.getOrNull() ?: 0
 
@@ -305,7 +320,8 @@ class NavHub(
     fun answered() {
         asking = false
         // a refusal is an answer too: not a lost link
-        if (!bound()) unlink()
+        failed = !bound()
+        if (failed) unlink()
         refresh()
     }
 
@@ -361,7 +377,8 @@ class NavHub(
     /** Android asks the driver once; [answered] picks up the answer. */
     fun link(): Link? {
         val m = manager ?: return null
-        val provider = provider()?.provider ?: return null
+        // some devices list only a few widgets, but may still connect to one that is called by its name
+        val provider = provider()?.provider ?: carLink()?.takeIf { it.offersWidget }?.let { ComponentName(it.packageName, PROVIDER) } ?: return null
         unlink()
         val id = host.allocateAppWidgetId()
         prefs.edit().putInt(KEY, id).apply()

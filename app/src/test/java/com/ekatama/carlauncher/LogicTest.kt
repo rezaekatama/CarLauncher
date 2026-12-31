@@ -869,9 +869,10 @@ class LogicTest {
 
     @Test
     fun `the reason for no navigation card`() {
-        assertEquals(NavMissing.NO_CARLINK, navMissing(installed = false, widgets = false))
-        assertEquals(NavMissing.NO_CARLINK, navMissing(installed = false, widgets = true))
-        assertEquals(NavMissing.NO_WIDGETS, navMissing(installed = true, widgets = false))
-        assertEquals(NavMissing.NOT_OFFERED, navMissing(installed = true, widgets = true))
+        assertEquals(NavMissing.NO_CARLINK, navMissing(installed = false, widgets = false, sdCard = false))
+        assertEquals(NavMissing.NO_CARLINK, navMissing(installed = false, widgets = true, sdCard = false))
+        assertEquals(NavMissing.NO_WIDGETS, navMissing(installed = true, widgets = false, sdCard = true))
+        assertEquals(NavMissing.ON_SD_CARD, navMissing(installed = true, widgets = true, sdCard = true))
+        assertEquals(NavMissing.NOT_OFFERED, navMissing(installed = true, widgets = true, sdCard = false))
     }
 }

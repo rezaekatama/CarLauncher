@@ -208,7 +208,8 @@ bisa memutus pendaftarannya tanpa memberi tahu. Kalau CarLink tetap diam, widget
 bisa kalau izinnya diberikan dengan centang "selalu izinkan".
 
 Baris kecil di bawah **Pengaturan › Kartu navigasi CarPlay** menjelaskan kenapa kartunya tidak tampil, termasuk kalau CarLink
-belum terpasang atau perangkatnya tidak mendukung widget (sebagian AI box); ketuk untuk rinciannya. **Catatan navigasi**
+belum terpasang atau perangkatnya tidak mendukung widget (sebagian AI box); ketuk untuk rinciannya. Kalau Android tidak
+mendaftarkan widgetnya, launcher mencoba menyambung langsung dengan namanya. **Catatan navigasi**
 memuat 12 perubahan terakhir beserta jamnya.
 
 ### Google Maps di head unit
