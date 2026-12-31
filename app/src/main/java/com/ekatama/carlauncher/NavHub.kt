@@ -1,5 +1,6 @@
 package com.ekatama.carlauncher
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityOptions
 import android.app.PendingIntent
@@ -278,6 +279,7 @@ class NavHub(
         override fun onReceive(context: Context, intent: Intent) = heard(intent)
     }
 
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")   // there is no such flag before Android 13
     private fun share(on: Boolean) {
         shared = on
         if (on == hearing) return

@@ -11,8 +11,8 @@ android {
         applicationId = "com.ekatama.carlauncher"
         minSdk = 23
         targetSdk = 34
-        versionCode = 31
-        versionName = "1.30"
+        versionCode = 32
+        versionName = "1.31"
     }
     buildTypes {
         release {
