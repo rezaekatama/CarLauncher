@@ -446,7 +446,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
             stillCamera = camera > 0f
             stale = changing
             blurAge = 0
-        } else if (camera > 0f && !covered && (camera < 1f || ++blurAge >= 4)) {
+        } else if (camera > 0f && (camera < 1f || !covered && ++blurAge >= 4)) {
             blurScene(s, a, b)
             blurAge = 0
         }
@@ -692,7 +692,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
             (want != null && (skyA?.key != want.key || rain != want.rain || mist != want.sky.fog))
         if (changing) stale = true
         // an open sheet hides everything that moves
-        val hidden = lite && sheet >= 1f && sheetTarget >= 1f && !stale
+        val hidden = lite && sheet >= 1f && sheetTarget >= 1f && !stale && camera == seen
         val busy = !hidden && (speed > 0f || targetSpeed > 0f || shaking || warning || rain > 0f || flash > 0f || thunder || changing ||
             lite && stale || camera != seen || glass != glassTarget || sheet != sheetTarget)
         if (busy != animating) {
