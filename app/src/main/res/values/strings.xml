@@ -40,6 +40,7 @@
     <string name="auto_360_back">Saat mundur</string>
     <string name="from_front">Dari depan atas</string>
     <string name="from_behind">Dari belakang atas</string>
+    <string name="turn_view">Lihat mobil dari arah lain</string>
     <string name="auto_360_live">Auto 360 sedang tampil</string>
     <string name="auto_360_demo">Auto 360 tampil dengan gambar Demo dari 360 Viewer, bukan kamera asli</string>
     <string name="auto_360_fast">Menunggu kecepatan di bawah %1$d km/jam</string>

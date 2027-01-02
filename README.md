@@ -269,12 +269,14 @@ model 3D.
 |---|---|
 | Aktif di bawah | Kamera tampil sesudah 2 detik di bawah kecepatan ini (bawaan 40 km/jam) |
 | Mati di atas | Pemandangan kembali di atas kecepatan ini (bawaan 45 km/jam); paling sedikit 5 km/jam di atas yang pertama |
-| Saat mundur | Mobil dilihat dari depan atas atau dari belakang atas |
+| Saat mundur | Mobil dilihat dari depan atas atau dari belakang atas. Mengetuk atap mobil saat mundur juga menukarnya, dan pilihannya tersimpan di sini |
 
 - Menyalakannya memindahkan **Pemandangan** ke *Otomatis*. Sesudah itu boleh diganti; yang dipilih tampil di atas batas kecepatan.
 - Di antara kedua batas, dan selama GPS hilang (terowongan, garasi), tampilannya tetap seperti sebelumnya.
 - Maju: mobil dilihat dari belakang atas, menu dan kartu navigasi tetap ada.
 - Mundur: kamera belakang menempati tempat kartu navigasi, dok aplikasi disembunyikan, dan garis jalur serta jaraknya tampil.
+- Ban yang kurang angin berkedip kuning atau merah di tempatnya, termasuk yang tertutup bodi; tekanannya tampil kalau bannya diketuk.
+  Layar 360 Viewer sendiri tidak menampilkannya.
 - Ini hanya selama launcher di depan. Kalau aplikasi lain yang tampil (misalnya CarPlay), atau Auto 360 mati, 360 Viewer yang
   membuka layarnya saat mundur, seperti biasa.
 - 360 Viewer tetap membuka layarnya sendiri kalau gambar di launcher tidak tampil dalam 1,2 detik atau berhenti di tengah mundur.

@@ -209,6 +209,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
     private lateinit var pTyre: Program
     private lateinit var pBare: Program
     private lateinit var pStudio: Program
+    private lateinit var pRing: Program
     private var pCamera: Program? = null                // made when it is needed: not every old GPU may know how
     private var cur = Program(0)
 
@@ -334,6 +335,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         pTyre = program("flat", "tyre")
         pBare = program("flat", "bare")
         pStudio = program("flat", "studio")
+        pRing = program("flat", "ring")
         pCamera = null
         picture.abandon()
         cameraFor = null
@@ -775,20 +777,19 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         if (!warning) return
         // the tyres that want air, also those behind the car
         val alerts = alerts
-        glBlendFunc(GL_ONE, GL_ONE)
-        use(pGlow)
+        use(pRing)
         for (w in Wheel.entries) {
             val alert = alerts[w.ordinal]
             if (alert == Alert.NONE) continue
-            val front = w == Wheel.FRONT_LEFT || w == Wheel.FRONT_RIGHT
-            val left = w == Wheel.FRONT_LEFT || w == Wheel.REAR_LEFT
-            val (x, y) = view.pixel(if (front) 0.0 else ParkView.WHEELBASE, if (left) -0.8 else 0.8, 0.29)
-            val k = blink(clock, alert) * camera * 1.5f
-            f("uRect", x - 130f, y - 130f, 260f, 260f)
-            if (alert == Alert.SEVERE) f("uColor", k, 0.20f * k, 0.13f * k) else f("uColor", k, 0.80f * k, 0.05f * k)
+            val t = view.tyres[w.ordinal]
+            f("uRect", t.area[0], t.area[1], t.area[2], t.area[3])
+            f("uCentre", t.x, t.y)
+            f("uInv", t.inverse[0], t.inverse[1], t.inverse[2], t.inverse[3])
+            f("uSweep", t.sweep[0], t.sweep[1])
+            if (alert == Alert.SEVERE) f("uColor", 1f, 0.20f, 0.13f) else f("uColor", 1f, 0.80f, 0.05f)
+            f("uLight", (0.15f + 0.85f * blink(clock, alert)) * camera)
             draw()
         }
-        over()
     }
 
     /** The camera picture, with sky and bare ground where it ends. Until it shows in full, it lies over the scenery. */
@@ -821,6 +822,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         glUniformMatrix4fv(cur.loc("uCrop"), 1, false, picture.crop, 0)
         f("uAlpha", camera)
         f("uStudio", if (parked == null) 0f else 1f)
+        f("uUnit", 1 / vp.dw, 1 / vp.dh)
         if (inset == null) f("uInset", 0f, 0f, -1f, -1f)
         else inset.let { (l, t, w, h) -> f("uInset", l + w / 2 - vp.offX, t + h / 2 - vp.offY, w / 2, h / 2) }
         f("uRect", -vp.offX, -vp.offY, vp.dw, vp.dh)

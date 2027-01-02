@@ -230,6 +230,38 @@ class LogicTest {
     }
 
     @Test
+    fun `tyre marks follow the car while parking`() {
+        for (view in listOf(ParkView.AHEAD, ParkView.FROM_FRONT, ParkView.FROM_BEHIND)) for (w in Wheel.entries) {
+            val t = view.tyres[w.ordinal]
+            val tail = if (w == Wheel.FRONT_LEFT || w == Wheel.FRONT_RIGHT) 0.0 else 2.45
+            val side = if (w == Wheel.FRONT_LEFT || w == Wheel.REAR_LEFT) -0.79 else 0.62
+            val (a, b, c, d) = t.inverse
+            val outline = List(36) { Math.toRadians(it * 10.0) }.map { view.pixel(tail + 0.29 * Math.cos(it), side, 0.29 + 0.29 * Math.sin(it)) }
+            for ((x, y) in outline) {
+                assertTrue("$w", Math.hypot((a * (x - t.x) + b * (y - t.y)).toDouble(), (c * (x - t.x) + d * (y - t.y)).toDouble()) < 1.06)
+                assertTrue("$w", x > t.area[0] + 40 && x < t.area[0] + t.area[2] - 40 && y > t.area[1] + 40 && y < t.area[1] + t.area[3] - 40)
+            }
+            // and what is drawn is as large as the tyre, but for what is added to a narrow one
+            val det = Math.abs(a * d - b * c)
+            val wide = Math.hypot(d.toDouble(), b.toDouble()) / det - outline.maxOf { (x, _) -> Math.abs(x - t.x) }
+            val high = Math.hypot(c.toDouble(), a.toDouble()) / det - outline.maxOf { (_, y) -> Math.abs(y - t.y) }
+            assertTrue("$w $wide $high", wide > -4 && wide < 9 && high > -4 && high < 9)
+            // never so thin that its outline would run on beyond its ends
+            assertTrue("$w", Math.abs(t.inverse[0] * t.inverse[3] - t.inverse[1] * t.inverse[2]) < 1 / (9f * 30f))
+        }
+    }
+
+    @Test
+    fun `roof can be tapped in reverse gear`() {
+        for (view in listOf(ParkView.FROM_FRONT, ParkView.FROM_BEHIND)) {
+            val (left, top, right, bottom) = view.roof
+            assertTrue("${view.roof.toList()}", right - left > 200 && bottom - top > 200 && left > 700 && right < 1672 && top > 60 && bottom < 941)
+            // the tyres on the side that is seen stay free
+            assertFalse(view.underRoof(Wheel.FRONT_LEFT) || view.underRoof(Wheel.REAR_LEFT))
+        }
+    }
+
+    @Test
     fun `rear camera lies inside the picture`() {
         for (v in listOf(Viewport(1672, 941), Viewport(1024, 600), Viewport(1920, 720))) {
             val (w, h) = cameraSize(v.width, v.height)

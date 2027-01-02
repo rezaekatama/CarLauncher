@@ -136,6 +136,7 @@ class MainActivity : Activity() {
     private var dateUp = 0f
     private var tyreTags: List<TextView> = emptyList()
     private var tyreButtons: List<View> = emptyList()
+    private var roof: View? = null
     private var tapped: Wheel? = null
     private var alerts = List(Wheel.entries.size) { Alert.NONE }
 
@@ -520,6 +521,13 @@ class MainActivity : Activity() {
             ui.addView(holder, box(x - 200f + vp.offX, y - 60f + vp.offY, 400f, 120f))
             tag
         }
+        // in reverse gear a tap on the roof shows the car from the other side; it gets its place in placeTyres()
+        roof = View(this).apply {
+            contentDescription = getString(R.string.turn_view)
+            setOnClickListener { turnView() }
+            visibility = View.GONE
+            ui.addView(this, FrameLayout.LayoutParams(0, 0))
+        }
         tyreButtons = Wheel.entries.map { w ->
             // left, top, width, height; the front left tyre covers part of the hidden one behind it
             val (l, up, wide, high) = when (w) {
@@ -780,7 +788,12 @@ class MainActivity : Activity() {
         }
         soundTyres(now)
         val on = prefs.getString("tyres", null) != null
-        tyreButtons.forEach { it.visibility = if (on) View.VISIBLE else View.GONE }
+        val above = if (backing) parkView() else null
+        tyreButtons.forEachIndexed { i, it ->
+            it.visibility = if (on) View.VISIBLE else View.GONE
+            // one behind the roof leaves the tap to that, unless there is something to say about it
+            it.isClickable = above == null || next[i] != Alert.NONE || !above.underRoof(Wheel.entries[i])
+        }
         tyreTags.forEachIndexed { i, tag ->
             val shown = on && tapped?.ordinal == i
             tag.visibility = if (shown) View.VISIBLE else View.GONE
@@ -1436,6 +1449,7 @@ class MainActivity : Activity() {
         camera.watch(resumed && autoCan() && camera.found, seen && uncovered())
         if (!moved) return
         placeTyres()
+        showTyres()
         showRoute()
     }
 
@@ -1452,14 +1466,32 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun parkView() = parking?.reverse?.takeIf { backing } ?: ParkView.AHEAD
+
+    /** From above its front to above its back, or the other way round, as in the settings. */
+    private fun turnView() {
+        if (!backing) return
+        val behind = prefs.getString("auto_360_view", null) == FROM_BEHIND
+        prefs.edit().putString("auto_360_view", if (behind) null else FROM_BEHIND).apply()
+        applyCamera()
+        placeTyres()
+        showTyres()
+    }
+
     /** They were put where an Ayla has its tyres; other cars have them elsewhere, and so has the one among the camera pictures. */
     private fun placeTyres() {
+        roof?.visibility = if (backing) View.VISIBLE else View.GONE
         if (parkingSeen) {
-            val view = parking?.reverse?.takeIf { backing } ?: ParkView.AHEAD
-            Wheel.entries.forEachIndexed { i, w ->
-                val front = w == Wheel.FRONT_LEFT || w == Wheel.FRONT_RIGHT
-                val left = w == Wheel.FRONT_LEFT || w == Wheel.REAR_LEFT
-                val (x, y) = view.pixel(if (front) 0.0 else ParkView.WHEELBASE, if (left) -0.8 else 0.8, 0.29)
+            val view = parkView()
+            if (backing) roof?.run {
+                val (l, up, r, low) = view.roof
+                layoutParams = FrameLayout.LayoutParams(px(r - l), px(low - up)).apply {
+                    leftMargin = px(l + vp.offX)
+                    topMargin = px(up + vp.offY)
+                }
+            }
+            for (i in Wheel.entries.indices) {
+                val (x, y) = view.tyres[i].run { x to y }
                 fun View.centre(atY: Float) {
                     val p = layoutParams as FrameLayout.LayoutParams
                     translationX = (x + vp.offX) * vp.scale - p.leftMargin - p.width / 2f

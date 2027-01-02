@@ -1,8 +1,12 @@
 package com.ekatama.carlauncher
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 const val KPA_PER_PSI = 6.894757f
 
@@ -71,10 +75,12 @@ class DemoTyres(saved: String?) {
 }
 
 /**
- * Where a tyre is in the picture, worked out with the camera of world.vert, so the hidden ones are in their true place.
+ * Where a tyre is in the picture, worked out with the camera of world.vert or another one, [at], so the hidden ones are in
+ * their true place.
  * A design pixel p is on the side facing the camera where |inverse * (p - centre)| < 1; the tread goes on along [sweep].
+ * The side never gets narrower than [least] design pixels on either side of its middle, as from straight behind the car.
  */
-class TyreShape(s: Float, t: Float, width: Float, radius: Float) {
+class TyreShape(s: Float, t: Float, width: Float, radius: Float, least: Float = 0f, at: (Float, Float, Float) -> FloatArray = Companion::project) {
     val x: Float
     val y: Float
     val inverse: FloatArray
@@ -84,29 +90,39 @@ class TyreShape(s: Float, t: Float, width: Float, radius: Float) {
     val area: FloatArray
 
     init {
-        val c = project(s, t, radius)
+        val c = at(s, t, radius)
         x = c[0]
         y = c[1]
-        val a = project(s + radius / 2, t, radius)
-        val b = project(s - radius / 2, t, radius)
-        val up = project(s, t, 2 * radius)
-        val down = project(s, t, 0f)
+        val a = at(s + radius / 2, t, radius)
+        val b = at(s - radius / 2, t, radius)
+        val up = at(s, t, 2 * radius)
+        val down = at(s, t, 0f)
         val ax = a[0] - b[0]
         val ay = a[1] - b[1]
         val bx = (down[0] - up[0]) / 2
         val by = (down[1] - up[1]) / 2
-        val det = ax * by - ay * bx
-        inverse = floatArrayOf(by / det, -bx / det, -ay / det, ax / det)
-        val inner = project(s, t + width, radius)
+        val xx = ax * ax + bx * bx + least * least
+        val yy = ay * ay + by * by + least * least
+        inverse = if (least == 0f) inverted(ax, bx, ay, by) else {
+            // the same ellipse, a little wider, without a turn of the disc
+            val xy = ax * ay + bx * by
+            val det = sqrt(xx * yy - xy * xy)
+            val n = sqrt(xx + yy + 2 * det)
+            inverted((xx + det) / n, xy / n, xy / n, (yy + det) / n)
+        }
+        val inner = at(s, t + width, radius)
         val dx = inner[0] - x
         val dy = inner[1] - y
         sweep = floatArrayOf(inverse[0] * dx + inverse[1] * dy, inverse[2] * dx + inverse[3] * dy)
-        val w = 1.8f * kotlin.math.abs(ax)
-        val h = 1.8f * by
-        area = floatArrayOf(x + dx - w, y + dy - h, 2 * w - dx, 2 * h - dy)
+        val w = sqrt(xx).let { max(1.8f * it, it + GLOW) }
+        val h = sqrt(yy).let { max(1.8f * it, it + GLOW) }
+        area = floatArrayOf(x + min(dx, 0f) - w, y + min(dy, 0f) - h, 2 * w + abs(dx), 2 * h + abs(dy))
     }
 
+    private fun inverted(a: Float, b: Float, c: Float, d: Float) = (a * d - b * c).let { floatArrayOf(d / it, -b / it, -c / it, a / it) }
+
     companion object {
+        private const val GLOW = 45f         // design pixels
         private const val SEEN = 0.06f       // of the tread of a left tyre; the bumper covers the rest
 
         /** Same constants as world.vert: metres along the car, across it and up -> design pixels. */

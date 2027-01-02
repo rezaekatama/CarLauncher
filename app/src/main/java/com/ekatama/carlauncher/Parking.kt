@@ -1,5 +1,6 @@
 package com.ekatama.carlauncher
 
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -96,6 +97,23 @@ class ParkView(
         floatArrayOf(px, py, wide, (wide * sin(e) / 0.75).toFloat())
     }
 
+    /** By [Wheel]. The side towards the viewer, who is always to the left of the car, and from there to the other one. */
+    val tyres = Wheel.entries.map { w ->
+        val front = w == Wheel.FRONT_LEFT || w == Wheel.FRONT_RIGHT
+        val left = w == Wheel.FRONT_LEFT || w == Wheel.REAR_LEFT
+        TyreShape(if (front) 0f else WHEELBASE, if (left) -0.79f else 0.62f, 0.17f, 0.29f, least = 9f) { s, t, up ->
+            pixel(s.toDouble(), t.toDouble(), up.toDouble()).let { floatArrayOf(it.first, it.second) }
+        }
+    }
+
+    /** Around the roof of an Ayla: left, top, right, bottom in design pixels. */
+    val roof = listOf(0.95, 2.85).flatMap { tail -> listOf(-0.56, 0.56).map { pixel(tail, it, 1.48) } }.let { p ->
+        floatArrayOf(p.minOf { it.first }, p.minOf { it.second }, p.maxOf { it.first }, p.maxOf { it.second })
+    }
+
+    /** Whether this tyre is behind the roof. */
+    fun underRoof(w: Wheel) = tyres[w.ordinal].run { x > roof[0] && x < roof[2] && y > roof[1] && y < roof[3] }
+
     companion object {
         private const val DISTANCE = 10.5
         private const val NEAR = 3.0
@@ -104,7 +122,7 @@ class ParkView(
 
         /** Of an Ayla, in metres from its middle. */
         private const val FRONT_AXLE = 1.08
-        const val WHEELBASE = 2.45
+        private const val WHEELBASE = 2.45f
 
         /** From behind, while going ahead. */
         val AHEAD = ParkView(198.0, 33.0, 0.1, 0.5, 2078.0, 1176.0, 359.0, floatArrayOf(1.5f, 3.5f, 1.5f, 3.5f))
@@ -121,12 +139,15 @@ class ParkView(
  */
 data class Parking(val reverse: ParkView, val paint: List<Float>, val plate: String, val inset: List<Float>) {
     fun shot(vp: Viewport, w: Int, h: Int): CameraShot {
-        fun x(v: Float) = (v / vp.dw * w).toInt()
-        fun y(v: Float) = (v / vp.dh * h).toInt()
         val (l, t, wide, high) = inset
+        fun x(v: Float) = v / vp.dw * w
+        fun y(v: Float) = v / vp.dh * h
+        // whole pixels, none of them outside
+        val left = ceil(x(l)).toInt()
+        val top = ceil(y(t)).toInt()
         return CameraShot(
             ParkView.AHEAD.matrix(vp), ParkView.AHEAD.fade, CameraShot(reverse.matrix(vp), reverse.fade), this,
-            intArrayOf(x(l), y(t), x(wide), y(high)),
+            intArrayOf(left, top, x(l + wide).toInt() - left, y(t + high).toInt() - top),
         )
     }
 }
