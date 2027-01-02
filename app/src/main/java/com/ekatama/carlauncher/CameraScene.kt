@@ -94,7 +94,6 @@ class CameraScene(private val context: Context, private val onState: (CameraStat
 
     /** 0 = not interested in the car, 1 = in what it does, 2 = and shows itself what is behind it in reverse gear. */
     private var watching = 0
-    private var called = false
 
     /** Of the car in front of the picture: the road has to fit its wheels. */
     var stance = Stance()
@@ -165,19 +164,17 @@ class CameraScene(private val context: Context, private val onState: (CameraStat
 
     /**
      * Asks to be told about reverse gear. With [showsReverse], 360 Viewer does not come up in reverse gear unless its picture
-     * fails to appear here, so this is only for while the launcher is in full view. With [callMe] it brings the launcher to the front in reverse gear,
-     * also later, when the launcher has long gone.
+     * fails to appear here, so this is only for while the launcher is in full view.
      */
-    fun watch(on: Boolean, showsReverse: Boolean, callMe: Boolean) {
+    fun watch(on: Boolean, showsReverse: Boolean) {
         val next = if (!on) 0 else if (showsReverse) 2 else 1
-        if (next == watching && callMe == called) return
+        if (next == watching) return
         watching = next
-        called = callMe
         if (!on) car(0, knowsParking)
         if (bound) watch() else if (on) bind()
     }
 
-    private fun watch() = post(Message.obtain(null, WATCH, min(watching, 1), (if (watching == 2) 1 else 0) or (if (called) 2 else 0)).apply { replyTo = answers })
+    private fun watch() = post(Message.obtain(null, WATCH, min(watching, 1), if (watching == 2) 1 else 0).apply { replyTo = answers })
 
     private fun car(what: Int, parking: Boolean) {
         val reverse = what and 1 != 0
@@ -189,7 +186,7 @@ class CameraScene(private val context: Context, private val onState: (CameraStat
     }
 
     fun close() {
-        watch(false, false, called)
+        watch(false, false)
         stop()
         unbind()
     }

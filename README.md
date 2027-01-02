@@ -275,10 +275,9 @@ model 3D.
 - Di antara kedua batas, dan selama GPS hilang (terowongan, garasi), tampilannya tetap seperti sebelumnya.
 - Maju: mobil dilihat dari belakang atas, menu dan kartu navigasi tetap ada.
 - Mundur: kamera belakang menempati tempat kartu navigasi, dok aplikasi disembunyikan, dan garis jalur serta jaraknya tampil.
-- Kalau aplikasi lain sedang di depan, misalnya CarPlay, gigi mundur memanggil launcher. Tiga detik sesudah keluar dari gigi mundur
-  launcher kembali ke belakang aplikasi itu, kecuali layarnya disentuh.
-- 360 Viewer tetap membuka layarnya sendiri kalau gambar di launcher tidak tampil dalam 1,2 detik (1,8 detik kalau launcher harus
-  dipanggil dulu) atau berhenti di tengah mundur.
+- Ini hanya selama launcher di depan. Kalau aplikasi lain yang tampil (misalnya CarPlay), atau Auto 360 mati, 360 Viewer yang
+  membuka layarnya saat mundur, seperti biasa.
+- 360 Viewer tetap membuka layarnya sendiri kalau gambar di launcher tidak tampil dalam 1,2 detik atau berhenti di tengah mundur.
 - Sinyal mundur dibaca 360 Viewer, jadi *Pantau sinyal kendaraan di latar belakang* di sana harus menyala.
 
 Logikanya di `Parking.kt`; mobil, jalan, dan garisnya digambar 360 Viewer.

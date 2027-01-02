@@ -87,7 +87,6 @@ class MainActivity : Activity() {
     private var parking: Parking? = null   // what the cameras are asked for, null for the plain surroundings or none
     private var parkingSeen = false
     private var backing = false            // the way back is on screen
-    private var visiting = false           // 360 Viewer has called this over another app, just for reverse gear
     private var resumed = false
     private val io = Executors.newSingleThreadExecutor()
 
@@ -233,7 +232,6 @@ class MainActivity : Activity() {
             },
         )
         loadApps()
-        if (state == null) visiting = intent.isReverse()
         applyTyres()
         if (!tracker.allowed && !prefs.getBoolean("asked_location", false)) {
             prefs.edit().putBoolean("asked_location", true).apply()
@@ -318,23 +316,7 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         // Home pressed while already at home
         closeSheet()
-        visiting = intent.isReverse()
-        root.removeCallbacks(leave)
         if (built) dock.goTo(0)
-    }
-
-    private fun Intent.isReverse() = action == REVERSE && getBooleanExtra("visit", false)
-
-    private val leave = Runnable {
-        if (!visiting || !resumed || camera.reversing) return@Runnable
-        visiting = false
-        moveTaskToBack(true)
-    }
-
-    /** Whoever uses the launcher after that wants to stay. */
-    override fun onUserInteraction() {
-        super.onUserInteraction()
-        if (!backing) visiting = false
     }
 
     @Deprecated("A launcher has nowhere to go back to")
@@ -1416,7 +1398,7 @@ class MainActivity : Activity() {
     private fun applyCamera(again: Boolean = false) {
         if (!built) return
         val found = camera.found
-        camera.watch(found && resumed && autoCan(), parkingSeen && uncovered(), autoCan())
+        camera.watch(found && resumed && autoCan(), parkingSeen && uncovered())
         val d = dress()
         val next = if (!found || !autoCan() || !camera.knowsParking || !slowCar.slow && !camera.reversing) null else Parking(
             if (prefs.getString("auto_360_view", null) == FROM_BEHIND) ParkView.FROM_BEHIND else ParkView.FROM_FRONT,
@@ -1434,9 +1416,6 @@ class MainActivity : Activity() {
             cameraWanted = on
         }
         showParking()
-        // the gear often changes back and forth while parking
-        root.removeCallbacks(leave)
-        if (visiting && resumed && !back) root.postDelayed(leave, LEAVE_MS)
     }
 
     /** Auto 360 is wanted and has what it needs, apart from 360 Viewer. */
@@ -1454,7 +1433,7 @@ class MainActivity : Activity() {
         val moved = seen != parkingSeen || back != backing
         parkingSeen = seen
         backing = back
-        camera.watch(resumed && autoCan() && camera.found, seen && uncovered(), autoCan())
+        camera.watch(resumed && autoCan() && camera.found, seen && uncovered())
         if (!moved) return
         placeTyres()
         showRoute()
@@ -1899,8 +1878,6 @@ class MainActivity : Activity() {
         const val CAMERA = "camera_360"
         const val AUTO_360 = "auto_360"
         const val FROM_BEHIND = "behind"
-        const val REVERSE = "com.ekatama.carlauncher.REVERSE"
-        const val LEAVE_MS = 3_000L
         const val REAR_H = 292f
         const val BY_PLACE = "auto"   // the scenery that follows the GPS
         const val TYRE_LIMIT = 28   // psi
