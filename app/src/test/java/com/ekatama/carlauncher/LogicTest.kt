@@ -172,6 +172,75 @@ class LogicTest {
     }
 
     @Test
+    fun `cameras come on below one speed and go off above the other`() {
+        val gate = SpeedGate(40, 45)
+        val car = SlowCar()
+        var now = 0L
+        fun at(kmh: Float?, seconds: Int = 1): Boolean {
+            repeat(seconds) {
+                now += 1_000
+                car.next(kmh, now, gate)
+            }
+            return car.slow
+        }
+        assertTrue("parked at first", car.slow)
+        assertTrue("no signal in the garage", at(null, 30))
+        assertTrue(at(44.9f, 30))
+        assertFalse(at(45.1f))
+        assertFalse("still between the two", at(41f, 30))
+        assertFalse("one odd fix", at(0f))
+        assertFalse(at(60f))
+        assertFalse("a tunnel on the highway", at(null, 60))
+        assertFalse(at(39f, 2))
+        assertTrue(at(39f))
+        assertFalse("only changes count", car.next(20f, now + 1_000, gate))
+        assertTrue(car.next(80f, now + 2_000, gate))
+    }
+
+    @Test
+    fun `speed limits keep their distance`() {
+        assertEquals(SpeedGate(40, 45), SpeedGate())
+        assertEquals(SpeedGate(45, 50), SpeedGate().withOn(45))
+        assertEquals(SpeedGate(35, 45), SpeedGate().withOn(35))
+        assertEquals(SpeedGate(35, 40), SpeedGate().withOff(40))
+        assertEquals(SpeedGate(5, 10), SpeedGate(5, 10).withOff(5))
+        assertEquals(SpeedGate(5, 10), SpeedGate(5, 10).withOn(0))
+        assertEquals(SpeedGate(115, 120), SpeedGate(115, 120).withOn(120))
+    }
+
+    @Test
+    fun `parking views show the car where it was designed, on every screen`() {
+        for (v in listOf(Viewport(1672, 941), Viewport(1024, 600), Viewport(1920, 720))) {
+            for (view in listOf(ParkView.AHEAD, ParkView.FROM_FRONT, ParkView.FROM_BEHIND)) {
+                val m = view.matrix(v)
+                for ((tail, side, up) in listOf(Triple(0f, -0.8f, 0f), Triple(2.45f, 0.8f, 0f), Triple(1f, 0f, 1.5f), Triple(6f, 2f, 0f))) {
+                    val clip = FloatArray(4) { m[it] * tail + m[4 + it] * side + m[8 + it] * up + m[12 + it] }
+                    val (x, y) = view.pixel(tail.toDouble(), side.toDouble(), up.toDouble())
+                    assertEquals(x, (clip[0] / clip[3] + 1) / 2 * v.dw - v.offX, 0.1f)
+                    assertEquals(y, (1 - clip[1] / clip[3]) / 2 * v.dh - v.offY, 0.1f)
+                    assertTrue("between near and far", clip[2] > -clip[3] && clip[2] < clip[3])
+                }
+            }
+        }
+        // ahead: seen from behind, the tail is closer to the lower edge and the left of the car is on the left
+        fun ParkView.y(tail: Double) = pixel(tail, 0.0, 0.0).second
+        fun ParkView.x(side: Double) = pixel(1.0, side, 0.0).first
+        for (view in listOf(ParkView.AHEAD, ParkView.FROM_BEHIND)) assertTrue(view.y(3.0) > view.y(0.0) && view.x(0.8) > view.x(-0.8))
+        assertTrue(ParkView.FROM_FRONT.y(3.0) < ParkView.FROM_FRONT.y(0.0) && ParkView.FROM_FRONT.x(0.8) < ParkView.FROM_FRONT.x(-0.8))
+    }
+
+    @Test
+    fun `rear camera lies inside the picture`() {
+        for (v in listOf(Viewport(1672, 941), Viewport(1024, 600), Viewport(1920, 720))) {
+            val (w, h) = cameraSize(v.width, v.height)
+            val p = Parking(ParkView.FROM_FRONT, listOf(0.8f, 0.2f, 0f), "B 1 A", listOf(170f, v.offY + 65f, 510f, 292f))
+            val (l, t, wide, high) = p.shot(v, w, h).inset!!.toList()
+            assertTrue(l >= 0 && t >= 0 && l + wide <= w && t + high <= h)
+            assertEquals(510f / 292f, wide.toFloat() / high, 0.03f)
+        }
+    }
+
+    @Test
     fun `knows what 360 Viewer answers`() {
         assertEquals(CameraState.LIVE, CameraState.of(1))
         assertEquals(CameraState.NOT_ALLOWED, CameraState.of(5))

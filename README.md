@@ -259,6 +259,30 @@ hanya ada kalau aplikasi [360 Viewer](https://github.com/rezaekatama/360viewer) 
 - Gambarnya 15 kali per detik, juga saat mobil diam, jadi lebih berat daripada pemandangan biasa yang berhenti saat parkir.
 - Gambar kamera diproyeksikan ke jalan datar, jadi benda tinggi di dekat mobil terlihat rebah. Ini bukan pengganti kamera parkir.
 
+### Auto 360
+
+**Pengaturan › Auto 360** menampilkan model 3D mobil di tengah gambar kameranya saat pelan, di studio gelap. Butuh 360 Viewer 0.12.0
+atau lebih baru dengan **Latar untuk AirCarLauncher** menyala, izin lokasi, dan mobil *Ayla 1.2 R Deluxe 2017*: hanya itu yang punya
+model 3D.
+
+| Pengaturan | Arti |
+|---|---|
+| Aktif di bawah | Kamera tampil sesudah 2 detik di bawah kecepatan ini (bawaan 40 km/jam) |
+| Mati di atas | Pemandangan kembali di atas kecepatan ini (bawaan 45 km/jam); paling sedikit 5 km/jam di atas yang pertama |
+| Saat mundur | Mobil dilihat dari depan atas atau dari belakang atas |
+
+- Menyalakannya memindahkan **Pemandangan** ke *Otomatis*. Sesudah itu boleh diganti; yang dipilih tampil di atas batas kecepatan.
+- Di antara kedua batas, dan selama GPS hilang (terowongan, garasi), tampilannya tetap seperti sebelumnya.
+- Maju: mobil dilihat dari belakang atas, menu dan kartu navigasi tetap ada.
+- Mundur: kamera belakang menempati tempat kartu navigasi, dok aplikasi disembunyikan, dan garis jalur serta jaraknya tampil.
+- Kalau aplikasi lain sedang di depan, misalnya CarPlay, gigi mundur memanggil launcher. Tiga detik sesudah keluar dari gigi mundur
+  launcher kembali ke belakang aplikasi itu, kecuali layarnya disentuh.
+- 360 Viewer tetap membuka layarnya sendiri kalau gambar di launcher tidak tampil dalam 1,2 detik (1,8 detik kalau launcher harus
+  dipanggil dulu) atau berhenti di tengah mundur.
+- Sinyal mundur dibaca 360 Viewer, jadi *Pantau sinyal kendaraan di latar belakang* di sana harus menyala.
+
+Logikanya di `Parking.kt`; mobil, jalan, dan garisnya digambar 360 Viewer.
+
 Pesan di antara kedua aplikasi dijelaskan di `docs/LATAR_LAUNCHER.md` pada repositori 360 Viewer. Kodenya di `CameraScene.kt`.
 
 ## Suasana kota

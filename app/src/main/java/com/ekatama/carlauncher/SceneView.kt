@@ -39,8 +39,17 @@ class SceneView(context: Context, dress: Dress, lite: Boolean) : GLSurfaceView(c
     /** Called when the full picture is too much for this device. */
     var onTooSlow: () -> Unit = {}
 
-    /** Receives the surface for the camera picture, its size and [cameraMatrix]. */
-    var onCameraSurface: (Surface, Int, Int, FloatArray) -> Unit = { _, _, _, _ -> }
+    /** Receives the surface for the camera picture, its size and what it is to show. */
+    var onCameraSurface: (Surface, Int, Int, CameraShot) -> Unit = { _, _, _, _ -> }
+
+    /** Camera pictures keep coming. */
+    var cameraFlows = false
+        private set(v) {
+            if (field == v) return
+            field = v
+            onCameraFlow()
+        }
+    var onCameraFlow: () -> Unit = {}
 
     /** Last measured frame rate while moving, 0 until known. */
     var fps = 0
@@ -71,7 +80,10 @@ class SceneView(context: Context, dress: Dress, lite: Boolean) : GLSurfaceView(c
         }
 
     /** No camera picture for a second: draw once more, which brings the scenery back. */
-    private val cameraGone = Runnable { requestRender() }
+    private val cameraGone = Runnable {
+        requestRender()
+        cameraFlows = false
+    }
 
     init {
         renderer.lite = lite
@@ -79,12 +91,13 @@ class SceneView(context: Context, dress: Dress, lite: Boolean) : GLSurfaceView(c
         setEGLConfigChooser(MsaaChooser(if (lite) intArrayOf(2, 0) else intArrayOf(4, 2, 0)))
         preserveEGLContextOnPause = true
         renderer.onFrameTime = { avg -> post { judge(avg) } }
-        renderer.onCameraSurface = { surface, w, h, camera -> post { onCameraSurface(surface, w, h, camera) } }
+        renderer.onCameraSurface = { surface, w, h, shot -> post { onCameraSurface(surface, w, h, shot) } }
         renderer.onCameraFrame = {
             // the picture rests while the car is parked; in light mode the ticker draws it, or [pace] when that stops
             if (!ticking) requestRender()
             removeCallbacks(cameraGone)
             postDelayed(cameraGone, 1_100)
+            cameraFlows = true
         }
         setRenderer(renderer)
         pace()
@@ -101,6 +114,8 @@ class SceneView(context: Context, dress: Dress, lite: Boolean) : GLSurfaceView(c
     override fun onPause() {
         shown = false
         pace()
+        removeCallbacks(cameraGone)
+        cameraFlows = false
         renderer.cameraWanted = false   // or a last frame would begin with it again
         queueEvent { renderer.dropCamera() }
         super.onPause()

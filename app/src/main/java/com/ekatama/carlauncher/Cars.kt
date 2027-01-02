@@ -22,6 +22,9 @@ class Colour(
 ) {
     val original get() = rgb == null
 
+    /** On a model that is lit by itself; the orange of the pictures is the one it was sold in. */
+    val solid: List<Float> = rgb?.toList() ?: listOf(0.80f, 0.215f, 0.022f)
+
     /** For the dot next to its name. */
     val sample: Int = (rgb ?: ORANGE).let { c -> 0xFF shl 24 or (byte(c[0]) shl 16) or (byte(c[1]) shl 8) or byte(c[2]) }
 
@@ -192,6 +195,9 @@ class Car(json: JSONObject) {
     val rim: String = json.getString("rim")
 
     val stance = Stance(json.optJSONObject("stance"))
+
+    /** 360 Viewer has a model of it, which can be seen from every side. */
+    val solid = json.optBoolean("solid")
 
     /** It has the blue strip on its number plate. */
     val electric = json.optBoolean("electric")

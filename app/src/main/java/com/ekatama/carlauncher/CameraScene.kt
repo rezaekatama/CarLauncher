@@ -70,8 +70,8 @@ fun cameraSize(w: Int, h: Int): Pair<Int, Int> {
  * the car, without the car, onto a surface of the launcher; docs/LATAR_LAUNCHER.md in its repository describes the
  * messages. Main thread only.
  */
-class CameraScene(private val context: Context, private val onState: (CameraState?) -> Unit) {
-    private class Canvas(val surface: Surface, val w: Int, val h: Int, val camera: FloatArray)
+class CameraScene(private val context: Context, private val onState: (CameraState?) -> Unit, private val onCar: () -> Unit) {
+    private class Canvas(val surface: Surface, val w: Int, val h: Int, val shot: CameraShot)
 
     private var canvas: Canvas? = null
     private var service: Messenger? = null
@@ -82,6 +82,20 @@ class CameraScene(private val context: Context, private val onState: (CameraStat
     var state: CameraState? = null
         private set
 
+    /** What 360 Viewer last said about the car: whether it is in reverse gear, and whether its pictures are only a demo. */
+    var reversing = false
+        private set
+    var demo = false
+        private set
+
+    /** Knows about reverse gear and can draw a [Parking]. */
+    var knowsParking = false
+        private set
+
+    /** 0 = not interested in the car, 1 = in what it does, 2 = and shows itself what is behind it in reverse gear. */
+    private var watching = 0
+    private var called = false
+
     /** Of the car in front of the picture: the road has to fit its wheels. */
     var stance = Stance()
         set(v) {
@@ -91,10 +105,12 @@ class CameraScene(private val context: Context, private val onState: (CameraStat
         }
 
     private val main = Handler(Looper.getMainLooper())
-    private val again = Runnable { if (running) bind() }
+    private val again = Runnable { if (running || watching > 0) bind() }
     private val answers = Messenger(Handler(Looper.getMainLooper()) { m ->
         // one that was on its way when the picture was stopped means nothing any more
-        if (m.what == STATE && running) tell(CameraState.of(m.arg1))
+        val s = CameraState.of(m.arg1)
+        if (m.what == STATE && (running || watching > 0 && s == CameraState.NOT_ALLOWED)) tell(s)
+        if (m.what == CAR && watching > 0) car(m.arg1, m.arg2 >= PARKING_VERSION)
         true
     })
 
@@ -105,6 +121,7 @@ class CameraScene(private val context: Context, private val onState: (CameraStat
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
             service = Messenger(binder)
+            if (watching > 0) watch()
             send()
         }
 
@@ -112,24 +129,27 @@ class CameraScene(private val context: Context, private val onState: (CameraStat
         override fun onServiceDisconnected(name: ComponentName) {
             service = null
             tell(null)
+            car(0, false)
         }
 
         // it has been updated; this connection will not come back
         override fun onBindingDied(name: ComponentName) {
             unbind()
             tell(null)
+            car(0, false)
             main.postDelayed(again, 2_000)
         }
     }
 
     /** Where to draw, as soon as the renderer has made it. */
-    fun draw(surface: Surface, w: Int, h: Int, camera: FloatArray) {
-        canvas = Canvas(surface, w, h, camera)
+    fun draw(surface: Surface, w: Int, h: Int, shot: CameraShot) {
+        canvas = Canvas(surface, w, h, shot)
         send()
     }
 
-    /** On screen: also asks again after a camera that could not be had. */
-    fun start() {
+    /** On screen. With [again] also when it was asked for already, after a camera that could not be had. */
+    fun start(again: Boolean = false) {
+        if (running && !again) return
         running = true
         if (bound) send() else bind()
     }
@@ -143,7 +163,33 @@ class CameraScene(private val context: Context, private val onState: (CameraStat
         tell(null)
     }
 
+    /**
+     * Asks to be told about reverse gear. With [showsReverse], 360 Viewer does not come up in reverse gear unless its picture
+     * fails to appear here, so this is only for while the launcher is in full view. With [callMe] it brings the launcher to the front in reverse gear,
+     * also later, when the launcher has long gone.
+     */
+    fun watch(on: Boolean, showsReverse: Boolean, callMe: Boolean) {
+        val next = if (!on) 0 else if (showsReverse) 2 else 1
+        if (next == watching && callMe == called) return
+        watching = next
+        called = callMe
+        if (!on) car(0, knowsParking)
+        if (bound) watch() else if (on) bind()
+    }
+
+    private fun watch() = post(Message.obtain(null, WATCH, min(watching, 1), (if (watching == 2) 1 else 0) or (if (called) 2 else 0)).apply { replyTo = answers })
+
+    private fun car(what: Int, parking: Boolean) {
+        val reverse = what and 1 != 0
+        demo = what and 2 != 0
+        if (reverse == reversing && parking == knowsParking) return
+        reversing = reverse
+        knowsParking = parking
+        onCar()
+    }
+
     fun close() {
+        watch(false, false, called)
         stop()
         unbind()
     }
@@ -179,9 +225,21 @@ class CameraScene(private val context: Context, private val onState: (CameraStat
                 putParcelable("surface", c.surface)
                 putInt("width", c.w)
                 putInt("height", c.h)
-                putFloatArray("camera", c.camera)
-                putFloat("middle", stance.middle)
-                putFloat("wheelbase", stance.wheelbase)
+                putFloatArray("camera", c.shot.camera)
+                c.shot.fade?.let { putFloatArray("fade", it) }
+                val parking = c.shot.parking
+                if (parking == null) {
+                    putFloat("middle", stance.middle)
+                    putFloat("wheelbase", stance.wheelbase)
+                } else {
+                    putBundle("reverse", Bundle().apply {
+                        putFloatArray("camera", c.shot.reverse?.camera)
+                        putFloatArray("fade", c.shot.reverse?.fade)
+                    })
+                    putFloatArray("paint", parking.paint.toFloatArray())
+                    putString("plate", parking.plate)
+                    putIntArray("inset", c.shot.inset)
+                }
             }
         })
     }
@@ -208,6 +266,9 @@ class CameraScene(private val context: Context, private val onState: (CameraStat
         const val START = 1
         const val STOP = 2
         const val STATE = 3
+        const val WATCH = 4
+        const val CAR = 5
+        const val PARKING_VERSION = 2
     }
 }
 

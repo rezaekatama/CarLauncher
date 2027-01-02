@@ -79,8 +79,13 @@ class DriveTracker(private val context: Context, private val onSpeed: (Float) ->
     private val filter = SpeedFilter()
     private var running = false
 
+    /** Whether the speed told last was measured; without a signal it is 0. */
+    var known = false
+        private set
+
     // Tunnel or parking garage: coast for a few seconds, then stop instead of driving on for ever.
     private val lost = Runnable {
+        known = false
         filter.reset()
         onSpeed(0f)
     }
@@ -95,8 +100,8 @@ class DriveTracker(private val context: Context, private val onSpeed: (Float) ->
             manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 200L, 0f, this, Looper.getMainLooper())
             running = true
         }
-        val known = providers.mapNotNull { p -> runCatching { manager.getLastKnownLocation(p) }.getOrNull() }
-        known.maxByOrNull { it.time }?.let(onPlace)
+        val last = providers.mapNotNull { p -> runCatching { manager.getLastKnownLocation(p) }.getOrNull() }
+        last.maxByOrNull { it.time }?.let(onPlace)
     }
 
     fun stop() {
@@ -104,11 +109,13 @@ class DriveTracker(private val context: Context, private val onSpeed: (Float) ->
         running = false
         manager.removeUpdates(this)
         handler.removeCallbacks(lost)
+        known = false
         filter.reset()
         onSpeed(0f)
     }
 
     override fun onLocationChanged(l: Location) {
+        known = true
         val speed = if (l.hasSpeed()) l.speed else null
         onSpeed(filter.next(l.elapsedRealtimeNanos / 1_000_000, l.latitude, l.longitude, speed, l.accuracy))
         onPlace(l)
@@ -116,7 +123,11 @@ class DriveTracker(private val context: Context, private val onSpeed: (Float) ->
         handler.postDelayed(lost, 6_000)
     }
 
-    override fun onProviderDisabled(provider: String) = onSpeed(0f)
+    override fun onProviderDisabled(provider: String) {
+        known = false
+        onSpeed(0f)
+    }
+
     override fun onProviderEnabled(provider: String) = Unit
 
     @Deprecated("Still called on Android 9 and older; the default implementation does not exist there")

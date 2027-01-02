@@ -83,6 +83,11 @@ class MainActivity : Activity() {
     private lateinit var carLights: CarLights
     private lateinit var camera: CameraScene
     private var cameraTold = false   // that 360 Viewer does not allow it
+    private val slowCar = SlowCar()
+    private var parking: Parking? = null   // what the cameras are asked for, null for the plain surroundings or none
+    private var parkingSeen = false
+    private var backing = false            // the way back is on screen
+    private var visiting = false           // 360 Viewer has called this over another app, just for reverse gear
     private var resumed = false
     private val io = Executors.newSingleThreadExecutor()
 
@@ -126,6 +131,8 @@ class MainActivity : Activity() {
     private lateinit var navRoad: TextView
     private lateinit var navEta: TextView
     private lateinit var navPanel: GlassPanel
+    private var dockViews: List<View> = emptyList()
+    private var backViews: List<View> = emptyList()
     private var panels: List<GlassPanel> = emptyList()
     private var dateUp = 0f
     private var tyreTags: List<TextView> = emptyList()
@@ -188,15 +195,17 @@ class MainActivity : Activity() {
                 applyGraphics()
             }
         }
-        camera = CameraScene(this) { s ->
+        camera = CameraScene(this, onCar = { applyCamera() }, onState = { s ->
             scene.update { cameraLive = s == CameraState.LIVE }
+            showParking()
             if (s == CameraState.NOT_ALLOWED && !cameraTold) {
                 cameraTold = true
                 Toast.makeText(this, s.text, Toast.LENGTH_LONG).show()
             }
-        }
+        })
         camera.stance = dress().car.stance
         scene.onCameraSurface = camera::draw
+        scene.onCameraFlow = ::showParking
         ui = FrameLayout(this)
         sheet = FrameLayout(this).apply {
             visibility = View.GONE
@@ -224,6 +233,7 @@ class MainActivity : Activity() {
             },
         )
         loadApps()
+        if (state == null) visiting = intent.isReverse()
         applyTyres()
         if (!tracker.allowed && !prefs.getBoolean("asked_location", false)) {
             prefs.edit().putBoolean("asked_location", true).apply()
@@ -278,7 +288,7 @@ class MainActivity : Activity() {
         resumed = false
         AutoReturn.hidden()
         joltSensor.stop()
-        camera.stop()
+        applyCamera()   // from now on 360 Viewer comes up in reverse gear itself
         scene.onPause()
         super.onPause()
     }
@@ -308,7 +318,23 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         // Home pressed while already at home
         closeSheet()
+        visiting = intent.isReverse()
+        root.removeCallbacks(leave)
         if (built) dock.goTo(0)
+    }
+
+    private fun Intent.isReverse() = action == REVERSE && getBooleanExtra("visit", false)
+
+    private val leave = Runnable {
+        if (!visiting || !resumed || camera.reversing) return@Runnable
+        visiting = false
+        moveTaskToBack(true)
+    }
+
+    /** Whoever uses the launcher after that wants to stay. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        if (!backing) visiting = false
     }
 
     @Deprecated("A launcher has nowhere to go back to")
@@ -317,6 +343,7 @@ class MainActivity : Activity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideBars()
+        showParking()
     }
 
     override fun onRequestPermissionsResult(code: Int, names: Array<out String>, results: IntArray) {
@@ -327,6 +354,7 @@ class MainActivity : Activity() {
         }
         askingLocation = false
         tracker.start()
+        applyCamera()
     }
 
     /** The answer to [NavHub.link]. */
@@ -525,8 +553,6 @@ class MainActivity : Activity() {
             }
         }
 
-        placeTyres()
-
         // dock
         val dy = top + 664f
         val dw = vp.dw - 180f - 90f
@@ -539,11 +565,42 @@ class MainActivity : Activity() {
         }
         ui.addView(dock, box(180f, dy, dw, 180f))
         ui.addView(dots, box(vp.dw / 2 - 62f, top + 888f, 124f, 16f))
+        dockViews = listOf(dock, dots)
+
+        // in reverse gear: the rear camera above the music, and instead of the dock what it is about
+        rearView = listOf(170f, my - 20f - REAR_H, 510f + wider, REAR_H)
+        val frame = FrameLayout(this).apply {
+            background = tile(40f, Color.TRANSPARENT).apply { setStroke(px(2f), 0x59FFFFFF) }
+            addView(label(22f).apply { setText(R.string.rear_camera); shaded() }, FrameLayout.LayoutParams(-2, -2).apply {
+                leftMargin = px(28f)
+                topMargin = px(22f)   // the lines on the road are below
+            })
+        }
+        ui.addView(frame, rearView.let { (x, y, wide, high) -> box(x, y, wide, high) })
+        val gear = label(60f / t).apply {
+            text = "R"
+            gravity = Gravity.CENTER
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            background = tile(28f, 0xFFD93A2B.toInt())
+        }
+        val notice = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(gear, LinearLayout.LayoutParams(px(104f), px(104f)).apply { rightMargin = px(28f) })
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(label(44f).apply { setText(R.string.reverse) })
+                addView(label(26f, alpha = 0.72f).apply { setText(R.string.reverse_hint) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(6f) })
+            })
+        }
+        ui.addView(notice, box(170f, dy, 620f + wider, 150f))
+        backViews = listOf(frame, notice)
         dockTiles = tiles
         dockTile = tile
         fillDock()
 
         this.panels = panels
+        applyCamera()   // the rear camera has its place on this screen
+        placeTyres()
         scene.update { glassTarget = 1f }
         showTime()
         showMedia()
@@ -553,6 +610,7 @@ class MainActivity : Activity() {
         showTyres()
     }
 
+    private var rearView: List<Float> = emptyList()
     private var dockTiles: List<GlassPanel> = emptyList()
     private var dockTile = 0f
 
@@ -675,6 +733,7 @@ class MainActivity : Activity() {
     private fun onGpsSpeed(v: Float) {
         gpsSpeed = v
         applyMotion()
+        if (slowCar.next(if (tracker.known) v * 3.6f else null, SystemClock.elapsedRealtime(), speedGate())) applyCamera()
     }
 
     private fun applyMotion() {
@@ -848,10 +907,14 @@ class MainActivity : Activity() {
         if (!built) return
         val r = route
         // the distance changes every second; the glass behind it only when the card comes or goes
-        val glass = if (r == null) panels else panels + navPanel
+        val glass = if (backing) panels - dockTiles.toSet() else if (r == null) panels else panels + navPanel
         if (glass != scene.renderer.panels) scene.update { panels = glass }
-        navCard.visibility = if (r == null) View.GONE else View.VISIBLE
-        clock.visibility = if (r == null) View.VISIBLE else View.INVISIBLE
+        // in reverse gear the rear camera takes their place
+        navCard.visibility = if (r == null || backing) View.GONE else View.VISIBLE
+        clock.visibility = if (r == null && !backing) View.VISIBLE else View.INVISIBLE
+        dateRow.visibility = if (backing) View.INVISIBLE else View.VISIBLE
+        for (v in dockViews) v.visibility = if (backing) View.INVISIBLE else View.VISIBLE
+        for (v in backViews) v.visibility = if (backing) View.VISIBLE else View.GONE
         dateRow.translationY = if (r == null) 0f else dateUp * vp.scale
         if (r == null) return
         navArrow.setImageDrawable(r.arrow?.newDrawable(resources) ?: getDrawable(R.drawable.ic_nav))
@@ -884,6 +947,7 @@ class MainActivity : Activity() {
             glassTarget = 0f
             sheetTarget = 1f
         }
+        showParking()
     }
 
     private fun closeSheet() {
@@ -900,6 +964,7 @@ class MainActivity : Activity() {
             glassTarget = 1f
             sheetTarget = 0f
         }
+        showParking()
     }
 
     /** App drawer; with a [slot] it becomes the picker for that dock shortcut. */
@@ -1008,7 +1073,7 @@ class MainActivity : Activity() {
         fun setCamera(v: Boolean) {
             prefs.edit().putBoolean(CAMERA, v).apply()
             cameraTold = false
-            applyCamera()
+            applyCamera(again = true)
         }
         row(
             R.string.s_scenery,
@@ -1032,6 +1097,54 @@ class MainActivity : Activity() {
                     if (seen.isAttachedToWindow) seen.postDelayed(this, 1_000)
                 }
             })
+        }
+        if (camera.found) {
+            val auto = prefs.getBoolean(AUTO_360, false)
+            fun setAuto(v: Boolean) {
+                prefs.edit().putBoolean(AUTO_360, v).apply()
+                if (v && !auto) {
+                    // what comes back at speed: the scenery of the place
+                    prefs.edit().putString("scenery", BY_PLACE).apply()
+                    val s = scenery()
+                    scene.update { this.scenery = s }
+                    setCamera(false)
+                    place?.let(::onPlace)
+                    if (!tracker.allowed) askLocation()
+                } else applyCamera(again = true)
+                refresh()
+            }
+            row(R.string.s_auto_360, listOf(Triple(getString(R.string.turned_off), !auto) { setAuto(false) }, Triple(getString(R.string.turned_on), auto) { setAuto(true) }))
+            if (auto) {
+                val values = ArrayList<Pair<TextView, (SpeedGate) -> Int>>()
+                fun show() = values.forEach { (v, of) -> v.text = getString(R.string.speed, of(speedGate())) }
+                fun limit(name: Int, of: (SpeedGate) -> Int, change: (SpeedGate, Int) -> SpeedGate) {
+                    fun step(by: Int) = chip(if (by < 0) "−" else "+", false) {
+                        val next = speedGate().let { change(it, of(it) + by) }
+                        prefs.edit().putInt("auto_360_on", next.on).putInt("auto_360_off", next.off).apply()
+                        show()
+                    }
+                    val value = label(30f).apply { gravity = Gravity.CENTER }
+                    values += value to of
+                    body.addView(LinearLayout(this).apply {
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(label(30f, alpha = 0.8f).apply { setText(name) }, LinearLayout.LayoutParams(px(names), -2))
+                        addView(step(-SpeedGate.STEP), LinearLayout.LayoutParams(px(100f * textScale), px(66f * textScale)))
+                        addView(value, LinearLayout.LayoutParams(px(220f * textScale), -2))
+                        addView(step(SpeedGate.STEP), LinearLayout.LayoutParams(px(100f * textScale), px(66f * textScale)))
+                    }, LinearLayout.LayoutParams(-1, px(82f * textScale)).apply { leftMargin = px(16f) })
+                }
+                limit(R.string.auto_360_on, SpeedGate::on, SpeedGate::withOn)
+                limit(R.string.auto_360_off, SpeedGate::off, SpeedGate::withOff)
+                show()
+                choice(R.string.auto_360_back, "auto_360_view", listOf(null to getString(R.string.from_front), FROM_BEHIND to getString(R.string.from_behind))) { applyCamera() }
+                val seen = hint(h = 48f)
+                seen.post(object : Runnable {
+                    override fun run() {
+                        seen.text = autoInfo()
+                        if (seen.isAttachedToWindow) seen.postDelayed(this, 1_000)
+                    }
+                })
+            }
         }
         if (guide != null || Scenery.of(prefs.getString("scenery", null)) == Scenery.CITY) {
             val fixed = prefs.getString("city", null)
@@ -1295,18 +1408,89 @@ class MainActivity : Activity() {
         val d = dress()
         scene.update { dress = d }
         camera.stance = d.car.stance
+        applyCamera()
         placeTyres()
     }
 
     /** The surroundings from 360 Viewer instead of the scenery, if it is there and the user wants them. */
-    private fun applyCamera() {
-        val on = prefs.getBoolean(CAMERA, false) && camera.found
-        if (on && resumed) camera.start() else camera.stop()
-        scene.update { cameraWanted = on }
+    private fun applyCamera(again: Boolean = false) {
+        if (!built) return
+        val found = camera.found
+        camera.watch(found && resumed && autoCan(), parkingSeen && uncovered(), autoCan())
+        val d = dress()
+        val next = if (!found || !autoCan() || !camera.knowsParking || !slowCar.slow && !camera.reversing) null else Parking(
+            if (prefs.getString("auto_360_view", null) == FROM_BEHIND) ParkView.FROM_BEHIND else ParkView.FROM_FRONT,
+            d.colour.solid, d.plate, rearView,
+        )
+        val on = resumed && (next != null || found && prefs.getBoolean(CAMERA, false))
+        // the other kind of picture gets a surface of its own
+        if (!on || (next == null) != (parking == null)) camera.stop()
+        parking = next
+        if (on) camera.start(again)
+        val back = camera.reversing
+        scene.update {
+            parking = next
+            reversing = back
+            cameraWanted = on
+        }
+        showParking()
+        // the gear often changes back and forth while parking
+        root.removeCallbacks(leave)
+        if (visiting && resumed && !back) root.postDelayed(leave, LEAVE_MS)
     }
 
-    /** They were put where an Ayla has its tyres; other cars have them elsewhere. */
+    /** Auto 360 is wanted and has what it needs, apart from 360 Viewer. */
+    private fun autoCan() = prefs.getBoolean(AUTO_360, false) && dress().car.solid && tracker.allowed
+
+    private fun speedGate() = SpeedGate().run { SpeedGate(prefs.getInt("auto_360_on", on), prefs.getInt("auto_360_off", off)) }
+
+    private fun uncovered() = !sheetOpen && hasWindowFocus()
+
+    /** What changes with the car among the camera pictures, as soon as they are there and when they fail. */
+    private fun showParking() {
+        if (!built) return
+        val seen = resumed && parking != null && camera.state == CameraState.LIVE && scene.cameraFlows
+        val back = seen && camera.reversing
+        val moved = seen != parkingSeen || back != backing
+        parkingSeen = seen
+        backing = back
+        camera.watch(resumed && autoCan() && camera.found, seen && uncovered(), autoCan())
+        if (!moved) return
+        placeTyres()
+        showRoute()
+    }
+
+    private fun autoInfo(): String {
+        val s = camera.state
+        return when {
+            !dress().car.solid -> getString(R.string.auto_360_car)
+            !tracker.allowed -> getString(R.string.auto_360_location)
+            s == CameraState.NOT_ALLOWED -> getString(s.text)
+            !camera.knowsParking -> getString(R.string.auto_360_update)
+            parking == null -> getString(R.string.auto_360_fast, speedGate().on)
+            s == CameraState.LIVE -> getString(if (camera.demo) R.string.auto_360_demo else R.string.auto_360_live)
+            else -> getString((s ?: CameraState.STARTING).text)
+        }
+    }
+
+    /** They were put where an Ayla has its tyres; other cars have them elsewhere, and so has the one among the camera pictures. */
     private fun placeTyres() {
+        if (parkingSeen) {
+            val view = parking?.reverse?.takeIf { backing } ?: ParkView.AHEAD
+            Wheel.entries.forEachIndexed { i, w ->
+                val front = w == Wheel.FRONT_LEFT || w == Wheel.FRONT_RIGHT
+                val left = w == Wheel.FRONT_LEFT || w == Wheel.REAR_LEFT
+                val (x, y) = view.pixel(if (front) 0.0 else ParkView.WHEELBASE, if (left) -0.8 else 0.8, 0.29)
+                fun View.centre(atY: Float) {
+                    val p = layoutParams as FrameLayout.LayoutParams
+                    translationX = (x + vp.offX) * vp.scale - p.leftMargin - p.width / 2f
+                    translationY = (atY + vp.offY) * vp.scale - p.topMargin - p.height / 2f
+                }
+                tyreButtons.getOrNull(i)?.centre(y)
+                (tyreTags.getOrNull(i)?.parent as? View)?.centre(y - 90f)
+            }
+            return
+        }
         val car = dress().car.stance
         Wheel.entries.forEachIndexed { i, w ->
             val ayla = TyreShape.of(w)
@@ -1713,6 +1897,11 @@ class MainActivity : Activity() {
         const val GAP = 22f
         const val DEMO_KMH = 60
         const val CAMERA = "camera_360"
+        const val AUTO_360 = "auto_360"
+        const val FROM_BEHIND = "behind"
+        const val REVERSE = "com.ekatama.carlauncher.REVERSE"
+        const val LEAVE_MS = 3_000L
+        const val REAR_H = 292f
         const val BY_PLACE = "auto"   // the scenery that follows the GPS
         const val TYRE_LIMIT = 28   // psi
         const val TYRE_TAG_MS = 6_000L

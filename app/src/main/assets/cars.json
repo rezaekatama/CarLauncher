@@ -1,5 +1,5 @@
 [
-{"key": "ayla_2017", "name": "Ayla 1.2 R Deluxe 2017", "gloss": "gloss.png", "rim": "rim.png", "plate": [212, 643, 446, 665, 447, 775, 216, 751],
+{"key": "ayla_2017", "name": "Ayla 1.2 R Deluxe 2017", "solid": true, "gloss": "gloss.png", "rim": "rim.png", "plate": [212, 643, 446, 665, 447, 775, 216, 751],
  "headlights": [[810, 497, 150, 1], [145, 490, 95, 0.8]], "daylights": [[478, 832, 30], [210, 798, 26]],
  "colours": [
   {"key": "orange", "name": "Orange Metallic"},
