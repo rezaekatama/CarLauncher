@@ -1,0 +1,821 @@
+From 85d8609043df65af3af88e5e3ebdd16862b98a5e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 14:38:54 +0000
+Subject: [PATCH] Show the car among its cameras in AirCarLauncher, also in
+ reverse gear
+
+The launcher can ask for the car itself in the picture, seen from behind and, in
+reverse gear, from where it likes, with the rear camera beside it. Only while it
+is in front and shows that does this app stay in the background. Over any other
+app, or if the launcher's picture does not appear in time, it opens as before.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01F5PTv3GnVA2jyfyrNaTebZ
+---
+ README.md                                     |  3 +-
+ app/build.gradle.kts                          |  4 +-
+ app/src/main/kotlin/com/viewer360/app/App.kt  | 42 +++++++-
+ .../main/kotlin/com/viewer360/app/Backdrop.kt | 67 ++++++++++---
+ .../com/viewer360/app/BackdropService.kt      | 99 ++++++++++++++++---
+ .../main/kotlin/com/viewer360/app/Painter.kt  | 19 +++-
+ .../main/kotlin/com/viewer360/core/CarMesh.kt | 12 ++-
+ .../kotlin/com/viewer360/core/ParkingView.kt  | 14 +++
+ .../main/kotlin/com/viewer360/core/Scene.kt   | 66 +++++++++++--
+ .../com/viewer360/core/ParkingViewTest.kt     | 54 ++++++++++
+ docs/LATAR_LAUNCHER.md                        | 32 +++++-
+ 11 files changed, 364 insertions(+), 48 deletions(-)
+ create mode 100644 core/src/main/kotlin/com/viewer360/core/ParkingView.kt
+ create mode 100644 core/src/test/kotlin/com/viewer360/core/ParkingViewTest.kt
+
+diff --git a/README.md b/README.md
+index a59df88..68508d7 100644
+--- a/README.md
++++ b/README.md
+@@ -116,7 +116,8 @@ tetap terbuka saat sein.
+ 
+ AirCarLauncher bisa memakai gambar kamera di sekeliling mobil sebagai latar, di belakang foto mobilnya dan dengan tepi yang memudar.
+ Izinkan lewat *Setelan → Latar untuk AirCarLauncher*; aplikasi lain tidak bisa mengambil gambarnya. Saat mundur, sein, atau 360 Viewer
+-dibuka, kamera langsung dipakai tampilan 360. Cara menyambungkannya dari sisi launcher ada di [docs/LATAR_LAUNCHER.md](docs/LATAR_LAUNCHER.md).
++dibuka, kamera langsung dipakai tampilan 360. Kalau **Auto 360** di launcher menyala, launcher sendiri yang menampilkan arah mundur
++selama dia di depan; 360 Viewer tetap membuka layarnya kalau gambarnya tidak muncul di sana. Cara menyambungkannya dari sisi launcher ada di [docs/LATAR_LAUNCHER.md](docs/LATAR_LAUNCHER.md).
+ 
+ ### Kamera siaga
+ 
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 2dde592..57ae8d2 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -14,8 +14,8 @@ android {
+         minSdk = 26
+         // Sideloaded onto head units running Android 8 to 12; nothing here needs newer behaviour.
+         targetSdk = 30
+-        versionCode = 16
+-        versionName = "0.11.0"
++        versionCode = 17
++        versionName = "0.12.0"
+     }
+ 
+     signingConfigs {
+diff --git a/app/src/main/kotlin/com/viewer360/app/App.kt b/app/src/main/kotlin/com/viewer360/app/App.kt
+index 336570f..61a7db4 100644
+--- a/app/src/main/kotlin/com/viewer360/app/App.kt
++++ b/app/src/main/kotlin/com/viewer360/app/App.kt
+@@ -6,6 +6,7 @@ import android.content.Context
+ import android.content.Intent
+ import android.os.Handler
+ import android.os.Looper
++import android.os.SystemClock
+ import com.viewer360.core.CameraId
+ import com.viewer360.core.MainView
+ import com.viewer360.core.ScreenLayout
+@@ -96,6 +97,35 @@ class DisplayController(private val app: App) {
+     /** Settings or calibration is open. Opening a door while calibrating must not throw the driver out. */
+     var toolInFront = false
+ 
++    /** Learns of every change on the car, before this app acts on it. */
++    var listener: ((VehicleState) -> Unit)? = null
++
++    /**
++     * Set while another app shows what is behind the car in reverse gear, so that this one need not open. Tells whether
++     * the picture is really there. Whenever it is not, this app opens after all.
++     */
++    var deputy: (() -> Boolean)? = null
++        set(value) {
++            field = value
++            checkDeputy()
++        }
++    private val takeOver = Runnable(::checkDeputy)
++
++    /** Reverse gear was left to [deputy] and it is to have the picture by then; 0 if nothing was left to it. */
++    private var deputyUntil = 0L
++
++    fun checkDeputy() {
++        if (deputyUntil == 0L || screen != null) return
++        if (!app.signals.state.reversing) {
++            deputyUntil = 0
++            return
++        }
++        val there = deputy?.invoke()
++        if (there == true || there == false && SystemClock.uptimeMillis() < deputyUntil) return
++        deputyUntil = 0
++        open()
++    }
++
+     fun attach(s: Screen) {
+         screen = s
+         policy.settings = app.prefs.triggers()
+@@ -144,11 +174,16 @@ class DisplayController(private val app: App) {
+     }
+ 
+     fun onVehicle(state: VehicleState) {
++        listener?.invoke(state)
+         for (action in policy.update(state, screen != null)) when (action) {
+             is TriggerAction.Show -> {
+                 handler.removeCallbacks(hide)
+                 action.view?.let(::select)
+-                if (!toolInFront || action.view == MainView.REAR) open()
++                if (state.reversing && screen == null && deputy != null) {
++                    deputyUntil = SystemClock.uptimeMillis() + DEPUTY_MS
++                    handler.removeCallbacks(takeOver)
++                    handler.postDelayed(takeOver, DEPUTY_MS + 20)
++                } else if (!toolInFront || action.view == MainView.REAR) open()
+             }
+             // Afterwards the driver gets back what they were looking at.
+             is TriggerAction.Select -> select(if (action.view == MainView.FRONT && !policy.openedByTrigger) app.prefs.lastView else action.view)
+@@ -201,6 +236,11 @@ class DisplayController(private val app: App) {
+                 .putExtra(MainActivity.EXTRA_AUTOMATIC, true),
+         )
+     }
++
++    private companion object {
++        /** A camera that stands by has a picture much sooner. */
++        const val DEPUTY_MS = 1200L
++    }
+ }
+ 
+ /** Marks an activity as one that signals other than reverse gear must not interrupt. */
+diff --git a/app/src/main/kotlin/com/viewer360/app/Backdrop.kt b/app/src/main/kotlin/com/viewer360/app/Backdrop.kt
+index c49caa9..4deb030 100644
+--- a/app/src/main/kotlin/com/viewer360/app/Backdrop.kt
++++ b/app/src/main/kotlin/com/viewer360/app/Backdrop.kt
+@@ -13,9 +13,14 @@ import android.os.SystemClock
+ import android.util.Log
+ import android.view.Surface
+ import com.viewer360.core.CameraRig
++import com.viewer360.core.CarMesh
++import com.viewer360.core.CarModel
+ import com.viewer360.core.GridLayout
++import com.viewer360.core.ParkingView
+ import com.viewer360.core.PhotoView
+ import com.viewer360.core.SceneBuilder
++import com.viewer360.core.SceneOptions
++import com.viewer360.core.VehicleState
+ import java.util.concurrent.CountDownLatch
+ import java.util.concurrent.TimeUnit
+ 
+@@ -28,7 +33,8 @@ import java.util.concurrent.TimeUnit
+ class Backdrop(private val app: App, private val onState: (State) -> Unit) : CameraHub.Guest {
+     enum class State { STARTING, LIVE, PAUSED, NO_CAMERA }
+ 
+-    class Request(val surface: Surface, val width: Int, val height: Int, val view: PhotoView, val fps: Int)
++    /** With [parking] this app draws the car, too; otherwise there is only what surrounds the launcher's photo of it, for [view]. */
++    class Request(val surface: Surface, val width: Int, val height: Int, val view: PhotoView, val fps: Int, val parking: ParkingView? = null)
+ 
+     private val main = Handler(Looper.getMainLooper())
+     private val thread = HandlerThread("backdrop").also { it.start() }
+@@ -42,17 +48,34 @@ class Backdrop(private val app: App, private val onState: (State) -> Unit) : Cam
+     /** Given up until asked again, so as not to fight with another app for the camera. */
+     private var failed = false
+     private var state: State? = null
++    val live get() = request != null && state == State.LIVE
++
++    /** For a [ParkingView], read on the thread of [gl]. */
++    @Volatile
++    private var vehicle = VehicleState()
++
++    @Volatile
++    private var options = SceneOptions()
+ 
+     fun show(r: Request) {
+         request = r
+         failed = false
+         val rig = app.prefs.calibration.rig
+         val grid = app.prefs.grid
++        vehicle = app.signals.state
++        options = app.prefs.sceneOptions(false)
++        r.parking?.let { CarMesh.prepare(rig.car, CarModel.AYLA, it.paint, 1f) }
+         gl.post { canvas.prepare(r, rig, grid) }
+         state = null
+         if (feed == null) begin() else tell(if (canvas.live) State.LIVE else State.STARTING)
+     }
+ 
++    /** Lamps, steering and reverse gear show on the car in a [ParkingView]. */
++    fun onVehicle(s: VehicleState) {
++        vehicle = s
++        if (request?.parking != null) canvas.requestFrame()
++    }
++
+     /** Afterwards the surface is not touched any more. */
+     fun hide() {
+         request = null
+@@ -164,7 +187,9 @@ class Backdrop(private val app: App, private val onState: (State) -> Unit) : Cam
+             b.rig = rig
+             grid = g
+             // The first time this takes a while, and the camera needs one to open, too.
+-            b.around(r.width, r.height, r.view)
++            val p = r.parking
++            if (p == null) b.around(r.width, r.height, r.view)
++            else for (back in listOf(false, true)) b.parking(r.width, r.height, p, VehicleState(reversing = back), options)
+             if (r.surface !== request?.surface) {
+                 closeWindow()
+                 if (!createContext()) return r.surface.release()
+@@ -250,9 +275,16 @@ class Backdrop(private val app: App, private val onState: (State) -> Unit) : Cam
+             // An old picture is never shown as the present surroundings.
+             if (!f.update()) return
+             f.texture.getTransformMatrix(painter.texMatrix)
+-            GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
++            val b = builder ?: return
++            val p = r.parking
++            val scenes = if (p == null) listOf(b.around(r.width, r.height, r.view))
++            else b.parking(r.width, r.height, p, vehicle, options, blinkOn = now / BLINK_MS % 2 == 0L)
++            painter.studio = p != null
+             GLES20.glClearColor(0f, 0f, 0f, 0f)
+-            painter.draw((builder ?: return).around(r.width, r.height, r.view), grid, live = true)
++            GLES20.glDepthMask(true)
++            GLES20.glEnable(GLES20.GL_SCISSOR_TEST)
++            for (s in scenes) painter.draw(s, grid, live = true)
++            GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
+             painter.endFrame()
+             if (!EGL14.eglSwapBuffers(display, window)) {
+                 Log.i(TAG, "The backdrop's window is gone: ${EGL14.eglGetError()}")
+@@ -269,20 +301,28 @@ class Backdrop(private val app: App, private val onState: (State) -> Unit) : Cam
+             }
+         }
+ 
++        /** Smooth edges and depth are for the car in a [ParkingView]. */
++        private fun chooseConfig(): EGLConfig? {
++            for ((samples, depth) in listOf(4 to 24, 4 to 16, 2 to 16, 0 to 24, 0 to 16)) {
++                val configs = arrayOfNulls<EGLConfig>(1)
++                val count = IntArray(1)
++                val wish = intArrayOf(
++                    EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
++                    EGL14.EGL_DEPTH_SIZE, depth, EGL14.EGL_SAMPLE_BUFFERS, if (samples > 0) 1 else 0, EGL14.EGL_SAMPLES, samples,
++                    EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
++                    EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT or EGL14.EGL_PBUFFER_BIT, EGL14.EGL_NONE,
++                )
++                if (EGL14.eglChooseConfig(display, wish, 0, configs, 0, 1, count, 0) && count[0] > 0) return configs[0]
++            }
++            return null
++        }
++
+         private fun createContext(): Boolean {
+             if (context != EGL14.EGL_NO_CONTEXT) return true
+             display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+             val version = IntArray(2)
+             if (!EGL14.eglInitialize(display, version, 0, version, 1)) return false
+-            val configs = arrayOfNulls<EGLConfig>(1)
+-            val count = IntArray(1)
+-            val wish = intArrayOf(
+-                EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
+-                EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+-                EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT or EGL14.EGL_PBUFFER_BIT, EGL14.EGL_NONE,
+-            )
+-            if (!EGL14.eglChooseConfig(display, wish, 0, configs, 0, 1, count, 0) || count[0] == 0) return false
+-            config = configs[0]
++            config = chooseConfig() ?: return false
+             val c = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0)
+             if (c == null || c == EGL14.EGL_NO_CONTEXT) return false
+             nowhere = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
+@@ -296,6 +336,7 @@ class Backdrop(private val app: App, private val onState: (State) -> Unit) : Cam
+     private companion object {
+         const val RETRY_MS = 300L
+         const val REPEAT_MS = 500L
++        const val BLINK_MS = 400L
+ 
+         /**
+          * Stays when the launcher leaves the screen, as it takes a while to make. Only one backdrop at a time uses it:
+diff --git a/app/src/main/kotlin/com/viewer360/app/BackdropService.kt b/app/src/main/kotlin/com/viewer360/app/BackdropService.kt
+index 444a4f1..8a15836 100644
+--- a/app/src/main/kotlin/com/viewer360/app/BackdropService.kt
++++ b/app/src/main/kotlin/com/viewer360/app/BackdropService.kt
+@@ -12,11 +12,16 @@ import android.os.RemoteException
+ import android.util.Log
+ import android.view.Surface
+ import com.viewer360.core.Fade
++import com.viewer360.core.NumberPlate
++import com.viewer360.core.Pane
++import com.viewer360.core.ParkingView
+ import com.viewer360.core.PhotoView
++import com.viewer360.core.Rgba
++import com.viewer360.core.VehicleState
+ 
+ /**
+- * Lets AirCarLauncher show the surroundings behind its photo of the car. What the messages mean is described in
+- * docs/LATAR_LAUNCHER.md; do not change it without the launcher.
++ * Lets AirCarLauncher show the surroundings behind its photo of the car, or the car in them while parking. What the
++ * messages mean is described in docs/LATAR_LAUNCHER.md; do not change it without the launcher.
+  */
+ class BackdropService : Service() {
+     private val messenger = Messenger(Handler(Looper.getMainLooper()) { message ->
+@@ -24,21 +29,28 @@ class BackdropService : Service() {
+         when (message.what) {
+             START -> start(message.sendingUid, message.replyTo, message.data)
+             STOP -> stop()
++            WATCH -> watch(message.sendingUid, message.replyTo, message.arg1 != 0, message.arg2 != 0)
+         }
+         true
+     })
+     private var client: Messenger? = null
+     private var backdrop: Backdrop? = null
+ 
++    /** Wants to know about reverse gear. */
++    private var watcher: Messenger? = null
++    private var told = -1
++
+     override fun onBind(intent: Intent): IBinder = messenger.binder
+ 
+     override fun onUnbind(intent: Intent): Boolean {
+         // The launcher has ended, too, if it could not say so itself.
++        unwatch()
+         stop()
+         return false
+     }
+ 
+     override fun onDestroy() {
++        unwatch()
+         backdrop?.destroy()
+         backdrop = null
+         super.onDestroy()
+@@ -48,15 +60,17 @@ class BackdropService : Service() {
+         data.classLoader = Surface::class.java.classLoader
+         @Suppress("DEPRECATION") // the replacement needs API 33
+         val surface = data.getParcelable<Surface>("surface")
+-        if (!app.prefs.backdrop || packageManager.getPackagesForUid(uid)?.contains(LAUNCHER) != true) {
++        if (!allowed(uid)) {
+             surface?.release()
+             reply(replyTo, NOT_ALLOWED)
+             return
+         }
+-        val view = view(data)
++        val view = view(data, data)
+         val width = data.getInt("width")
+         val height = data.getInt("height")
+-        if (surface == null || view == null || width !in SIZES || height !in SIZES) {
++        val reverse = data.getBundle("reverse")
++        val parking = if (reverse != null && view != null) parking(data, view, reverse, width, height) else null
++        if (surface == null || view == null || width !in SIZES || height !in SIZES || reverse != null && parking == null) {
+             Log.w(TAG, "The launcher asks for a backdrop that cannot be drawn")
+             surface?.release()
+             reply(replyTo, INVALID)
+@@ -64,16 +78,67 @@ class BackdropService : Service() {
+         }
+         client = replyTo
+         val b = backdrop ?: Backdrop(app, ::onState).also { backdrop = it }
+-        b.show(Backdrop.Request(surface, width, height, view, data.getInt("fps", 15).coerceIn(1, 30)))
++        b.show(Backdrop.Request(surface, width, height, view, data.getInt("fps", 15).coerceIn(1, 30), parking))
++    }
++
++    private fun allowed(uid: Int) = app.prefs.backdrop && packageManager.getPackagesForUid(uid)?.contains(LAUNCHER) == true
++
++    /** [takesReverse]: the launcher is in front and shows the way back itself, so this app stays in the background. */
++    private fun watch(uid: Int, replyTo: Messenger?, on: Boolean, takesReverse: Boolean) {
++        if (!on) return unwatch()
++        if (!allowed(uid)) {
++            unwatch()
++            reply(replyTo, NOT_ALLOWED)
++            return
++        }
++        watcher = replyTo
++        told = -1
++        app.display.listener = ::onVehicle
++        onVehicle(app.signals.state)
++        app.display.deputy = if (takesReverse) ({ backdrop?.live == true }) else null
+     }
+ 
+-    private fun view(data: Bundle): PhotoView? {
++    private fun unwatch() {
++        if (watcher == null) return
++        watcher = null
++        app.display.listener = null
++        app.display.deputy = null
++    }
++
++    private fun onVehicle(s: VehicleState) {
++        backdrop?.onVehicle(s)
++        val now = (if (s.reversing) REVERSING else 0) or (if (app.prefs.demo) DEMO else 0)
++        if (now == told) return
++        told = now
++        try {
++            watcher?.send(Message.obtain(null, CAR, now, VERSION))
++        } catch (e: RemoteException) {
++            unwatch()
++        }
++    }
++
++    private fun parking(data: Bundle, ahead: PhotoView, reverse: Bundle, width: Int, height: Int): ParkingView? {
++        val paint = data.getFloatArray("paint")?.takeIf { it.size == 3 && it.all(Float::isFinite) } ?: return null
++        // From the top left, unlike in OpenGL.
++        val inset = data.getIntArray("inset")?.takeIf { it.size == 4 }?.let { (x, y, w, h) -> Pane(x, height - y - h, w, h) }
++        if (inset != null && (inset.x < 0 || inset.y < 0 || inset.width < 16 || inset.height < 16 || inset.x + inset.width > width || inset.y + inset.height > height)) return null
++        return ParkingView(
++            ahead,
++            view(reverse, data) ?: return null,
++            Rgba(paint[0], paint[1], paint[2]),
++            NumberPlate(NumberPlate.cleanText(data.getString("plate").orEmpty()), white = true),
++            inset,
++        )
++    }
++
++    /** [car] has what does not depend on where it is seen from. */
++    private fun view(data: Bundle, car: Bundle): PhotoView? {
+         val fade = data.getFloatArray("fade")?.takeIf { it.size == 4 && it.all(Float::isFinite) }?.map { it.toDouble() }
+         return try {
+             PhotoView(
+                 camera = data.getFloatArray("camera") ?: return null,
+-                middle = data.getFloat("middle").toDouble(),
+-                wheelbase = data.getFloat("wheelbase").takeIf { it > 0 }?.toDouble(),
++                middle = car.getFloat("middle").toDouble(),
++                wheelbase = car.getFloat("wheelbase").takeIf { it > 0 }?.toDouble(),
+                 fade = if (fade == null) Fade() else Fade(fade[0]..fade[1], fade[2]..fade[3]),
+             )
+         } catch (e: IllegalArgumentException) {
+@@ -86,7 +151,12 @@ class BackdropService : Service() {
+         backdrop?.hide()
+     }
+ 
+-    private fun onState(state: Backdrop.State) = reply(
++    private fun onState(state: Backdrop.State) {
++        tell(state)
++        app.display.checkDeputy()
++    }
++
++    private fun tell(state: Backdrop.State) = reply(
+         client,
+         when (state) {
+             Backdrop.State.LIVE -> LIVE
+@@ -107,10 +177,17 @@ class BackdropService : Service() {
+     companion object {
+         const val LAUNCHER = "com.ekatama.carlauncher"
+ 
+-        private const val VERSION = 1
++        /** 2: [WATCH], [CAR] and the parking view. */
++        private const val VERSION = 2
+         private const val START = 1
+         private const val STOP = 2
+         private const val STATE = 3
++        private const val WATCH = 4
++        private const val CAR = 5
++
++        // Bits of [CAR].
++        private const val REVERSING = 1
++        private const val DEMO = 2
+ 
+         private const val LIVE = 1
+         private const val STARTING = 2
+diff --git a/app/src/main/kotlin/com/viewer360/app/Painter.kt b/app/src/main/kotlin/com/viewer360/app/Painter.kt
+index dc3abb1..04f0da2 100644
+--- a/app/src/main/kotlin/com/viewer360/app/Painter.kt
++++ b/app/src/main/kotlin/com/viewer360/app/Painter.kt
+@@ -19,7 +19,10 @@ class Painter {
+     private lateinit var textured: Program
+     private lateinit var colored: Program
+     private lateinit var lit: Program
+-    private var eye = 0
++    private var inStudio: Program? = null
++
++    /** Whether the car stands in a dark studio instead of daylight. */
++    var studio = false
+     private var quadrant = 0
+     private var texMatrixLocation = 0
+     private val meshes = HashMap<Mesh, GpuMesh>()
+@@ -29,12 +32,14 @@ class Painter {
+         meshes.clear()
+         textured = Program(Shaders.TEXTURED_VERTEX, Shaders.TEXTURED_FRAGMENT_EXTERNAL, listOf("aPosition" to 3, "aUv" to 2, "aWeight" to 1))
+         colored = Program(Shaders.COLORED_VERTEX, Shaders.COLORED_FRAGMENT, listOf("aPosition" to 3, "aColor" to 4))
+-        lit = Program(Shaders.LIT_VERTEX, Shaders.LIT_FRAGMENT, listOf("aPosition" to 3, "aNormal" to 3, "aColor" to 4, "aSurface" to 3))
+-        eye = GLES20.glGetUniformLocation(lit.id, "uEye")
++        lit = lit(Shaders.LIT_FRAGMENT)
++        inStudio = null
+         quadrant = GLES20.glGetUniformLocation(textured.id, "uQuadrant")
+         texMatrixLocation = GLES20.glGetUniformLocation(textured.id, "uTexMatrix")
+     }
+ 
++    private fun lit(fragment: String) = Program(Shaders.LIT_VERTEX, fragment, listOf("aPosition" to 3, "aNormal" to 3, "aColor" to 4, "aSurface" to 3))
++
+     /** Without a [live] picture only what does not need one. */
+     fun draw(scene: PaneScene, grid: GridLayout, live: Boolean) {
+         val p = scene.pane
+@@ -49,11 +54,11 @@ class Painter {
+         val program = when (d.mesh.format) {
+             VertexFormat.TEXTURED -> textured
+             VertexFormat.COLORED -> colored
+-            VertexFormat.LIT -> lit
++            VertexFormat.LIT -> if (studio) inStudio ?: lit(Shaders.LIT_FRAGMENT_STUDIO).also { inStudio = it } else lit
+         }
+         GLES20.glUseProgram(program.id)
+         GLES20.glUniformMatrix4fv(program.transform, 1, false, d.transform, 0)
+-        d.eye?.let { GLES20.glUniform4fv(eye, 1, it, 0) }
++        d.eye?.let { GLES20.glUniform4fv(program.eye, 1, it, 0) }
+         part?.let {
+             GLES20.glUniform4fv(quadrant, 1, it, 0)
+             GLES20.glUniformMatrix4fv(texMatrixLocation, 1, false, texMatrix, 0)
+@@ -115,6 +120,9 @@ class Painter {
+         val layout: List<Triple<Int, Int, Int>>
+         val transform: Int
+ 
++        /** Of the lit ones only. */
++        val eye: Int
++
+         init {
+             for ((type, source) in listOf(GLES20.GL_VERTEX_SHADER to vertex, GLES20.GL_FRAGMENT_SHADER to fragment)) {
+                 val shader = GLES20.glCreateShader(type)
+@@ -134,6 +142,7 @@ class Painter {
+                 Triple(GLES20.glGetAttribLocation(id, name), size, offset).also { offset += size * 4 }
+             }
+             transform = GLES20.glGetUniformLocation(id, "uTransform")
++            eye = GLES20.glGetUniformLocation(id, "uEye")
+         }
+     }
+ }
+diff --git a/core/src/main/kotlin/com/viewer360/core/CarMesh.kt b/core/src/main/kotlin/com/viewer360/core/CarMesh.kt
+index aff9589..00c3246 100644
+--- a/core/src/main/kotlin/com/viewer360/core/CarMesh.kt
++++ b/core/src/main/kotlin/com/viewer360/core/CarMesh.kt
+@@ -47,9 +47,9 @@ object CarMesh {
+ 
+     private data class Body(val car: CarDimensions, val paint: Rgba, val opacity: Float)
+ 
+-    /** The detailed body is the same for every state of the car, so the last one is kept. */
++    /** The detailed body is the same for every state of the car, so it is kept: one for this app, one in the colour of the launcher's car. */
+     @Volatile
+-    private var body: Pair<Body, List<Mesh>>? = null
++    private var bodies: List<Pair<Body, List<Mesh>>> = emptyList()
+     private var wanted: Body? = null
+     private var worker: Thread? = null
+ 
+@@ -60,13 +60,13 @@ object CarMesh {
+     @Synchronized
+     fun prepare(car: CarDimensions, model: CarModel, paint: Rgba, opacity: Float): Thread? {
+         val key = Body(car, paint, opacity)
+-        if (model != CarModel.AYLA || body?.first == key) return null
++        if (model != CarModel.AYLA || bodyFor(key) != null) return null
+         wanted = key
+         worker?.let { return it }
+         return thread(name = "car body", priority = Thread.NORM_PRIORITY - 1) {
+             while (true) {
+                 val next = synchronized(this) { wanted.also { wanted = null; if (it == null) worker = null } } ?: break
+-                if (body?.first != next) body = next to AylaMesh(next.car, next.paint, next.opacity).body()
++                if (bodyFor(next) == null) bodies = (listOf(next to AylaMesh(next.car, next.paint, next.opacity).body()) + bodies).take(2)
+             }
+         }.also { worker = it }
+     }
+@@ -93,8 +93,10 @@ object CarMesh {
+         }
+     }
+ 
++    private fun bodyFor(key: Body) = bodies.firstOrNull { it.first == key }?.second
++
+     private fun finished(car: CarDimensions, look: CarAppearance): List<Mesh>? {
+-        body?.let { (key, mesh) -> if (key == Body(car, look.paint, look.opacity)) return mesh }
++        bodyFor(Body(car, look.paint, look.opacity))?.let { return it }
+         prepare(car, look.model, look.paint, look.opacity)
+         return null
+     }
+diff --git a/core/src/main/kotlin/com/viewer360/core/ParkingView.kt b/core/src/main/kotlin/com/viewer360/core/ParkingView.kt
+new file mode 100644
+index 0000000..7591849
+--- /dev/null
++++ b/core/src/main/kotlin/com/viewer360/core/ParkingView.kt
+@@ -0,0 +1,14 @@
++package com.viewer360.core
++
++/**
++ * The car in its surroundings as AirCarLauncher shows it at low speed: seen from behind while it goes ahead, and from
++ * [back] in reverse gear. The launcher chooses where from, and what the car looks like.
++ */
++data class ParkingView(
++    val ahead: PhotoView,
++    val back: PhotoView,
++    val paint: Rgba,
++    val plate: NumberPlate = NumberPlate(),
++    /** Where the picture of the rear camera goes in reverse gear, null for nowhere. */
++    val inset: Pane? = null,
++)
+diff --git a/core/src/main/kotlin/com/viewer360/core/Scene.kt b/core/src/main/kotlin/com/viewer360/core/Scene.kt
+index 2246e91..ac41406 100644
+--- a/core/src/main/kotlin/com/viewer360/core/Scene.kt
++++ b/core/src/main/kotlin/com/viewer360/core/Scene.kt
+@@ -75,14 +75,14 @@ class SceneBuilder(rig: CameraRig) {
+             if (field != value) {
+                 field = value
+                 bowl = null
+-                faded = null
++                faded.clear()
+                 flat.clear()
+                 overlays.clear()
+             }
+         }
+ 
+     private var bowl: Map<CameraId, Mesh>? = null
+-    private var faded: Pair<PhotoView, Map<CameraId, Mesh>>? = null
++    private val faded = LinkedHashMap<PhotoView, Map<CameraId, Mesh>>()
+     private val flat = HashMap<Any, Pair<FlatView, Mesh>>()
+     private val overlays = LinkedHashMap<Any, Mesh>()
+ 
+@@ -117,8 +117,36 @@ class SceneBuilder(rig: CameraRig) {
+     /** What is around the car, for [view]. Transparent where nothing is, with the colours multiplied by the opacity. */
+     fun around(width: Int, height: Int, view: PhotoView): PaneScene {
+         val m = view.transform(rig.car)
+-        val meshes = faded?.takeIf { it.first == view }?.second ?: surroundMeshes().mapValues { view.faded(it.value, rig.car) }.also { faded = view to it }
+-        return PaneScene(Pane(0, 0, width, height), surround(m, meshes) + shadow(m))
++        return PaneScene(Pane(0, 0, width, height), surround(m, fadedMeshes(view)) + shadow(m))
++    }
++
++    /** Computing them takes a moment, and reverse gear must not wait for that: both directions of a [ParkingView] are kept. */
++    private fun fadedMeshes(view: PhotoView) = faded.getOrPut(view) {
++        while (faded.size > 2) faded.remove(faded.keys.first())
++        surroundMeshes().mapValues { view.faded(it.value, rig.car) }
++    }
++
++    /** The car and what is close around it, for [view]; transparent like [around]. In reverse gear with the way back and the rear camera. */
++    fun parking(width: Int, height: Int, view: ParkingView, car: VehicleState, options: SceneOptions, blinkOn: Boolean = true): List<PaneScene> {
++        val seen = if (car.reversing) view.back else view.ahead
++        val m = seen.transform(rig.car)
++        val eye = Mat4.eye(m) ?: return emptyList()
++        val o = options.copy(
++            model = CarModel.AYLA, paint = view.paint, plate = view.plate, carOpacity = 1f, alternate = false,
++            showTrajectory = options.showTrajectory && car.reversing,
++        )
++        val main = Pane(0, 0, width, height)
++        val direction = if (car.reversing) MainView.REAR else MainView.THREE_D
++        val draws = scenery(m, floatArrayOf(eye.x.toFloat(), eye.y.toFloat(), eye.z.toFloat(), 1f), direction, car, o, blinkOn, BlindSpotAlert.NONE, fadedMeshes(seen))
++        val labels = if (!o.showTrajectory) emptyList() else {
++            val angle = quantize(wheelAngle(car, o))
++            val mesh = cached(listOf("distances", angle, seen, main)) {
++                Guides.distances(rig.car, angle, true, LETTER * 0.8 / main.aspect, LETTER * 0.8, 1.0) { p -> Mat4.project(m, p).takeIf { abs(it.x) < 1 && abs(it.y) < 1 }?.copy(z = 0.0) }
++            }
++            listOf(Draw(mesh, Mat4.IDENTITY, Blend.ALPHA))
++        }
++        val inset = view.inset?.takeIf { car.reversing }?.let { PaneScene(it, flatDraws(it, specFor(MainView.REAR, false), MainView.REAR, car, o)) }
++        return listOfNotNull(PaneScene(main, draws + labels), inset)
+     }
+ 
+     /**
+@@ -208,11 +236,14 @@ class SceneBuilder(rig: CameraRig) {
+     }
+ 
+     /** From the ground up: shade, light of the lamps, guide lines, car, and the halos of the lamps. */
+-    private fun scenery(m: FloatArray, eye: FloatArray, view: MainView, car: VehicleState, o: SceneOptions, blinkOn: Boolean, alert: BlindSpotAlert): List<Draw> {
++    private fun scenery(
++        m: FloatArray, eye: FloatArray, view: MainView, car: VehicleState, o: SceneOptions, blinkOn: Boolean, alert: BlindSpotAlert,
++        meshes: Map<CameraId, Mesh> = surroundMeshes(),
++    ): List<Draw> {
+         val look = appearance(car, o, blinkOn)
+         val lit = look.leftIndicator || look.rightIndicator || look.reversing
+         return buildList {
+-            addAll(surround(m))
++            addAll(surround(m, meshes))
+             add(shadow(m))
+             if (lit) add(Draw(cached(listOf("shine", look.leftIndicator, look.rightIndicator, look.reversing)) { LampGlow.road(rig.car, look) }, m, Blend.ADD))
+             val side = car.signalledSide
+@@ -415,6 +446,23 @@ void main() {
+      * bright at the horizon, with two long rows of lights overhead.
+      */
+     const val LIT_FRAGMENT = """
++#define HORIZON vec3(0.93, 0.95, 0.98)
++#define ZENITH vec3(0.36, 0.47, 0.62)
++#define ROAD vec3(0.20, 0.195, 0.19)
++#define UNDER vec3(0.09)
++#define LIGHTS vec3(2.1, 2.06, 2.0)
++""" + LIT_BODY
++
++    /** The same in a dark studio, for a [ParkingView]: daylight on the car would not fit the black around it. */
++    const val LIT_FRAGMENT_STUDIO = """
++#define HORIZON vec3(0.30, 0.31, 0.33)
++#define ZENITH vec3(0.10, 0.105, 0.115)
++#define ROAD vec3(0.13)
++#define UNDER vec3(0.05)
++#define LIGHTS vec3(0.95, 0.95, 1.0)
++""" + LIT_BODY
++
++    private const val LIT_BODY = """
+ #ifdef GL_FRAGMENT_PRECISION_HIGH
+ precision highp float;
+ #else
+@@ -428,13 +476,13 @@ const vec3 SUN = vec3(0.32, 0.36, 0.876);
+ 
+ vec3 surroundings(vec3 r) {
+     float up = r.z;
+-    vec3 sky = mix(vec3(0.93, 0.95, 0.98), vec3(0.36, 0.47, 0.62), smoothstep(0.0, 0.75, up));
+-    vec3 road = mix(vec3(0.20, 0.195, 0.19), vec3(0.09), smoothstep(0.0, -0.7, up));
++    vec3 sky = mix(HORIZON, ZENITH, smoothstep(0.0, 0.75, up));
++    vec3 road = mix(ROAD, UNDER, smoothstep(0.0, -0.7, up));
+     vec3 c = mix(road, sky, smoothstep(-0.05, 0.06, up));
+     vec2 p = r.xy / max(up, 0.05);
+     float rows = smoothstep(0.15, 0.55, abs(p.x)) * (1.0 - smoothstep(0.65, 1.20, abs(p.x)));
+     rows *= 1.0 - smoothstep(1.2, 3.2, abs(p.y));
+-    return c + vec3(2.1, 2.06, 2.0) * rows * smoothstep(0.1, 0.35, up);
++    return c + LIGHTS * rows * smoothstep(0.1, 0.35, up);
+ }
+ 
+ void main() {
+diff --git a/core/src/test/kotlin/com/viewer360/core/ParkingViewTest.kt b/core/src/test/kotlin/com/viewer360/core/ParkingViewTest.kt
+new file mode 100644
+index 0000000..ad21dfd
+--- /dev/null
++++ b/core/src/test/kotlin/com/viewer360/core/ParkingViewTest.kt
+@@ -0,0 +1,54 @@
++package com.viewer360.core
++
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class ParkingViewTest {
++    private val rig = CameraRig.nominal(CarDimensions.AYLA)
++    private val car = rig.car
++
++    /** As the launcher sends it: metres from the front axle to the tail, to the right, and up. */
++    private fun from(eye: V3, fade: Fade = Fade()): PhotoView {
++        val world = Mat4.multiply(Mat4.perspective(30.0, 1280.0 / 720, 4.0, 30.0), Mat4.lookAt(eye, V3(0.0, 0.0, 0.4), V3(0.0, 0.0, 1.0)))
++        val axes = floatArrayOf(0f, -1f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, car.frontAxleY.toFloat(), 0f, 1f)
++        return PhotoView(Mat4.multiply(world, axes), 0.0, fade = fade)
++    }
++
++    private val inset = Pane(100, 400, 500, 290)
++    private val view = ParkingView(from(V3(-2.5, -8.0, 6.0)), from(V3(-1.5, 7.0, 7.5)), Rgba(0.8f, 0.2f, 0.02f), NumberPlate("B 2708 FMN", white = true), inset)
++
++    private fun eye(s: PaneScene) = s.draws.first { it.mesh.format == VertexFormat.LIT }.eye!!
++
++    @Test
++    fun `is seen from behind ahead and from the front in reverse`() {
++        CarMesh.prepare(car, CarModel.AYLA, view.paint, 1f)?.join()
++        val b = SceneBuilder(rig)
++        val ahead = b.parking(1280, 720, view, VehicleState(), SceneOptions())
++        val back = b.parking(1280, 720, view, VehicleState(reversing = true), SceneOptions())
++        assertEquals(-8.0, eye(ahead[0])[1].toDouble(), 0.05)
++        assertEquals(7.0, eye(back[0])[1].toDouble(), 0.05)
++        assertEquals("no rear camera while going ahead", 1, ahead.size)
++        assertEquals(listOf(Pane(0, 0, 1280, 720), inset), back.map { it.pane })
++        assertEquals(setOf(CameraId.REAR), back[1].draws.mapNotNull { it.camera }.toSet())
++        // The way back, and how far it is.
++        assertTrue(back[0].draws.count { it.mesh.format == VertexFormat.COLORED } > ahead[0].draws.count { it.mesh.format == VertexFormat.COLORED } + 1)
++    }
++
++    @Test
++    fun `both directions stay at hand`() {
++        val b = SceneBuilder(rig)
++        fun road(reversing: Boolean) = b.parking(1280, 720, view, VehicleState(reversing = reversing), SceneOptions())[0].draws.first { it.camera != null }.mesh
++        val ahead = road(false)
++        val back = road(true)
++        assertTrue(ahead !== back)
++        assertTrue(ahead === road(false) && back === road(true))
++    }
++
++    @Test
++    fun `two paints of the car stay at hand`() {
++        val blue = Rgba(0.1f, 0.27f, 0.58f)
++        for (p in listOf(view.paint, blue)) CarMesh.prepare(car, CarModel.AYLA, p, 1f)?.join()
++        for (p in listOf(view.paint, blue)) assertEquals(null, CarMesh.prepare(car, CarModel.AYLA, p, 1f))
++    }
++}
+diff --git a/docs/LATAR_LAUNCHER.md b/docs/LATAR_LAUNCHER.md
+index 89b4ce3..477fab0 100644
+--- a/docs/LATAR_LAUNCHER.md
++++ b/docs/LATAR_LAUNCHER.md
+@@ -36,6 +36,7 @@ Semua lewat `Messenger`. Ke 360 Viewer:
+ |---|---|---|
+ | 1 | Mulai, atau ganti ukuran/sudut | `replyTo` = Messenger launcher, `data` seperti di bawah |
+ | 2 | Berhenti | – |
++| 4 | Pantau gigi mundur (versi pesan 2) | `arg1` 1 = mulai, 0 = berhenti; `arg2` 1 = launcher sendiri yang menampilkan arah mundur; `replyTo` |
+ 
+ | Kunci di `data` | Jenis | |
+ |---|---|---|
+@@ -47,7 +48,7 @@ Semua lewat `Messenger`. Ke 360 Viewer:
+ | `fade` | float[4] | boleh kosong. Meter dari bodi: mulai memudar dan hilang di belakang mobil, lalu di sisi penonton. Bawaan 3, 8, 1, 2.4 |
+ | `fps` | int | 1–30, bawaan 15 |
+ 
+-Balasannya `what` = 3, `arg2` = versi pesan (1), `arg1`:
++Balasannya `what` = 3, `arg2` = versi pesan (2 sejak 0.12.0), `arg1`:
+ 
+ | `arg1` | Arti | Yang sebaiknya dilakukan launcher |
+ |---|---|---|
+@@ -60,6 +61,35 @@ Balasannya `what` = 3, `arg2` = versi pesan (1), `arg1`:
+ 
+ Kirim 1 di `onResume`, setiap ukuran berubah, dan setiap mobil diganti. Kirim 2 di `onPause`, **sebelum** surface dilepas.
+ 
++## Tampilan parkir
++
++Sejak versi pesan 2, 360 Viewer juga bisa menggambar **mobilnya** (model 3D Ayla 1.2 R 2017) di tengah gambar kamera, dari dua sudut
++sekaligus: satu untuk maju, satu untuk mundur. Saat gigi mundur masuk, sudutnya langsung berganti di sini, tanpa menunggu launcher.
++Kirim pesan 1 dengan tambahan:
++
++| Kunci di `data` | Jenis | |
++|---|---|---|
++| `camera`, `fade` | | sudut untuk maju; `middle` 0 dan tanpa `wheelbase`. Kedalamannya (baris ke-3) dipakai, jadi jarak dekat dan jauhnya harus pas |
++| `reverse` | Bundle | `camera` dan `fade` untuk mundur. Kunci ini yang menyalakan tampilan parkir |
++| `paint` | float[3] | warna cat |
++| `plate` | String | nomor pelat, papan putih |
++| `inset` | int[4] | boleh kosong. Kiri, atas, lebar, tinggi kotak untuk gambar kamera belakang; terisi hanya saat mundur |
++
++Saat mundur ada garis lintasan dan jaraknya, mengikuti setelan *Garis jalur*. Sensor parkir, sein, pintu, dan lampu mundur ikut tampil.
++Di luar jangkauannya gambar ini transparan; latar studionya digambar launcher.
++
++### Siapa yang menampilkan arah mundur
++
++Setelah pesan 4, 360 Viewer membalas `what` = 5 sekarang dan pada setiap perubahan: `arg1` bit 1 = gigi mundur, bit 2 = mode Demo;
++`arg2` = versi pesan. Tidak ada balasan berarti versinya lebih lama. Kalau belum diizinkan, balasannya `what` = 3, `arg1` = 5.
++
++Selama `arg2` pesan 4 bernilai 1, 360 Viewer **tidak** membuka layarnya sendiri saat mundur. Layarnya tetap terbuka kalau gambar di
++launcher belum tampil 1,2 detik sesudah gigi mundur masuk, kameranya gagal, atau launcher menarik pesannya di tengah mundur. Jadi
++launcher hanya boleh mengirim 1 selama tampilannya benar-benar terlihat: di depan, tanpa dialog di atasnya, dan gambarnya terus datang.
++
++Sinyalnya berasal dari *Pantau sinyal kendaraan di latar belakang*; kalau itu mati, launcher tidak pernah tahu gigi mundur masuk.
++*Setelan → Diagnostik → mundur* menirukannya.
++
+ ## Matriks kamera
+ 
+ Sama dengan `world.vert`, jadi ikut berubah kalau angka di sana diubah. Sumbunya: meter dari as roda depan ke arah buntut, meter ke
+-- 
+2.43.0
+
