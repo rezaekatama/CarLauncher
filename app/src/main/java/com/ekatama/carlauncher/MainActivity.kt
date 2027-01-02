@@ -81,6 +81,8 @@ class MainActivity : Activity() {
     private lateinit var joltSensor: JoltSensor
     private lateinit var receiver: TyreReceiver
     private lateinit var carLights: CarLights
+    private lateinit var camera: CameraScene
+    private var cameraTold = false   // that 360 Viewer does not allow it
     private var resumed = false
     private val io = Executors.newSingleThreadExecutor()
 
@@ -186,6 +188,15 @@ class MainActivity : Activity() {
                 applyGraphics()
             }
         }
+        camera = CameraScene(this) { s ->
+            scene.update { cameraLive = s == CameraState.LIVE }
+            if (s == CameraState.NOT_ALLOWED && !cameraTold) {
+                cameraTold = true
+                Toast.makeText(this, s.text, Toast.LENGTH_LONG).show()
+            }
+        }
+        camera.stance = dress().car.stance
+        scene.onCameraSurface = camera::draw
         ui = FrameLayout(this)
         sheet = FrameLayout(this).apply {
             visibility = View.GONE
@@ -258,6 +269,7 @@ class MainActivity : Activity() {
         if (permitting && sheetOpen) showSettings(settingsY)
         permitting = false
         applyShake()
+        applyCamera()
     }
 
     override fun onPause() {
@@ -266,6 +278,7 @@ class MainActivity : Activity() {
         resumed = false
         AutoReturn.hidden()
         joltSensor.stop()
+        camera.stop()
         scene.onPause()
         super.onPause()
     }
@@ -279,6 +292,7 @@ class MainActivity : Activity() {
         media.stop()
         MapsNav.onChange = null
         nav.stop()
+        camera.close()
         super.onStop()
     }
 
@@ -988,13 +1002,36 @@ class MainActivity : Activity() {
             })
         }
 
-        choice(
-            R.string.s_scenery, "scenery",
-            listOf(BY_PLACE to getString(R.string.auto)) + Scenery.entries.map { s -> s.key.takeIf { s != Scenery.CITY } to getString(s.label) },
-        ) {
-            val s = scenery()
-            scene.update { scenery = s }
-            place?.let(::onPlace)
+        val cameraOn = camera.found && prefs.getBoolean(CAMERA, false)
+        val chosen = prefs.getString("scenery", null)
+        val sceneries: List<Pair<String?, String>> = listOf(BY_PLACE to getString(R.string.auto)) + Scenery.entries.map { s -> s.key.takeIf { s != Scenery.CITY } to getString(s.label) }
+        fun setCamera(v: Boolean) {
+            prefs.edit().putBoolean(CAMERA, v).apply()
+            cameraTold = false
+            applyCamera()
+        }
+        row(
+            R.string.s_scenery,
+            sceneries.map { (key, text) ->
+                Triple(text, !cameraOn && key == chosen) {
+                    prefs.edit().putString("scenery", key).apply()
+                    val s = scenery()
+                    scene.update { this.scenery = s }
+                    setCamera(false)
+                    place?.let(::onPlace)
+                    refresh()
+                }
+            } + if (camera.found) listOf(Triple(getString(R.string.l_camera), cameraOn) { setCamera(true); refresh() }) else emptyList(),
+        )
+        if (cameraOn) {
+            val otherwise = getString(R.string.camera_else, sceneries.firstOrNull { it.first == chosen }?.second ?: getString(Scenery.CITY.label))
+            val seen = hint(h = 48f)
+            seen.post(object : Runnable {
+                override fun run() {
+                    seen.text = "${getString((camera.state ?: CameraState.STARTING).text)}. $otherwise"
+                    if (seen.isAttachedToWindow) seen.postDelayed(this, 1_000)
+                }
+            })
         }
         if (guide != null || Scenery.of(prefs.getString("scenery", null)) == Scenery.CITY) {
             val fixed = prefs.getString("city", null)
@@ -1257,7 +1294,15 @@ class MainActivity : Activity() {
     private fun applyDress() {
         val d = dress()
         scene.update { dress = d }
+        camera.stance = d.car.stance
         placeTyres()
+    }
+
+    /** The surroundings from 360 Viewer instead of the scenery, if it is there and the user wants them. */
+    private fun applyCamera() {
+        val on = prefs.getBoolean(CAMERA, false) && camera.found
+        if (on && resumed) camera.start() else camera.stop()
+        scene.update { cameraWanted = on }
     }
 
     /** They were put where an Ayla has its tyres; other cars have them elsewhere. */
@@ -1667,6 +1712,7 @@ class MainActivity : Activity() {
         const val PAGES = 3
         const val GAP = 22f
         const val DEMO_KMH = 60
+        const val CAMERA = "camera_360"
         const val BY_PLACE = "auto"   // the scenery that follows the GPS
         const val TYRE_LIMIT = 28   // psi
         const val TYRE_TAG_MS = 6_000L

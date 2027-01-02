@@ -24,6 +24,8 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
         <intent><action android:name="android.intent.action.DIAL" /></intent>
+        <!-- 360 Viewer: the surroundings of the car from its cameras -->
+        <intent><action android:name="com.viewer360.app.BACKDROP" /></intent>
     </queries>
 
     <application

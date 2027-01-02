@@ -42,7 +42,7 @@ async function tex(n,rep,mip,premul){let i=n;if(typeof n=='string'){i=new Image;
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
  if(mip){gl.generateMipmap(gl.TEXTURE_2D);const e=gl.getExtension('EXT_texture_filter_anisotropic');if(e)gl.texParameterf(gl.TEXTURE_2D,e.TEXTURE_MAX_ANISOTROPY_EXT,4)}return t}
 const part=q('part','sore'),wx=q('wx','cloud'),key=part+'_'+wx;
-const [land_,grass,water,sky,city,road,wall,car,rim,glow,rain,scrim,blur,glass,roadLite,roadStill,plain,plainBody,tyre,paddy,tea,stand,tread]=await Promise.all([['flat','land'],['world','grass'],['world','water'],['flat','sky'],['flat','city'],['world','road'],['world','wall'],['body','car'],['rim','rim'],['flat','glow'],['flat','rain'],['flat','scrim'],['flat','blur'],['flat','glass'],['world','road_lite'],['world','road_still'],['flat','plain'],['body','plain'],['flat','tyre'],['world','paddy'],['world','tea'],['stand','stand'],['flat','tread']].map(([v,f])=>prog(v+'.vert',f+'.frag')));
+const [land_,grass,water,sky,city,road,wall,car,rim,glow,rain,scrim,blur,glass,roadLite,roadStill,plain,plainBody,tyre,paddy,tea,stand,tread,bare]=await Promise.all([['flat','land'],['world','grass'],['world','water'],['flat','sky'],['flat','city'],['world','road'],['world','wall'],['body','car'],['rim','rim'],['flat','glow'],['flat','rain'],['flat','scrim'],['flat','blur'],['flat','glass'],['world','road_lite'],['world','road_still'],['flat','plain'],['body','plain'],['flat','tyre'],['world','paddy'],['world','tea'],['stand','stand'],['flat','tread'],['flat','bare']].map(([v,f])=>prog(v+'.vert',f+'.frag')));
 const SC=JSON.parse(await text('scenery.json'))[q('scn','kota')],street=SC.ground=='street';
 // a city is put together from the pictures in city.webp, as in Skyline.kt
 let CITY,strips;const picture=async n=>{const i=new Image;i.src=A+'tex/'+n;await i.decode();return i};
@@ -64,9 +64,12 @@ const over=()=>{gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
 const ST=CAR.stance||{wheelbase:2.455,radius:.29,rolls:.2915,inside:1.375,tread:.16,rims:[[1050,848,77.4,144.9,0],[1671.5,696,35.5,102.5,.03]],shadow:[-.95,3.45,1.8],outline:[905,795,1584],tyres:[1242,550.5,59,102,1202,620.5,47,30,1556,475.5,30,71,1534.5,523,37,25]},RIMS=ST.rims,CELLS=[0,10,24,45];
 const fogA=+q('fog',0),rainA=+q('rain',0),flash=+q('flash',0),wet=Math.min(1,rainA*1.2);
 const LAND=1.7,lite=q('lite',0)!=0,haze=L.slice(0,3),lamp=L[19],beam=q('beam','')===''?lamp:+q('beam')?Math.max(lamp,.8):0;
-function scene(m){backdrop(m);gl.disable(gl.BLEND);road_(m);walls(m);over();car_(m,1);rims(m);glows(bob[0]);if(rainA>0)rain_(m);over();scrim_()}
-function backdrop(m){gl.disable(gl.BLEND);
- use(sky);f('uRect',-ox,-oy,DW,297+oy+16);samp('uSkyA',0,T.sky);samp('uSkyB',1,T.sky);f('uMix',0);f('uPan',m.sky);f('uSpan',DW/1827);f('uHaze',...haze);f('uFog',fogA);f('uFlash',flash);draw();
+const cam=q('cam',0)!=0;
+function sky_(m){use(sky);f('uRect',-ox,-oy,DW,297+oy+16);samp('uSkyA',0,T.sky);samp('uSkyB',1,T.sky);f('uMix',0);f('uPan',m.sky);f('uSpan',DW/1827);f('uHaze',...haze);f('uFog',fogA);f('uFlash',flash);draw()}
+// what is around the picture of the 360 degree cameras; the picture itself comes from another app
+function surroundings(m){gl.disable(gl.BLEND);sky_(m);over();use(bare);f('uHaze',...haze);f('uTint',...L.slice(8,11));f('uFog',fogA);f('uAlpha',1);f('uRect',-ox,297,DW,DH-oy-297);draw()}
+function scene(m){if(cam)surroundings(m);else{backdrop(m);gl.disable(gl.BLEND);road_(m);walls(m)}over();car_(m,1);rims(m);glows(bob[0]);if(rainA>0)rain_(m);over();scrim_()}
+function backdrop(m){gl.disable(gl.BLEND);sky_(m);
  over();if(T.hills){use(land_);f('uHaze',...haze);f('uTint',L[3]*1.05,L[4]*1.12,L[5]*1.3);f('uMist',.3);layer([,2048,304-CITY.hills,CITY.hills],m.hills,T.hills,Math.min(1,L[6]*.6+.4)*(1-fogA*.85))}
  use(street?city:land_);f('uHaze',...haze);f('uTint',...L.slice(3,6).map(x=>x*(street?1:LAND)));f('uLights',street?L[7]*L[7]*CITY.glow:0);const clear=street?L[6]*.65+.35:Math.min(1,L[6]*.6+.4);
  const forest=SC.ground=='forest',cn=Math.min(1,clear*1.35)*(1-fogA*.7);f('uMist',forest?.18:.3);if(street)samp('uGlow',1,T.farGlow);layer(SC.far,m.far,T.far,(forest?Math.min(1,clear*1.25):clear)*(1-fogA*.85));if(forest)f('uMist',0);if(SC.lights){use(city);f('uHaze',...haze);f('uTint',...L.slice(3,6).map(x=>x*LAND));f('uLights',L[7]*L[7]*.9)}if(T.nearGlow)samp('uGlow',1,T.nearGlow);if(SC.near)layer(SC.near,m.near,T.near,forest||SC.row?(.5+.5*cn)*(1-fogA*.5):cn);if(!street)ground(m,clear*(1-fogA*.7))}
@@ -133,14 +136,14 @@ function panes(){if(q('glass',1)==0)return;over();use(glass);samp('uTex',0,B2.t)
 const screen=()=>{gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H)};
 let still;
 function bake(m){blurred(m);still=still||fbo(W,H);gl.bindFramebuffer(gl.FRAMEBUFFER,still.f);gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);over();
- use(roadStill);samp('uSkyA',1,T.sky);samp('uSkyB',2,T.sky);f('uMix',0);f('uPan',m.sky);f('uHaze',...haze);f('uTint',...L.slice(8,11));f('uFog',fogA);f('uWet',wet);f('uShadow',L[18]);f('uUnder',...ST.shadow);f('uLamp',beam);f('uOrg',-14,-9,0);f('uAxA',214,0,0);f('uAxB',0,18,0);draw();
+ if(!cam){use(roadStill);samp('uSkyA',1,T.sky);samp('uSkyB',2,T.sky);f('uMix',0);f('uPan',m.sky);f('uHaze',...haze);f('uTint',...L.slice(8,11));f('uFog',fogA);f('uWet',wet);f('uShadow',L[18]);f('uUnder',...ST.shadow);f('uLamp',beam);f('uOrg',-14,-9,0);f('uAxA',214,0,0);f('uAxB',0,18,0);draw()}
  car_(m,0);glows();over();scrim_();if(!rainA)panes()}
 function stillPicture(){if(!bob[0]&&!bob[1]){use(plain);f('uRect',-ox,-oy,DW,DH);samp('uTex',0,still.t);draw();return}
  use(plainBody);samp('uTex',0,still.t);const part=(x,y,w,h,on)=>{f('uRect',x,y,w,h);f('uPart',(x+ox)/DW,(y+oy)/DH,w/DW,h/DH);body(on)};
  part(-ox,-oy,DW,128+oy);part(-ox,687.5,DW,DH-oy-687.5);part(-ox,128,722+ox,559.5);part(1622,128,DW-ox-1622,559.5);part(722,128,900,559.5,1)}
-function frameLite(m){if(!still)bake(m);screen();backdrop(m);gl.disable(gl.BLEND);
+function frameLite(m){if(!still)bake(m);screen();if(cam)surroundings(m);else{backdrop(m);gl.disable(gl.BLEND);
  use(roadLite);f('uDist',m.d);samp('uTex',0,T.road);f('uTint',...L.slice(8,11));f('uSmear',Math.min(1,m.v/7));f('uStep',m.v/30);f('uLamp',lamp);f('uPool',+street);f('uOrg',-14,-9,0);f('uAxA',214,0,0);f('uAxB',0,18,0);draw();
- walls(m);over();stillPicture();rims(m);if(rainA)rain_(m);tyres(m);if(rainA)panes()}
+ walls(m)}over();stillPicture();rims(m);if(rainA)rain_(m);tyres(m);if(rainA)panes()}
 function frame(m){if(lite)return frameLite(m);blurred(m);screen();scene(m);tyres(m);panes()}
 const m={v:+q('v',0)/3.6,d:0,a:0,turn:+q('turn',0),t:0,sky:0,far:0,near:0,shine:0,field:0,block:0,hills:0},adv=dt=>{const s=m.v*dt;m.d=(m.d+s)%24;m.field=(m.field+s)%96;m.block=(m.block+s)%2304;m.a=(m.a+s/ST.rolls)%(2*Math.PI);m.turn=(m.turn+Math.min(s/ST.rolls*16/2/Math.PI,.15))%1;m.t+=dt;m.sky=(m.sky+s*2e-5)%1;m.hills=(m.hills+s*.25/2048)%1;m.far=(m.far+s*SC.far[4]/SC.far[1])%1;if(SC.near)m.near=(m.near+s*SC.near[4]/SC.near[1])%1;m.shine=(m.shine+s/60)%1};
 window.step=(dt,v=m.v)=>{m.v=v;adv(dt);frame(m)};

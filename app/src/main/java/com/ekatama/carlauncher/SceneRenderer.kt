@@ -3,10 +3,12 @@ package com.ekatama.carlauncher
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.opengl.GLES11Ext.GL_TEXTURE_EXTERNAL_OES
 import android.opengl.GLES20.*
 import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
 import android.util.Log
+import android.view.Surface
 import org.json.JSONArray
 import org.json.JSONObject
 import java.nio.ByteBuffer
@@ -86,6 +88,18 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
 
     /** The headlights: on, off, or null for as dark as it is outside. */
     @Volatile var headlights: Boolean? = null
+
+    /** Show what the cameras see around the car, as long as [cameraLive]; the scenery when they see nothing. */
+    @Volatile var cameraWanted = false
+    @Volatile var cameraLive = false
+
+    /** Receives the surface for the camera picture, its size and [cameraMatrix]: again after every change. On the GL thread. */
+    @Volatile var onCameraSurface: (Surface, Int, Int, FloatArray) -> Unit = { _, _, _, _ -> }
+
+    /** A new camera picture waits to be drawn. On the main thread. */
+    @Volatile var onCameraFrame: () -> Unit = {}
+
+    private val picture = CameraPicture { onCameraFrame() }
 
     /** Receives the average frame time about every two seconds of animation. */
     @Volatile var onFrameTime: ((Float) -> Unit)? = null
@@ -189,6 +203,8 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
     private lateinit var pPlain: Program
     private lateinit var pBody: Program
     private lateinit var pTyre: Program
+    private lateinit var pBare: Program
+    private var pCamera: Program? = null                // made when it is needed: not every old GPU may know how
     private var cur = Program(0)
 
     private var tRoad = 0
@@ -208,6 +224,8 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
     private var stillPanels: List<GlassPanel>? = null   // the panels drawn into it
     private var stillAge = -1                           // frames since it was drawn; -1 = not valid
     private var stale = false                           // sky or weather moved on since it was drawn
+    private var stillCamera = false                     // it was drawn to lie on the camera picture
+    private var blurAge = 0                             // frames since the glass got its camera picture
     private var changing = true
     private var beam = -1f                              // of the headlights, 0..1; -1 = not drawn yet
 
@@ -236,7 +254,9 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
     private var rain = 0f
     private var mist = 0f                               // what the weather brings
     private var veil = 0f                               // haze that hides the change to another scenery
-    private val fog get() = max(mist, veil)
+    private val fog get() = max(mist, veil * (1 - camera))
+    private var camera = 0f                             // how much of the camera picture shows, 0..1
+    private var cameraFor: Viewport? = null             // the screen its surface was made for
     private var thunder = false
     private var shapes = emptyList<TyreShape>()
     private val stance get() = shownDress.car.stance
@@ -301,6 +321,11 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         pPlain = program("flat", "plain")
         pBody = program("body", "plain")
         pTyre = program("flat", "tyre")
+        pBare = program("flat", "bare")
+        pCamera = null
+        picture.abandon()
+        cameraFor = null
+        camera = 0f
 
         tRoad = upload(bitmap("road.png"), GL_REPEAT, GL_REPEAT)
         loadingCar = false
@@ -363,6 +388,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         val now = System.nanoTime()
         val raw = if (lastNs == 0L) 0f else (now - lastNs) / 1e9f
         lastNs = now
+        tendCamera()
         advance(min(raw, 0.1f))
         measure(raw)
 
@@ -396,9 +422,10 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
 
     private fun drawLite(s: Target, a: Target, b: Target) {
         // panels that are fading, or have rain falling behind them, cannot be part of the still picture
-        val baked = if (glass >= 1f && rain <= 0.01f) panels else emptyList()
+        // and neither can those with the camera picture behind them, which is new all the time
+        val baked = if (glass >= 1f && rain <= 0.01f && camera == 0f) panels else emptyList()
         val covered = sheet >= 1f
-        if (stillAge < 0 || baked !== stillPanels && baked != stillPanels || stale && (!changing || stillAge >= 8)) {
+        if (stillAge < 0 || stillCamera != (camera > 0f) || baked !== stillPanels && baked != stillPanels || stale && (!changing || stillAge >= 8)) {
             blurScene(s, a, b)
             val t = still ?: target(surfW, surfH).also { still = it }
             glBindFramebuffer(GL_FRAMEBUFFER, t.fbo)
@@ -406,7 +433,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
             glClearColor(0f, 0f, 0f, 0f)
             glClear(GL_COLOR_BUFFER_BIT)
             over()
-            roadStill()
+            if (camera == 0f) roadStill()
             car(moving = false)
             glows(0f)
             over()
@@ -416,16 +443,28 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
             panes(baked, pressed = false)
             stillPanels = baked
             stillAge = 0
+            stillCamera = camera > 0f
             stale = changing
+            blurAge = 0
+        } else if (camera > 0f && !covered && (camera < 1f || ++blurAge >= 4)) {
+            blurScene(s, a, b)
+            blurAge = 0
         }
         stillAge++
 
         screen()
         if (!covered) {
-            backdrop()
-            glDisable(GL_BLEND)
-            roadLite()
-            walls()
+            if (camera < 1f) {
+                backdrop()
+                glDisable(GL_BLEND)
+                roadLite()
+                walls()
+            }
+            if (camera > 0f) {
+                over()
+                if (camera < 1f) roadStill()   // not in the still picture now
+                surroundings()
+            }
             over()
             stillPicture(still!!)
             rims()
@@ -548,6 +587,9 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         panSky = (panSky + step * 2e-5) % 1.0
         for (l in land.strips) l.pan = (l.pan + step * l.pace / l.w) % 1.0
         panShine = (panShine + step / SHINE_M) % 1.0
+        picture.update()
+        val seen = if (cameraWanted && cameraLive && picture.current) 1f else 0f
+        camera += (seen - camera).coerceIn(-dt / 0.3f, dt / 0.6f)
         val road = road
         val felt = when (road) {
             Road.FELT -> jolt
@@ -652,7 +694,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         // an open sheet hides everything that moves
         val hidden = lite && sheet >= 1f && sheetTarget >= 1f && !stale
         val busy = !hidden && (speed > 0f || targetSpeed > 0f || shaking || warning || rain > 0f || flash > 0f || thunder || changing ||
-            lite && stale || glass != glassTarget || sheet != sheetTarget)
+            lite && stale || camera != seen || glass != glassTarget || sheet != sheetTarget)
         if (busy != animating) {
             animating = busy
             onNeedsFrames(busy)
@@ -684,10 +726,13 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
     private val step get() = speed / if (lite) 30f else 60f
 
     private fun scene() {
-        backdrop()
-        glDisable(GL_BLEND)
-        road()
-        walls()
+        if (camera < 1f) {
+            backdrop()
+            glDisable(GL_BLEND)
+            road()
+            walls()
+        }
+        if (camera > 0f) surroundings()
         over()
         car(moving = true)
         rims()
@@ -697,13 +742,67 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         scrim()
     }
 
+    /** The camera picture, with sky and bare ground where it ends. Until it shows in full, it lies over the scenery. */
+    private fun surroundings() {
+        if (camera < 1f) {
+            glEnable(GL_BLEND)
+            glBlendColor(0f, 0f, 0f, camera)
+            glBlendFunc(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA)
+        } else {
+            glDisable(GL_BLEND)
+        }
+        sky()
+        over()
+        use(pBare)
+        rgb("uHaze", HAZE)
+        rgb("uTint", ROAD)
+        f("uFog", fog)
+        f("uAlpha", camera)
+        f("uRect", -vp.offX, HORIZON, vp.dw, vp.dh - vp.offY - HORIZON)
+        draw()
+        use(pCamera ?: return)
+        glActiveTexture(GL_TEXTURE0)
+        glBindTexture(GL_TEXTURE_EXTERNAL_OES, picture.texture)
+        glUniform1i(cur.loc("uTex"), 0)
+        glUniformMatrix4fv(cur.loc("uCrop"), 1, false, picture.crop, 0)
+        f("uAlpha", camera)
+        f("uRect", -vp.offX, -vp.offY, vp.dw, vp.dh)
+        draw()
+    }
+
+    /** At once. What was around the car now must not be seen when the launcher comes back. On the GL thread. */
+    fun dropCamera() {
+        picture.close()
+        cameraFor = null
+        camera = 0f
+    }
+
+    /** Has a surface ready for the camera picture while it is wanted, and lets go of it after it has faded. */
+    private fun tendCamera() {
+        if (!cameraWanted) {
+            cameraFor = null
+            if (picture.surface != null && camera == 0f) picture.close()
+            return
+        }
+        if (cameraFor === vp) return
+        cameraFor = vp
+        if (pCamera == null) pCamera = program("flat", "camera")
+        val (w, h) = cameraSize(surfW, surfH)
+        onCameraSurface(picture.open(w, h), w, h, cameraMatrix(vp))
+    }
+
     /** Sky and skyline. */
     private fun backdrop() {
+        glDisable(GL_BLEND)
+        sky()
+        skyline()
+    }
+
+    private fun sky() {
         val a = skyA!!
         val x0 = -vp.offX
-        glDisable(GL_BLEND)
         use(pSky)
-        f("uRect", x0, -vp.offY, vp.dw, 297f + vp.offY + 16f)
+        f("uRect", x0, -vp.offY, vp.dw, HORIZON + vp.offY + 16f)
         tex("uSkyA", 0, a.id)
         tex("uSkyB", 1, (skyB ?: a).id)
         f("uMix", skyMix)
@@ -713,7 +812,9 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         f("uFog", fog)
         f("uFlash", flash)
         draw()
+    }
 
+    private fun skyline() {
         over()
         land.hills?.let {
             use(pLand)
@@ -1112,7 +1213,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
         // one street light every 24 m, in step with the posts
         f("uShine", if (moving) panShine.toFloat() else 0f, dist.toFloat() / 24f)
         rgb("uHaze", HAZE)
-        f("uLamp", if (moving) lamp * pool else 0f)
+        f("uLamp", if (moving) lamp * pool * (1 - camera) else 0f)
         val a = land.around
         f("uAround", look[CITY] * LAND * a[0], look[CITY + 1] * LAND * a[1], look[CITY + 2] * LAND * a[2], a[3])
         body(moving)
@@ -1357,6 +1458,7 @@ class SceneRenderer(private val context: Context, dress: Dress, private val onNe
 
     companion object {
         const val RAIL_W = 148f
+        private const val HORIZON = 297f   // as in world.vert
         private val TYRE_ORDER = listOf(Wheel.REAR_RIGHT, Wheel.FRONT_RIGHT, Wheel.REAR_LEFT, Wheel.FRONT_LEFT)
         private const val TAG = "Scene"
         /** Metres until the mirrored surroundings repeat. Longer than life, so they glide instead of flicker. */

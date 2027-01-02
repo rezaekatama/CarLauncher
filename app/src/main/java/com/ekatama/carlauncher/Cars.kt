@@ -164,6 +164,9 @@ class Stance(json: JSONObject? = null) {
     val inside = json.metres("inside", 1.375f)
     val tread = json.metres("tread", 0.16f)
 
+    /** The line through the middle of the car, in metres across the road. */
+    val middle get() = (outside + inside + tread) / 2
+
     /** The front and the rear wheel in the picture of 1800x1119: centre, half width and height, tilt. */
     val rims = json?.getJSONArray("rims")?.let { a -> List(a.length()) { a.getJSONArray(it).floats() } }
         ?: listOf(floatArrayOf(1050f, 848f, 77.4f, 144.9f, 0f), floatArrayOf(1671.5f, 696f, 35.5f, 102.5f, 0.03f))

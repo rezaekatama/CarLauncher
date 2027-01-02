@@ -27,6 +27,13 @@
     <string name="play_pause">Putar atau jeda</string>
     <string name="next">Berikutnya</string>
     <string name="s_scenery">Pemandangan</string>
+    <string name="camera_live">Kamera tampil sebagai latar</string>
+    <string name="camera_starting">Membuka kamera lewat 360 Viewer</string>
+    <string name="camera_paused">360 Viewer sedang memakai kameranya, latarnya kembali sendiri sesudah itu</string>
+    <string name="camera_none">Kamera tidak bisa dipakai atau sedang dipakai aplikasi lain, dicoba lagi saat launcher dibuka kembali</string>
+    <string name="camera_not_allowed">Belum diizinkan: nyalakan Setelan › Latar untuk AirCarLauncher di aplikasi 360 Viewer</string>
+    <string name="camera_invalid">360 Viewer tidak mengenali permintaan launcher, perbarui kedua aplikasi</string>
+    <string name="camera_else">Tanpa gambar kamera, tampil: %1$s</string>
     <string name="s_city">Suasana kota</string>
     <string name="city_here">Sesuai lokasi (%1$s)</string>
     <string name="city_pick">Pilih kota…</string>
@@ -39,6 +46,7 @@
     <string name="l_paddy">Sawah</string>
     <string name="l_lake">Danau</string>
     <string name="l_sea">Laut</string>
+    <string name="l_camera">Kamera 360</string>
     <string name="s_car">Mobil</string>
     <string name="s_colour">Warna mobil</string>
     <string name="s_plate">Nomor plat</string>

@@ -142,6 +142,43 @@ class LogicTest {
     }
 
     @Test
+    fun `camera picture has the perspective of the road`() {
+        for ((w, h) in listOf(1672 to 941, 1280 to 720, 1920 to 720, 1280 to 800)) {
+            val v = Viewport(w, h)
+            val m = cameraMatrix(v)
+            // the front and the rear tyre on the ground, a place far ahead and one above the road
+            for ((s, t, up) in listOf(Triple(0f, 0f, 0f), Triple(2.455f, 0f, 0f), Triple(40f, 9f, 0f), Triple(3f, 5f, 1.5f))) {
+                val clip = FloatArray(4) { m[it] * s + m[4 + it] * t + m[8 + it] * up + m[12 + it] }
+                // as in world.vert
+                val x = 0.627f + s * 0.650f - t * 0.760f
+                val z = 4.140f + s * 0.760f + t * 0.650f
+                assertEquals(1004f + 1473f * x / z, (clip[0] / clip[3] + 1) / 2 * v.dw - v.offX, 0.05f)
+                assertEquals(297f + 1473f * (1.006f - up) / z, (1 - clip[1] / clip[3]) / 2 * v.dh - v.offY, 0.05f)
+                assertEquals(z - 1, clip[2], 0.001f)
+                assertEquals(z, clip[3], 0.001f)
+            }
+        }
+        assertEquals(0.745f, Stance().middle, 0.0001f)
+    }
+
+    @Test
+    fun `camera picture is no larger than needed`() {
+        assertEquals(1024 to 600, cameraSize(1024, 600))
+        for ((w, h) in listOf(1920 to 1080, 1920 to 720, 2000 to 1200, 1280 to 720)) {
+            val (cw, ch) = cameraSize(w, h)
+            assertTrue("$cw x $ch", cw * ch <= 1280 * 720 && cw * ch > 1260 * 700)
+            assertEquals(w.toFloat() / h, cw.toFloat() / ch, 0.01f)
+        }
+    }
+
+    @Test
+    fun `knows what 360 Viewer answers`() {
+        assertEquals(CameraState.LIVE, CameraState.of(1))
+        assertEquals(CameraState.NOT_ALLOWED, CameraState.of(5))
+        assertNull(CameraState.of(9))
+    }
+
+    @Test
     fun `card follows whatever started playing last`() {
         class P(val playing: Boolean, val titled: Boolean = true)
         fun choose(all: List<P>, current: P? = null, started: P? = null) = choosePlayer(all, current, started, { it.playing }, { it.titled })

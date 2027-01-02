@@ -9,6 +9,7 @@ Daihatsu Ayla 1.2 R Deluxe 2017 Orange Metallic.
 - **29 kota punya suasana sendiri**: Jakarta padat dan gemerlap dengan Monas dan GBK, Bandung lebih lapang dengan Gedung
   Sate dan Tangkuban Perahu. Lihat [Suasana kota](#suasana-kota).
 - **Pemandangan bisa mengikuti lokasi GPS** (Pengaturan › Pemandangan › Otomatis). Lihat [Pemandangan otomatis](#pemandangan-otomatis).
+- **Kamera 360 sebagai latar**: keadaan asli di sekeliling mobil, dari kamera lewat aplikasi 360 Viewer. Lihat [Kamera 360](#kamera-360).
 - **Mobil dan warnanya bisa diganti**: Ayla 1.2 R Deluxe 2017, Ayla 1.2 R 2020, Agya 1.2 TRD S 2017, Agya 1.2 G 2020, atau Wuling Air ev Long Range, dalam warna yang memang dijual.
 - **Nomor plat bisa diganti**, papan putih dengan huruf hitam. Mobil listrik memakai lis biru di bawahnya; jenis platnya bisa dipilih
   sendiri di Pengaturan (Otomatis, Putih, Putih-biru).
@@ -244,6 +245,22 @@ Aplikasi membawa peta kecil Indonesia (`app/src/main/assets/places.bin`, kotak s
 - Tanpa sinyal GPS, atau di luar Indonesia, pemandangan terakhir dipertahankan.
 - Jenis daerah dihitung dari citra satelit tahun 2021, jadi kawasan yang baru dibangun bisa masih terbaca sebagai sawah.
 
+## Kamera 360
+
+**Pengaturan › Pemandangan › Kamera 360** menampilkan keadaan asli di sekeliling mobil di belakang foto mobilnya. Pilihan ini
+hanya ada kalau aplikasi [360 Viewer](https://github.com/rezaekatama/360viewer) versi 0.11.0 atau lebih baru terpasang.
+
+1. Di 360 Viewer, nyalakan **Setelan › Latar untuk AirCarLauncher**.
+2. Di launcher, pilih **Pengaturan › Pemandangan › Kamera 360**. Keadaan kameranya tertulis di bawah pilihan itu.
+
+- Kamera dipegang 360 Viewer; launcher tidak memerlukan izin kamera. Kamera dilepas setiap kali launcher tertutup aplikasi lain.
+- Pemandangan yang dipilih sebelumnya tampil selama kamera belum siap, dipakai aplikasi lain, atau tidak memberi gambar lebih dari 1 detik.
+- Jalan, gedung, dan bayangan mobil buatan launcher tidak digambar dalam mode ini. Di luar jangkauan kamera hanya ada langit dan jalan polos.
+- Gambarnya 15 kali per detik, juga saat mobil diam, jadi lebih berat daripada pemandangan biasa yang berhenti saat parkir.
+- Gambar kamera diproyeksikan ke jalan datar, jadi benda tinggi di dekat mobil terlihat rebah. Ini bukan pengganti kamera parkir.
+
+Pesan di antara kedua aplikasi dijelaskan di `docs/LATAR_LAUNCHER.md` pada repositori 360 Viewer. Kodenya di `CameraScene.kt`.
+
 ## Suasana kota
 
 Selama pemandangannya kota, **Pengaturan › Suasana kota** menentukan kota mana yang tampil: sesuai lokasi (bawaan), atau
@@ -341,12 +358,12 @@ Perlu JDK 17+ dan Android SDK 35. APK rilis ditandatangani dengan kunci debug me
 Pratinjau latar di browser, dengan shader dan gambar yang sama: jalankan `python3 -m http.server` di folder ini, lalu buka
 `http://localhost:8000/tools/preview/index.html?part=sore&wx=rain&v=60` (tambahkan `&lite=1` untuk mode ringan,
 `&scn=gunung|hutan|teh|sawah|danau|laut` untuk pemandangan lain, `&city=bandung` untuk kota lain, `&tyre=1,0,0,2` untuk ban yang kurang angin, `&plate=D+1234+XYZ` untuk plat lain (`&board=ev|white` untuk jenisnya), `&car=agya_2017&paint=white` untuk mobil dan warna lain, `&beam=1` atau `0` untuk lampu mobil,
-`&bob=9,-6` untuk bodi depan naik dan belakang turun sekian piksel).
+`&cam=1` untuk langit dan jalan polos di luar jangkauan kamera 360, `&bob=9,-6` untuk bodi depan naik dan belakang turun sekian piksel).
 
 ## Data dan privasi
 
 Untuk cuaca, kotak wilayah di sekitar koordinat yang dibulatkan ke 0,1 derajat (sekitar 11 km) dikirim ke NOAA Aviation
-Weather Center. Pemandangan otomatis tidak mengirim lokasi. Selain itu aplikasi hanya
+Weather Center. Pemandangan otomatis tidak mengirim lokasi. Gambar kamera 360 hanya ditampilkan, tidak disimpan atau dikirim. Selain itu aplikasi hanya
 mengunduh sampul album bila pemutar memberikannya sebagai tautan. **Kembali otomatis** tidak menyimpan atau mengirim apa pun.
 
 ## Kredit

@@ -4,6 +4,7 @@ import android.content.Context
 import android.opengl.GLSurfaceView
 import android.os.SystemClock
 import android.view.Choreographer
+import android.view.Surface
 import javax.microedition.khronos.egl.EGL10
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.egl.EGLDisplay
@@ -38,6 +39,9 @@ class SceneView(context: Context, dress: Dress, lite: Boolean) : GLSurfaceView(c
     /** Called when the full picture is too much for this device. */
     var onTooSlow: () -> Unit = {}
 
+    /** Receives the surface for the camera picture, its size and [cameraMatrix]. */
+    var onCameraSurface: (Surface, Int, Int, FloatArray) -> Unit = { _, _, _, _ -> }
+
     /** Last measured frame rate while moving, 0 until known. */
     var fps = 0
         private set
@@ -66,12 +70,22 @@ class SceneView(context: Context, dress: Dress, lite: Boolean) : GLSurfaceView(c
             pace()
         }
 
+    /** No camera picture for a second: draw once more, which brings the scenery back. */
+    private val cameraGone = Runnable { requestRender() }
+
     init {
         renderer.lite = lite
         setEGLContextClientVersion(2)
         setEGLConfigChooser(MsaaChooser(if (lite) intArrayOf(2, 0) else intArrayOf(4, 2, 0)))
         preserveEGLContextOnPause = true
         renderer.onFrameTime = { avg -> post { judge(avg) } }
+        renderer.onCameraSurface = { surface, w, h, camera -> post { onCameraSurface(surface, w, h, camera) } }
+        renderer.onCameraFrame = {
+            // the picture rests while the car is parked; in light mode the ticker draws it, or [pace] when that stops
+            if (!ticking) requestRender()
+            removeCallbacks(cameraGone)
+            postDelayed(cameraGone, 1_100)
+        }
         setRenderer(renderer)
         pace()
     }
@@ -87,6 +101,8 @@ class SceneView(context: Context, dress: Dress, lite: Boolean) : GLSurfaceView(c
     override fun onPause() {
         shown = false
         pace()
+        renderer.cameraWanted = false   // or a last frame would begin with it again
+        queueEvent { renderer.dropCamera() }
         super.onPause()
     }
 
@@ -97,6 +113,7 @@ class SceneView(context: Context, dress: Dress, lite: Boolean) : GLSurfaceView(c
         if (tick == ticking) return
         ticking = tick
         if (tick) Choreographer.getInstance().postFrameCallback(ticker) else Choreographer.getInstance().removeFrameCallback(ticker)
+        if (!tick && shown) requestRender()
     }
 
     private val ticker: Choreographer.FrameCallback by lazy {
